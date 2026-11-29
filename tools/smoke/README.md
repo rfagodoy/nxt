@@ -45,7 +45,7 @@ node tools/smoke/run-with-env.mjs tools/smoke/smoke-escala.mjs 2000
 node tools/smoke/run-with-env.mjs tools/smoke/smoke-auditoria-custom.mjs
 ```
 
-O smoke 7 é o único que **cria milhares de registros**. Ele limpa tudo ao final (marca
+O smoke 7 é o único que **cria milhares de registros**. Ele apaga o que criou ao final (marca
 `ESCALA-TESTE`), mas leva alguns minutos e não deve rodar em base real. Medições com
 2000 contratos + 2000 parceiros (máquina de desenvolvimento, SQL Server em contêiner):
 listagem 1,3s · dashboard 260ms · relatório completo 263ms · import ~40ms por registro.
@@ -67,3 +67,17 @@ cancelam e apagam registros.
 O seed é idempotente — rodar de novo recria o workflow `ZZ Notificacoes (SMOKE)` e
 apaga a execução anterior. O usuário `bruno.teste@nxt.local` permanece; remova-o pela
 tela de Usuários quando não precisar mais.
+
+### Apagar só o que criou (T-05)
+
+`smoke-escala`, `smoke-import` e `tools/seed-demo.mjs` anotam o **id** de cada registro
+que criam (`tools/smoke/registro-de-criados.mjs`) e apagam só esses ids — nunca "tudo
+que começa com DEMO" ou "o parceiro com o CNPJ X". Antes de criar, conferem que a marca
+está livre: se já houver um parceiro `DEMO …`, um contrato `ESCALA-TESTE…` ou os CNPJs
+reservados do `smoke-import`, o roteiro **para** e diz o que encontrou, em vez de apagar
+ou misturar com dado de alguém.
+
+O `seed-demo` grava os ids em `.nxt-roteiros/seed-demo.json` (fora do Git) para o
+`--limpar` rodado depois. Sem esse arquivo, `--limpar` não apaga nada.
+
+O endereço da API vem de `SMOKE_API` (padrão `http://localhost:3001`).

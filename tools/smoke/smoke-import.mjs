@@ -8,11 +8,13 @@
  *  4. linha com erro é pulada sem derrubar o lote inteiro;
  *  5. o vínculo contrato→parceiro é gravado de verdade.
  *
- * Cria e remove os próprios registros de teste.
+ * Cria e remove os próprios registros de teste, pelo id; se os CNPJs ou números
+ * reservados já existirem, para antes de criar (T-05).
  *
  * Uso: node tools/smoke/run-with-env.mjs tools/smoke/smoke-import.mjs
  */
 import { PrismaClient } from '@prisma/client'
+import { novoRegistro, apagarCriados, exigirMarcaLivre } from './registro-de-criados.mjs'
 
 const API = `${process.env.SMOKE_API ?? 'http://localhost:3001'}/api`
 const PASS = process.env.SMOKE_PASS || 'Nxt@2026'
@@ -49,14 +51,29 @@ const chamar = async (token, rota, corpo) => {
   return { status: r.status, body: await r.json().catch(() => null) }
 }
 
+/* T-05: apaga pelo id do que ESTE roteiro criou. Antes apagava por CNPJ fixo — numa
+   base em que esses CNPJs fossem de um parceiro real, levava o cadastro junto. */
+const NUMEROS = [NUM_CONTRATO, 'SMOKE-IMP-ORFAO']
+const registro = novoRegistro('smoke-import')
+/* com a marca conferida livre no início, tudo com esses CNPJs/números é nosso */
+const anotar = async () => {
+  registro.anotar('partner', (await prisma.partner.findMany({ where: { documento: { in: [DOC_A, DOC_B] } }, select: { id: true } })).map((p) => p.id))
+  registro.anotar('contract', (await prisma.contract.findMany({ where: { numero: { in: NUMEROS } }, select: { id: true } })).map((c) => c.id))
+}
+let marcaConferida = false
 const limpar = async () => {
-  await prisma.contract.deleteMany({ where: { numero: NUM_CONTRATO } })
-  await prisma.partner.deleteMany({ where: { documento: { in: [DOC_A, DOC_B] } } })
+  if (!marcaConferida) return
+  await anotar()
+  await apagarCriados(prisma, registro, ['contract', 'partner'])
 }
 
 async function main() {
   const token = await login()
-  await limpar()
+  exigirMarcaLivre({
+    'parceiro(s) com os CNPJs reservados ao roteiro (11.222.333/0001-81, 11.444.777/0001-61)': await prisma.partner.count({ where: { documento: { in: [DOC_A, DOC_B] } } }),
+    [`contrato(s) com os números ${NUMEROS.join(', ')}`]: await prisma.contract.count({ where: { numero: { in: NUMEROS } } }),
+  })
+  marcaConferida = true
 
   const parceiros = [
     { categoria: 'PJ_BR', razaoSocial: 'Smoke Import A LTDA', documento: '11.222.333/0001-81', status: 'ATIVO', email: 'a@smoke-import.local' },
@@ -129,5 +146,9 @@ async function main() {
 }
 
 main()
-  .catch(async (e) => { console.error(e); await limpar().catch(() => {}); process.exit(1) })
+  .catch(async (e) => {
+    console.error(e instanceof Error ? e.message : e)
+    await limpar().catch((erro) => console.error('A limpeza também falhou:', erro.message))
+    process.exit(1)
+  })
   .finally(() => prisma.$disconnect())
