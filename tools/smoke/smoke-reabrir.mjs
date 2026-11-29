@@ -1,6 +1,6 @@
 /* Smoke do DESFAZER CANCELAMENTO: o processo volta de onde parou, as tarefas
    retornam com o prazo original e o histórico conta as duas coisas. */
-const API = 'http://localhost:3001/api'
+const API = `${process.env.SMOKE_API ?? 'http://localhost:3001'}/api`
 const PASS = process.env.SMOKE_PASS || 'Nxt@2026'
 
 let pass = 0, fail = 0

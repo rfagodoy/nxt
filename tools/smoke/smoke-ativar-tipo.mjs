@@ -1,5 +1,5 @@
 /* Smoke do item 2: ativar workflow exige TIPO (contrato/aditivo/parceiro). */
-const API = 'http://localhost:3001/api'
+const API = `${process.env.SMOKE_API ?? 'http://localhost:3001'}/api`
 let pass = 0, fail = 0
 const check = (ok, label, extra = '') => { if (ok) { pass++; console.log(`  OK   ${label}`) } else { fail++; console.log(`  FALHA ${label} ${extra}`) } }
 

@@ -14,7 +14,7 @@
  */
 import { PrismaClient } from '@prisma/client'
 
-const API = 'http://localhost:3001/api'
+const API = `${process.env.SMOKE_API ?? 'http://localhost:3001'}/api`
 const PASS = process.env.SMOKE_PASS || 'Nxt@2026'
 const prisma = new PrismaClient()
 

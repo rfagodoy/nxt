@@ -14,7 +14,7 @@
  */
 import { PrismaClient } from '@prisma/client'
 
-const API = 'http://localhost:3001/api'
+const API = `${process.env.SMOKE_API ?? 'http://localhost:3001'}/api`
 const PASS = process.env.SMOKE_PASS || 'Nxt@2026'
 const QTD = Number(process.argv[2] ?? 2000)
 const LOTE = 500                      // o import tem teto de 5000; 500 por vez para medir o lote também

@@ -3,7 +3,7 @@
    (contrato, aditivo, distrato) e exercita o ciclo completo. */
 import { PrismaClient } from '@prisma/client'
 const p = new PrismaClient()
-const API = 'http://localhost:3001/api'
+const API = `${process.env.SMOKE_API ?? 'http://localhost:3001'}/api`
 const PASS = process.env.SMOKE_PASS || 'Nxt@2026'
 
 let pass = 0, fail = 0
