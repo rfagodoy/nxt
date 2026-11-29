@@ -37,12 +37,36 @@ export function sanear(extra: Record<string, unknown> | undefined): Record<strin
   return saida
 }
 
+/* Padrões de segredo e de documento em TEXTO LIVRE. `sanear` só protege as chaves de
+ * `extra`, e o logger não preenche `extra`: a mensagem é que carrega o dado — "falhou
+ * com password=…", a connection string no erro do Prisma, o CPF no texto do P2002.
+ * A ordem importa: o JWT e o Bearer saem antes que o padrão de chave=valor os corte. */
+const OCULTO = '[oculto]'
+const PADROES_SECRETOS: Array<[RegExp, string]> = [
+  [/\bBearer\s+[\w.~+/=-]+/gi, `Bearer ${OCULTO}`],
+  [/\beyJ[\w-]{5,}\.[\w-]{5,}\.[\w-]*/g, OCULTO],
+  // chave=valor e chave: valor (com ou sem aspas). O valor vai até ; , espaço ou aspa.
+  [/(?<![A-Za-z])(password|senha|secret|segredo|token|pass|pwd|api[_-]?key)(\s*[=:]\s*)("[^"]*"|'[^']*'|[^\s;,&"']+)/gi, `$1$2${OCULTO}`],
+  // CPF e CNPJ formatados
+  [/(?<!\d)\d{3}\.\d{3}\.\d{3}-\d{2}(?!\d)/g, OCULTO],
+  [/(?<!\d)\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}(?!\d)/g, OCULTO],
+  // só dígitos: 11 (CPF) ou 14 (CNPJ) isolados
+  [/(?<!\d)(\d{11}|\d{14})(?!\d)/g, OCULTO],
+]
+
+/** Tira segredo e documento de um texto livre (mensagem de log, pilha, erro guardado). */
+export function sanearTexto(texto: string): string {
+  let s = texto
+  for (const [re, troca] of PADROES_SECRETOS) s = s.replace(re, troca)
+  return s
+}
+
 export function formatarJson(e: EventoLog): string {
   const linha: Record<string, unknown> = {
     ts: e.timestamp,
     nivel: e.nivel,
     ctx: e.contexto,
-    msg: e.mensagem,
+    msg: sanearTexto(e.mensagem),
     ...(e.requestId ? { req: e.requestId } : {}),
     ...(sanear(e.extra) ?? {}),
   }
@@ -54,7 +78,7 @@ export function formatarTexto(e: EventoLog): string {
   const req = e.requestId ? ` [${e.requestId}]` : ''
   const ctx = e.contexto ? ` [${e.contexto}]` : ''
   const extra = e.extra && Object.keys(e.extra).length > 0 ? ` ${JSON.stringify(sanear(e.extra))}` : ''
-  return `${e.timestamp} ${e.nivel.toUpperCase().padEnd(5)}${ctx}${req} ${e.mensagem}${extra}`
+  return `${e.timestamp} ${e.nivel.toUpperCase().padEnd(5)}${ctx}${req} ${sanearTexto(e.mensagem)}${extra}`
 }
 
 /** Classifica a requisição para o log de acesso. 4xx e 5xx contam histórias

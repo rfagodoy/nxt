@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { formatarJson, formatarTexto, nivelPorStatus, rotaGenerica, sanear, type EventoLog } from './log-format'
+import { formatarJson, formatarTexto, nivelPorStatus, rotaGenerica, sanear, sanearTexto, type EventoLog } from './log-format'
 
 /* O formato do log é o que ninguém confere — até o dia em que é preciso achar uma
    linha específica às duas da manhã. E é também o lugar mais fácil de vazar dado
@@ -75,5 +75,37 @@ describe('rotaGenerica', () => {
 
   it('não estraga rota sem identificador', () => {
     expect(rotaGenerica('/api/auth/login')).toBe('/api/auth/login')
+  })
+})
+
+describe('sanearTexto (mensagem livre também é filtrada)', () => {
+  it.each([
+    ['falhou com password=Segredo1; host=x', 'password=Segredo1'],
+    ['senha: minhaSenha123 recusada', 'minhaSenha123'],
+    ['Authorization: Bearer abc.def.ghi', 'abc.def.ghi'],
+    ['token eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJh vazou', 'eyJhbGciOiJIUzI1NiJ9'],
+    ['sqlserver://h:1433;database=nxt;user=app;password=Xyz!9;encrypt=true', 'Xyz!9'],
+    ['cpf 123.456.789-09 duplicado', '123.456.789-09'],
+    ['cnpj 12.345.678/0001-95 duplicado', '12.345.678/0001-95'],
+    ['documento 12345678909 duplicado', '12345678909'],
+    ['documento 12345678000195 duplicado', '12345678000195'],
+    ['secret="abc def"', 'abc def'],
+  ])('%s', (texto, segredo) => {
+    const s = sanearTexto(texto)
+    expect(s).not.toContain(segredo)
+    expect(s).toContain('[oculto]')
+  })
+
+  it('não mexe em texto comum nem em id curto', () => {
+    expect(sanearTexto('POST /api/contracts/:id 500 12.3ms')).toBe('POST /api/contracts/:id 500 12.3ms')
+    expect(sanearTexto('linha 1234 do arquivo')).toBe('linha 1234 do arquivo')
+  })
+
+  it('formatarJson e formatarTexto saneiam a mensagem', () => {
+    const e = { ...base, mensagem: 'login falhou password=abc123 cpf 123.456.789-09' }
+    for (const linha of [formatarJson(e), formatarTexto(e)]) {
+      expect(linha).not.toContain('abc123')
+      expect(linha).not.toContain('123.456.789-09')
+    }
   })
 })
