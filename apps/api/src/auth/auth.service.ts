@@ -82,7 +82,7 @@ export class AuthService {
     }
 
     const invalid = new UnauthorizedException('Credenciais inválidas')
-    const user = (await this.prisma.user.findFirst({ where: { email: norm } })) as UserRow | null
+    const user = await this.usuarioPorEmail(norm)
     if (!user) {
       await this.audit(norm, false, 'user_not_found', ctx)
       throw invalid
@@ -112,6 +112,18 @@ export class AuthService {
     await this.audit(norm, true, null, ctx, user)
     const tokens = await this.issueTokens(user, ctx)
     return { ...tokens, user: publicUser(user) }
+  }
+
+  /** O usuário dono do e-mail, ou `null` se não houver exatamente UM (S-47). O e-mail é
+   *  único por organização no banco e o login não pergunta a organização: com o mesmo
+   *  e-mail em duas, `findFirst` escolheria uma por sorte e a senha de uma abriria a
+   *  outra. Ambíguo vira "não existe" — a mesma resposta genérica, sem dizer por quê.
+   *  A criação de usuário já recusa e-mail repetido entre organizações; isto cobre o
+   *  que já estava no banco antes da regra. */
+  async usuarioPorEmail(email: string): Promise<UserRow | null> {
+    const achados = (await this.prisma.user.findMany({ where: { email }, take: 2 })) as UserRow[]
+    if (achados.length > 1) this.logger.warn(`e-mail presente em mais de uma organização; entrada recusada: ${email}`)
+    return achados.length === 1 ? achados[0] : null
   }
 
   private async registerFailure(user: UserRow): Promise<void> {
@@ -218,7 +230,7 @@ export class AuthService {
     }
 
     try {
-      const user = (await this.prisma.user.findFirst({ where: { email: norm } })) as UserRow | null
+      const user = await this.usuarioPorEmail(norm)
       const motivo = await this.motivoParaNaoEnviar(user)
       if (motivo) {
         // Só no log do servidor. O administrador precisa conseguir descobrir por que
