@@ -215,6 +215,13 @@ t_unit_api_rw() { grep -q '^ReadWritePaths=/opt/nxt/storage$' "$UNITS/nxt-api.se
 deve 'web ouve só em 127.0.0.1' t_unit_web_host
 deve 'web grava só no cache do Next' t_unit_web_cache
 deve 'API grava só em storage' t_unit_api_rw
+t_unit_namespace() { grep -qx 'LogNamespace=nxt' "$UNITS/nxt-api.service" && grep -qx 'LogNamespace=nxt' "$UNITS/nxt-web.service"; }
+t_journald() {
+  grep -qx 'Storage=persistent' "$UNITS/journald-nxt.conf" && grep -qx 'MaxRetentionSec=90day' "$UNITS/journald-nxt.conf" &&
+    grep -Eq '^SystemMaxUse=[0-9]+[MG]$' "$UNITS/journald-nxt.conf"
+}
+deve 'log do Nxt num namespace próprio do journald' t_unit_namespace
+deve 'retenção de 90 dias, persistente e com teto de disco (L-02)' t_journald
 
 echo ''
 if [[ $FALHAS -gt 0 ]]; then

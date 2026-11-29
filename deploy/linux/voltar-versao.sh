@@ -108,9 +108,9 @@ printf '\n=== Subir e conferir\n'
 PORTA_API="$(ler_env "$CONFIG_DIR/api.env" PORT)"; PORTA_API="${PORTA_API:-3001}"
 PORTA_WEB="$(ler_env "$CONFIG_DIR/web.env" PORT)"; PORTA_WEB="${PORTA_WEB:-3000}"
 systemctl start nxt-api
-aguardar_resposta "http://127.0.0.1:$PORTA_API/api/health" "$ESPERA" || erro 'A API da versão anterior não respondeu (journalctl -u nxt-api).'
+aguardar_resposta "http://127.0.0.1:$PORTA_API/api/health" "$ESPERA" || erro 'A API da versão anterior não respondeu (journalctl --namespace=nxt -u nxt-api).'
 systemctl start nxt-web
-aguardar_resposta "http://127.0.0.1:$PORTA_WEB/" "$ESPERA" || erro 'O web da versão anterior não respondeu (journalctl -u nxt-web).'
+aguardar_resposta "http://127.0.0.1:$PORTA_WEB/" "$ESPERA" || erro 'O web da versão anterior não respondeu (journalctl --namespace=nxt -u nxt-web).'
 ok "versão $(versao_da_pasta "$ROOT") no ar"
 
 echo ''

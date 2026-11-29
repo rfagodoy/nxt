@@ -304,6 +304,16 @@ if [[ $PULAR_SERVICOS -eq 0 ]]; then
     sed -e "s#/opt/nxt#$ROOT#g" -e "s#^User=nxt\$#User=$USUARIO#" -e "s#^Group=nxt\$#Group=$USUARIO#" \
       "$AQUI/$unit" > "/etc/systemd/system/$unit"
   done
+  # L-02: retenção do log num namespace próprio do journald (não mexe na política de
+  # log do resto da máquina). Precisa de systemd 245+; antes disso a diretiva
+  # LogNamespace é ignorada e vale a política geral do journald.
+  install -m 644 "$AQUI/journald-nxt.conf" /etc/systemd/journald@nxt.conf
+  VERSAO_SYSTEMD="$(systemctl --version 2>/dev/null | awk 'NR==1 {print $2}' | tr -cd '0-9')"
+  if [[ -n "$VERSAO_SYSTEMD" && "$VERSAO_SYSTEMD" -lt 245 ]]; then
+    aviso "systemd $VERSAO_SYSTEMD não tem namespace de log: o Nxt segue a retenção geral do journald (defina-a em /etc/systemd/journald.conf)."
+  else
+    ok 'log em namespace próprio (journalctl --namespace=nxt), 90 dias'
+  fi
   systemctl daemon-reload
   systemctl enable nxt-api nxt-web >/dev/null
   ok 'unidades instaladas e habilitadas'
@@ -334,10 +344,10 @@ if [[ -f /etc/systemd/system/nxt-api.service ]]; then
   URL_API="http://127.0.0.1:$PORTA_API/api/health"
   URL_WEB="http://127.0.0.1:$PORTA_WEB/"
   systemctl restart nxt-api
-  aguardar_resposta "$URL_API" "$ESPERA" || oferecer_volta "A API não respondeu em $URL_API em $ESPERA s (journalctl -u nxt-api)."
+  aguardar_resposta "$URL_API" "$ESPERA" || oferecer_volta "A API não respondeu em $URL_API em $ESPERA s (journalctl --namespace=nxt -u nxt-api)."
   ok "API respondendo ($URL_API)"
   systemctl restart nxt-web
-  aguardar_resposta "$URL_WEB" "$ESPERA" || oferecer_volta "O web não respondeu em $URL_WEB em $ESPERA s (journalctl -u nxt-web)."
+  aguardar_resposta "$URL_WEB" "$ESPERA" || oferecer_volta "O web não respondeu em $URL_WEB em $ESPERA s (journalctl --namespace=nxt -u nxt-web)."
   ok "web respondendo ($URL_WEB)"
   [[ "$(versao_da_pasta "$ROOT")" == "$VERSAO_NOVA" ]] || oferecer_volta "A versão instalada ficou $(versao_da_pasta "$ROOT"), esperado $VERSAO_NOVA."
   ok "versão $VERSAO_NOVA no ar"
@@ -348,7 +358,7 @@ passo 'Instalação concluída'
 cat <<EOF
   Aplicação:  $ROOT   (versão $VERSAO_NOVA)
   Config:     $CONFIG_DIR  (contém segredos — não anexe em chamado de suporte)
-  Logs:       journalctl -u nxt-api -f
+  Logs:       journalctl --namespace=nxt -u nxt-api -f
   Backup:     $ROOT/backup — cron diário + restore de teste mensal (/etc/cron.d/nxt-backup)
   Voltar:     deploy/linux/voltar-versao.sh (quando houver $ROOT/anterior)
 
