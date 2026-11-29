@@ -247,12 +247,34 @@ systemctl status nxt-api nxt-web        # Linux
 journalctl -u nxt-api -f
 ```
 
+## Problemas comuns
+
+| Sintoma | Causa provável | O que fazer |
+|---|---|---|
+| O instalador `.ps1` para com erro de sintaxe numa linha com acento | O arquivo perdeu o BOM UTF-8 (editado ou baixado por uma ferramenta que o removeu) e o PowerShell 5.1 o leu como ANSI | Use o arquivo do pacote/repositório sem editar; na origem, `node tools/check-deploy-scripts.mjs` aponta o arquivo (ver a nota no fim desta página) |
+| `bad interpreter: /bin/bash^M` no Linux | O `.sh` foi gravado com fim de linha do Windows | Copie de novo a partir do repositório (o `.gitattributes`/CI garantem LF) ou converta com `sed -i 's/\r$//' arquivo.sh` |
+| "A origem não tem build da API/da web" | Faltou `npm run build` na origem | Rode o build e o instalador de novo |
+| Serviço sobe e para sozinho depois de algumas tentativas | Causa permanente: banco fora, migração pendente ou segredo ausente. O teto de 5 tentativas é proposital ("Reinício automático") | Leia o log (`C:\nxt\logs\nxt-api.*.log` ou `journalctl -u nxt-api`); `npm run db:status` diz se falta migração |
+| Serviço "em execução", mas `/api/health` não responde | Porta ocupada por outro programa ou nginx apontando para a porta errada | Windows: `netstat -ano \| findstr :3001` (e `:3000`); Linux: `ss -ltnp \| grep -E '3000\|3001'`. Confira o `upstream` do `nxt.conf` |
+| `Login failed` ou falha de TLS ao conectar no banco | Usuário/senha do `DATABASE_URL`, permissão do usuário de aplicação, ou certificado do SQL Server não confiável para `encrypt=true` | Confira com o DBA o usuário de `deploy/sql/criar-usuario-aplicacao.sql`; com certificado próprio do SQL Server, o DBA instala um certificado confiável no servidor (não desligue a criptografia) |
+| Backup falha com "Cannot open backup device" | O `DESTINO` não é visível para a **conta do serviço do SQL Server**, que é quem grava o `.bak` | Use um caminho local do servidor do banco ou um compartilhamento com permissão para essa conta |
+| Backup local passa e a cópia externa falha com acesso negado | A tarefa roda como SYSTEM e chega na rede como a conta de máquina (`DOMÍNIO\SERVIDOR$`) | Dê permissão a essa conta no compartilhamento; no Linux, confira se o ponto de montagem sobe no boot |
+| Todos foram deslogados depois de uma atualização | O `AUTH_JWT_SECRET` foi regerado (o `api.env` foi apagado ou a linha removida) | Se não foi de propósito, restaure o `api.env` do backup e reinicie a API; ninguém perde dados |
+| E-mail parou de sair depois de mexer na configuração | O `MAIL_ENCRYPTION_KEY` foi trocado à mão e a senha guardada ficou ilegível | Use `tools/rotate-mail-key.mjs` ("Rotacionar a chave de criptografia do e-mail") ou digite a senha do SMTP de novo em Configurações › E-mail |
+| Telas não atualizam sozinhas quando outra pessoa grava | Proxy ou balanceador bufferizando ou cortando a conexão de tempo real (`/bff/api/realtime/eventos`) | Sem buffer nessa rota e tempo ocioso acima de 30 s ("Mais de uma instância da API") |
+| Avisos de prazo em horário estranho ou rotina rodando duas vezes | Relógio dos servidores fora de sincronia | Ative o NTP em todos os servidores da API |
+| O navegador recusa o endereço com aviso de certificado | Certificado vencido, de outro nome ou autoassinado | Instale o certificado emitido para o endereço do Nxt ("TLS"); com HSTS ligado, o navegador não deixa "continuar mesmo assim" |
+
+Para o que não estiver aqui, siga `docs/incidentes.md` (logs, voltar versão, restaurar).
+
 ## Ainda não coberto
 
-TLS **emitido** (o `.conf` existe, o certificado é do cliente) · backup em fita/nuvem e
-`.bak` cifrado (há cópia para um segundo caminho, ver acima) · usuário de banco com
-privilégio mínimo documentado · retenção/LGPD · pacote de instalação (hoje se copia a
-pasta construída) · monitoramento externo.
+Pelo instalador, de propósito, porque é decisão ou infraestrutura do cliente:
+
+- **Certificado TLS emitido**: o `nxt.conf` está pronto; o certificado é do cliente.
+- **Cópia do backup fora do prédio** (fita, nuvem): há cópia para um segundo caminho (`-CopiaPara`/`COPIA_PARA`); levar para fora do prédio é do cliente.
+- **Monitoramento e alerta externos**: o `/api/health` existe para isso; quem monitora e quem é avisado é do cliente (ver "Riscos residuais" no `SECURITY.md`).
+- **Mais de um servidor com limite de tentativas compartilhado**: o limite por IP no login é em memória; com várias instâncias, cada uma conta o seu (ver `SECURITY.md`, "Escala").
 
 ## Nota para quem for editar estes scripts
 
