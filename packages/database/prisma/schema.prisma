@@ -750,3 +750,28 @@ model OrgUnit {
   @@index([groupCompanyId])
   @@map("org_units")
 }
+
+// ─── Registro de erros (L-12) ────────────────────────────────────────────────
+// Erro INESPERADO da API (o que o filtro global responde com 500): origem, usuário,
+// mensagem e pilha já saneadas, e a referência que o usuário viu na tela. Os erros
+// esperados (4xx) não entram: o que aparece aqui é defeito. Retenção de 90 dias
+// (ERROS_RETENCAO_DIAS), lido na tela Sistema › Erros pelo admin da organização.
+// `criadoEm` é gravado pela aplicação, como em realtime_events.
+model ErroRegistrado {
+  id             BigInt   @id @default(autoincrement())
+  criadoEm       DateTime
+  referencia     String   @db.NVarChar(64)
+  organizationId String?  @db.NVarChar(64)
+  usuarioId      String?  @db.NVarChar(64)
+  metodo         String   @db.NVarChar(10)
+  rota           String   @db.NVarChar(400)
+  status         Int
+  tipo           String   @db.NVarChar(200)
+  mensagem       String   @db.NVarChar(2000)
+  pilha          String?  @db.NVarChar(Max)
+
+  @@index([organizationId, criadoEm])
+  @@index([criadoEm])
+  @@index([referencia])
+  @@map("erros_registrados")
+}
