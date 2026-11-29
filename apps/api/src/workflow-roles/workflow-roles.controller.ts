@@ -5,9 +5,11 @@ import { CreateWorkflowRoleDto, UpdateWorkflowRoleDto } from './dto/workflow-rol
 import { CurrentOrg } from '../auth/current-org.decorator'
 import { Roles } from '../auth/roles.decorator'
 import { RolesGuard } from '../auth/roles.guard'
+import { Autenticado } from '../auth/acesso.decorators'
 
 @ApiTags('workflow-roles')
 @ApiBearerAuth()
+@Autenticado()
 @Controller('workflow-roles')
 export class WorkflowRolesController {
   constructor(private readonly service: WorkflowRolesService) {}

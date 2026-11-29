@@ -5,6 +5,7 @@ import { PutSettingDto } from './dto/put-setting.dto'
 import { CurrentOrg } from '../auth/current-org.decorator'
 import { CurrentUser, CurrentUserData } from '../auth/current-user.decorator'
 import { pode, regraDaChave } from './regras-das-chaves'
+import { Autenticado } from '../auth/acesso.decorators'
 
 // Quem lê e quem grava cada chave: ver `regras-das-chaves.ts` (lista branca).
 const SEM_LEITURA = 'Esta configuração não pode ser lida por aqui.'
@@ -22,6 +23,7 @@ export function escopoDaChave(key: string, userId: string): string {
 
 @ApiTags('settings')
 @ApiBearerAuth()
+@Autenticado()
 @Controller('settings')
 export class SettingsController {
   constructor(private readonly service: SettingsService) {}

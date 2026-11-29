@@ -43,7 +43,17 @@ node tools/smoke/run-with-env.mjs tools/smoke/smoke-escala.mjs 2000
 
 # 8) auditoria de campos personalizados  (11 verificações)
 node tools/smoke/run-with-env.mjs tools/smoke/smoke-auditoria-custom.mjs
+
+# 9) PROVA DE SEGURANÇA por chamada direta: sem sessão, papel, outra organização,
+#    campo fora da lista branca, senha provisória, sessão derrubada  (42 verificações)
+node tools/smoke/run-with-env.mjs tools/smoke/provar-seguranca.mjs
 ```
+
+O roteiro 9 cria duas organizações de prova (marca `PROVA-SEG`) e remove tudo no fim.
+A suíte de IDOR em `apps/api/src/seguranca/idor.integracao.test.ts` cobre o mesmo
+risco com mais cadastros; ela roda no vitest quando `NXT_TESTE_API` e `DATABASE_URL`
+estão definidas, e é pulada sem elas. Os dois usam `NXT_API`/`NXT_TESTE_API` para
+apontar a API (padrão `http://127.0.0.1:3001/api`).
 
 O smoke 7 é o único que **cria milhares de registros**. Ele limpa tudo ao final (marca
 `ESCALA-TESTE`), mas leva alguns minutos e não deve rodar em base real. Medições com

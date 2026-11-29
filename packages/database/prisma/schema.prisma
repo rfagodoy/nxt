@@ -47,6 +47,12 @@ model User {
   // Anti-brute-force: bloqueio temporário da conta após falhas seguidas.
   failedLoginAttempts Int       @default(0)
   lockedUntil         DateTime?
+  // Versão da sessão: vai no access token e é conferida a cada requisição. Inativar,
+  // trocar a senha ou o papel incrementa, e todo token emitido antes morre na hora.
+  sessionVersion      Int       @default(0)
+  // Senha provisória (criada ou redefinida pelo admin, ou gerada na instalação): o
+  // servidor recusa tudo, exceto trocar a senha, até a pessoa escolher a dela.
+  mustChangePassword  Boolean   @default(false)
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
 
@@ -88,12 +94,33 @@ model RefreshToken {
   revokedAt DateTime?
   userAgent String?
   ipAddress String?
+  // Início da sessão (o login). A rotação copia o valor, e o refresh é recusado quando
+  // passa do teto absoluto (AUTH_SESSION_MAX_HOURS), por mais que a pessoa use o sistema.
+  sessionStartedAt DateTime @default(now())
   createdAt DateTime  @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@map("refresh_tokens")
+}
+
+// Trilha de usuários: criação, mudança de papel, de status e redefinição de senha pelo
+// admin. Sem FK de propósito, como LoginEvent: o registro sobrevive ao usuário. Nunca
+// guarda senha nem hash, só a marca de que a senha foi redefinida.
+model UserAuditLog {
+  id             String   @id @default(cuid())
+  organizationId String
+  userId         String // usuário alterado
+  autorId        String? // quem fez (id da sessão)
+  autor          String // nome do autor no momento da ação
+  evento         String // CRIADO | PAPEL_ALTERADO | STATUS_ALTERADO | ALTERADO | SENHA_REDEFINIDA
+  changes        String   @default("[]") @db.NVarChar(Max) // [JSON] [{ campo, antes, depois }]
+  createdAt      DateTime @default(now())
+
+  @@index([organizationId, createdAt])
+  @@index([userId])
+  @@map("user_audit_logs")
 }
 
 // Auditoria de login (sucesso e falha). Sem FK de propósito: o registro deve

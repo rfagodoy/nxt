@@ -1,24 +1,16 @@
 import { ExecutionContext, Injectable } from '@nestjs/common'
-import { Reflector } from '@nestjs/core'
 import { AuthGuard } from '@nestjs/passport'
-import { IS_PUBLIC_KEY } from './public.decorator'
+import { declaracaoDeAcesso } from './declaracao-de-acesso'
 
 /**
- * Guard global: exige um access token válido (JWT da própria API) em toda
- * rota, exceto as marcadas com @Public().
+ * Guard global: exige um access token válido (JWT da própria API, conferido no banco
+ * pelo JwtStrategy) em toda rota, exceto as declaradas com @Public(). A regra de quem
+ * é pública é a mesma do RolesGuard (declaracao-de-acesso.ts).
  */
 @Injectable()
 export class JwtAuthGuard extends AuthGuard('jwt') {
-  constructor(private readonly reflector: Reflector) {
-    super()
-  }
-
   canActivate(context: ExecutionContext) {
-    const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
-      context.getHandler(),
-      context.getClass(),
-    ])
-    if (isPublic) return true
+    if (declaracaoDeAcesso(context.getHandler(), context.getClass())?.tipo === 'publica') return true
     return super.canActivate(context)
   }
 }

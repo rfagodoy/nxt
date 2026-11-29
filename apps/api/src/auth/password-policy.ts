@@ -1,12 +1,9 @@
 import { BadRequestException } from '@nestjs/common'
+import { senhaFraca } from './senhas-fracas'
 
 export const MIN_PASSWORD_LENGTH = 10
 
-// Lista curta de senhas óbvias/vazadas a barrar (defesa básica, sem dependência).
-const COMMON = new Set([
-  'password', 'senha123', '12345678', '123456789', '1234567890', 'qwertyui',
-  'admin123', 'iloveyou', 'password1', 'senha1234', 'nxt12345', 'changeme',
-])
+// Senhas comuns de vazamentos e variações óbvias: ver senhas-fracas.ts (S-09).
 
 /** Valida a força da senha; lança BadRequest com mensagem clara se fraca. */
 export function assertStrongPassword(password: string, email?: string): void {
@@ -14,7 +11,7 @@ export function assertStrongPassword(password: string, email?: string): void {
   if (pw.length < MIN_PASSWORD_LENGTH) {
     throw new BadRequestException(`A senha deve ter ao menos ${MIN_PASSWORD_LENGTH} caracteres.`)
   }
-  if (COMMON.has(pw.toLowerCase())) {
+  if (senhaFraca(pw)) {
     throw new BadRequestException('Essa senha é muito comum. Escolha outra.')
   }
   if (email) {

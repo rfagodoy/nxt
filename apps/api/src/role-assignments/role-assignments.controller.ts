@@ -5,6 +5,7 @@ import { SetAssignmentsDto } from './dto/set-assignments.dto'
 import { CurrentOrg } from '../auth/current-org.decorator'
 import { CurrentUser, CurrentUserData } from '../auth/current-user.decorator'
 import { exigeAdmin } from './regras-dos-responsaveis'
+import { Autenticado } from '../auth/acesso.decorators'
 
 // Responsáveis (papel de PESSOA → usuário) por entidade. Usuário comum gerencia os
 // de um contrato ou parceiro (quem edita o cadastro gerencia a lista); globais, de
@@ -12,6 +13,7 @@ import { exigeAdmin } from './regras-dos-responsaveis'
 // que o cadastro, os usuários e os papéis são da organização.
 @ApiTags('role-assignments')
 @ApiBearerAuth()
+@Autenticado()
 @Controller('role-assignments')
 export class RoleAssignmentsController {
   constructor(private readonly svc: RoleAssignmentsService) {}

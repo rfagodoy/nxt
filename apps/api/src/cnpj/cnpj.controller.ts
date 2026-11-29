@@ -1,9 +1,11 @@
 import { Controller, Get, Param } from '@nestjs/common'
 import { ApiTags, ApiBearerAuth, ApiOperation, ApiParam } from '@nestjs/swagger'
 import { CnpjService } from './cnpj.service'
+import { Autenticado } from '../auth/acesso.decorators'
 
 @ApiTags('cnpj')
 @ApiBearerAuth()
+@Autenticado()
 @Controller('cnpj')
 export class CnpjController {
   constructor(private readonly service: CnpjService) {}

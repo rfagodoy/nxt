@@ -20,7 +20,10 @@ import {
   LOCK_MINUTES,
   MAX_FAILED_ATTEMPTS,
   REFRESH_TTL_DAYS,
+  SESSION_MAX_HOURS,
 } from './jwt.constants'
+import { passouDoTeto } from './sessao'
+import { cacheDeSessao } from './cache-de-sessao'
 import {
   RESET_TTL_MINUTES,
   RESPOSTA_NEUTRA,
@@ -46,6 +49,8 @@ interface UserRow extends AuthUser {
   status: string
   failedLoginAttempts: number
   lockedUntil: Date | null
+  sessionVersion: number
+  mustChangePassword: boolean
 }
 
 export function normalizeEmail(email: string): string {
@@ -92,7 +97,7 @@ export class AuthService {
     // bloqueio por tentativas vale também para e-mail inexistente (contado no
     // histórico de login) e a resposta é a mesma nos dois casos.
     const invalid = new UnauthorizedException('Credenciais inválidas')
-    const user = (await this.prisma.user.findFirst({ where: { email: norm } })) as UserRow | null
+    const user = await this.usuarioPorEmail(norm)
     const ok = await verifyPassword(password, user?.passwordHash ?? (await hashDescartavelDoLogin()))
 
     const bloqueado = user
@@ -137,6 +142,18 @@ export class AuthService {
     return falhas >= MAX_FAILED_ATTEMPTS
   }
 
+  /** O usuário dono do e-mail, ou `null` se não houver exatamente UM (S-47). O e-mail é
+   *  único por organização no banco e o login não pergunta a organização: com o mesmo
+   *  e-mail em duas, `findFirst` escolheria uma por sorte e a senha de uma abriria a
+   *  outra. Ambíguo vira "não existe" — a mesma resposta genérica, sem dizer por quê.
+   *  A criação de usuário já recusa e-mail repetido entre organizações; isto cobre o
+   *  que já estava no banco antes da regra. */
+  async usuarioPorEmail(email: string): Promise<UserRow | null> {
+    const achados = (await this.prisma.user.findMany({ where: { email }, take: 2 })) as UserRow[]
+    if (achados.length > 1) this.logger.warn(`e-mail presente em mais de uma organização; entrada recusada: ${email}`)
+    return achados.length === 1 ? achados[0] : null
+  }
+
   private async registerFailure(user: UserRow): Promise<void> {
     const attempts = user.failedLoginAttempts + 1
     const data: { failedLoginAttempts: number; lockedUntil?: Date } = { failedLoginAttempts: attempts }
@@ -162,12 +179,19 @@ export class AuthService {
     }
     if (rec.expiresAt < new Date()) throw invalid
 
+    // Teto absoluto (S-17): a rotação renova o refresh a cada uso, então sem teto a
+    // sessão de quem não fecha o navegador nunca acabaria. Passou, entra de novo.
+    if (passouDoTeto(rec.sessionStartedAt, new Date(), SESSION_MAX_HOURS)) {
+      await this.prisma.refreshToken.update({ where: { id: rec.id }, data: { revokedAt: new Date() } })
+      throw invalid
+    }
+
     const user = (await this.prisma.user.findFirst({ where: { id: rec.userId } })) as UserRow | null
     if (!user || user.status !== 'ATIVO') throw invalid
 
-    // Rotação: revoga o atual e emite um novo par.
+    // Rotação: revoga o atual e emite um novo par, mantendo o início da sessão.
     await this.prisma.refreshToken.update({ where: { id: rec.id }, data: { revokedAt: new Date() } })
-    const tokens = await this.issueTokens(user, ctx)
+    const tokens = await this.issueTokens(user, ctx, rec.sessionStartedAt)
     return { ...tokens, user: publicUser(user) }
   }
 
@@ -181,11 +205,20 @@ export class AuthService {
     return { ok: true }
   }
 
-  async revokeAllForUser(userId: string): Promise<void> {
+  /** Derruba TODAS as sessões do usuário na hora: incrementa a versão da sessão (o
+   *  access token em uso deixa de valer na próxima requisição) e revoga os refresh. */
+  async encerrarSessoes(userId: string): Promise<void> {
+    await this.prisma.user.update({ where: { id: userId }, data: { sessionVersion: { increment: 1 } } })
     await this.prisma.refreshToken.updateMany({
       where: { userId, revokedAt: null },
       data: { revokedAt: new Date() },
     })
+    cacheDeSessao.esquecer(userId)
+  }
+
+  /** Nome antigo, mantido para quem já chama (reuso de refresh = possível roubo). */
+  async revokeAllForUser(userId: string): Promise<void> {
+    await this.encerrarSessoes(userId)
   }
 
   // ── Troca de senha pelo próprio usuário ──────────────────────────────────────
@@ -195,12 +228,16 @@ export class AuthService {
     const ok = await verifyPassword(currentPassword, user.passwordHash)
     if (!ok) throw new BadRequestException('Senha atual incorreta.')
     assertStrongPassword(newPassword, user.email)
+    if (await verifyPassword(newPassword, user.passwordHash)) {
+      throw new BadRequestException('A nova senha precisa ser diferente da atual.')
+    }
     await this.prisma.user.update({
       where: { id: userId },
-      data: { passwordHash: await hashPassword(newPassword) },
+      // A senha agora é escolhida pela própria pessoa: deixa de ser provisória.
+      data: { passwordHash: await hashPassword(newPassword), mustChangePassword: false },
     })
-    // Invalida sessões em outros dispositivos.
-    await this.revokeAllForUser(userId)
+    // Invalida as sessões, inclusive esta (o navegador volta ao login com a senha nova).
+    await this.encerrarSessoes(userId)
     return { ok: true }
   }
 
@@ -221,7 +258,7 @@ export class AuthService {
     }
 
     try {
-      const user = (await this.prisma.user.findFirst({ where: { email: norm } })) as UserRow | null
+      const user = await this.usuarioPorEmail(norm)
       const motivo = await this.motivoParaNaoEnviar(user)
       if (motivo) {
         // Só no log do servidor. O administrador precisa conseguir descobrir por que
@@ -308,20 +345,24 @@ export class AuthService {
         // resolver o problema e não deixar entrar.
         failedLoginAttempts: 0,
         lockedUntil: null,
+        // Quem redefine pelo link do e-mail escolhe a própria senha: deixa de ser provisória.
+        mustChangePassword: false,
       },
     })
     await this.prisma.passwordResetToken.update({ where: { id: rec!.id }, data: { usedAt: new Date() } })
 
     // Se a senha foi trocada porque a conta pode ter sido comprometida, deixar as
     // sessões antigas vivas anularia a troca.
-    await this.revokeAllForUser(user.id)
+    await this.encerrarSessoes(user.id)
     await this.audit(user.email, true, 'reset_concluido', ctx, user)
     return { ok: true }
   }
 
   // ── Emissão de tokens ────────────────────────────────────────────────────────
-  private async issueTokens(user: UserRow | AuthUser, ctx: ClientContext) {
-    const accessToken = this.signAccess(user)
+  /** `inicio` é o começo da sessão: o login passa agora; o refresh repassa o do token
+   *  anterior, para o teto absoluto contar desde o login e não desde a última rotação. */
+  private async issueTokens(user: UserRow, ctx: ClientContext, inicio: Date = new Date()) {
+    const accessToken = this.signAccess(user, inicio)
     const refreshToken = generateRefreshToken()
     await this.prisma.refreshToken.create({
       data: {
@@ -330,13 +371,17 @@ export class AuthService {
         expiresAt: new Date(Date.now() + REFRESH_TTL_DAYS * 86_400_000),
         userAgent: ctx.userAgent,
         ipAddress: ctx.ip,
+        sessionStartedAt: inicio,
       },
     })
     return { accessToken, refreshToken }
   }
 
   /** Access token (HS256, curto). Mantém o formato de claims do legado OIDC. */
-  signAccess(user: UserRow | AuthUser): string {
+  signAccess(
+    user: AuthUser & { sessionVersion?: number; mustChangePassword?: boolean },
+    inicio: Date = new Date(),
+  ): string {
     const options: jwt.SignOptions = {
       algorithm: 'HS256',
       subject: user.id,
@@ -352,6 +397,11 @@ export class AuthService {
         org_id: user.organizationId,
         role: user.role,
         realm_access: { roles: [user.role] },
+        // Conferidos a cada requisição pelo JwtStrategy (S-14, S-17) e pelo guard da
+        // troca obrigatória (S-05). A tela usa `trocar_senha` para abrir a troca.
+        sv: user.sessionVersion ?? 0,
+        auth_time: Math.floor(inicio.getTime() / 1000),
+        trocar_senha: !!user.mustChangePassword,
       },
       process.env.AUTH_JWT_SECRET as string,
       options,

@@ -3,8 +3,10 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger'
 import type { Observable } from 'rxjs'
 import { CurrentOrg } from '../auth/current-org.decorator'
 import { RealtimeService } from './realtime.service'
+import { Autenticado } from '../auth/acesso.decorators'
 
 @ApiTags('realtime')
+@Autenticado()
 @Controller('realtime')
 export class RealtimeController {
   constructor(private readonly realtime: RealtimeService) {}

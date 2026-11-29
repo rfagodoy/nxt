@@ -20,6 +20,7 @@ function montar(usuario: Record<string, unknown> | null, falhasRecentes = 0) {
   const prisma = {
     user: {
       findFirst: vi.fn(async () => usuario),
+      findMany: vi.fn(async () => (usuario ? [usuario] : [])),
       update: vi.fn(async () => ({})),
     },
     loginEvent: {
