@@ -1,0 +1,14 @@
+# Busca de segredos (S-40, R-07): regras padrão do gitleaks + exceções revisadas.
+# Toda exceção diz POR QUE não é segredo. Achado novo não entra aqui sem essa linha:
+# o certo é remover o segredo e trocá-lo, não silenciar a busca.
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Senha fictícia do SQL Server de CI (ci.yml até 11/2026); o banco não existia, só servia ao prisma generate"
+regexes = ['''Ci_Dummy_Pw_1234''']
+
+[[allowlists]]
+description = "Falso positivo: URL JDBC do Keycloak de desenvolvimento (host:porta/banco, sem senha), removido do docker-compose"
+commits = ["b67673a63e2c6bbf86f3fb0f1c2949559a377c5b"]

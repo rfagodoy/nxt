@@ -1,9 +1,15 @@
 # Smokes de fluxo (workflow)
 
 Roteiros que exercitam o motor **de ponta a ponta contra a API rodando**: iniciar
-processo, delegar, cancelar, varrer prazos. Não entram no CI de propósito — exigem
-SQL Server e a API de pé, e um pipeline que depende de banco falha por motivo errado
-com frequência suficiente para as pessoas pararem de olhar para ele.
+processo, delegar, cancelar, varrer prazos.
+
+**No CI** (job `banco`, todo PR, desde 29/11/2026 — B-07): SQL Server em contêiner, banco
+criado do zero, migrações duas vezes, `migrate diff`, seed, `seed-demo` e os roteiros que
+rodam sem intervenção: `smoke-import`, `smoke-reset-senha`, `smoke-alertas-contrato`,
+`smoke-escala 300` e `smoke-rollback`. Os demais ficam manuais: `seed-notificacoes` e
+`smoke-auditoria-custom` estão desatualizados com o schema (Prisma recusa o `create`),
+`smoke-ativar-tipo` ainda cria workflow sem tipo (hoje obrigatório) e os que dependem do
+`seed-notificacoes` (`smoke-notificacoes`, `smoke-prazos`, `smoke-reabrir`) herdam isso.
 
 O que dá para verificar **sem** banco já é teste automatizado e roda no CI:
 

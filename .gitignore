@@ -27,6 +27,9 @@ pacote
 # Registros dos roteiros de dados (ids do que criaram, para apagar só isso)
 .nxt-roteiros
 
+# Cobertura dos testes (vitest --coverage)
+coverage
+
 # Playwright
 e2e/relatorio
 e2e/resultados
