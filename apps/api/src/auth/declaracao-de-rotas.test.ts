@@ -26,6 +26,7 @@ describe('declaração de acesso em todas as rotas', () => {
   it('as públicas são só as de entrar, sair, recuperar senha e saúde', () => {
     expect(rotas.filter((r) => r.acesso?.tipo === 'publica').map(chave).sort()).toEqual([
       'GET /api/health',
+      'GET /api/health/ready',
       'POST /api/auth/forgot-password',
       'POST /api/auth/login',
       'POST /api/auth/logout',

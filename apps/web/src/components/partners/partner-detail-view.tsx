@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { Building2, Phone, MapPin, CreditCard, Users, Briefcase, Clock, Plus, X, SlidersHorizontal, CheckCircle2, RotateCcw, Pencil, Ban, UserCog, Eye, type LucideIcon } from 'lucide-react'
+import { LoadErrorInline } from '@/components/list/load-error'
 import { ResponsaveisSection } from '@/components/responsaveis/responsaveis-section'
 import { cn } from '@/lib/utils'
 import { DENS_CEL, DENS_CAB, DENS_TABELA } from '@/lib/densidade'
@@ -232,11 +233,17 @@ export function PartnerDetailView({ partner, onSaved, onDirtyChange, screen, rea
   const [saving,       setSaving]       = useState(false)
   const [saveError,    setSaveError]    = useState<string | null>(null)
   const [audit, setAudit]               = useState<AuditEntry[]>([])
+  /* Falha ao carregar o histórico ≠ "Nenhuma alteração registrada" (Q-03). */
+  const [falhaAudit, setFalhaAudit]     = useState(false)
   const fetchAudit = useCallback(async () => {
     try {
       const res = await apiFetch(`/api/partners/${partner.id}/audit`)
-      if (res.ok) setAudit(await res.json() as AuditEntry[])
-    } catch {}
+      if (!res.ok) { setFalhaAudit(true); return }
+      setAudit(await res.json() as AuditEntry[])
+      setFalhaAudit(false)
+    } catch {
+      setFalhaAudit(true)
+    }
   }, [partner.id])
   useEffect(() => { void fetchAudit() }, [fetchAudit])
 
@@ -569,7 +576,9 @@ export function PartnerDetailView({ partner, onSaved, onDirtyChange, screen, rea
 
         {/* Histórico — controle de alterações (auditoria) */}
         <DSection active={tab === 'historico'}>
-          {auditRows.length === 0 ? (
+          {falhaAudit ? (
+            <LoadErrorInline onRetry={() => { void fetchAudit() }} texto="Não foi possível carregar o histórico." />
+          ) : auditRows.length === 0 ? (
             <p className="text-xs text-muted-foreground text-center py-3">Nenhuma alteração registrada.</p>
           ) : (
             <>

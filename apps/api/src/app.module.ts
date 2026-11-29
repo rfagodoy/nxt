@@ -32,6 +32,7 @@ import { WorkflowRolesModule } from './workflow-roles/workflow-roles.module'
 import { RoleAssignmentsModule } from './role-assignments/role-assignments.module'
 import { RealtimeModule } from './realtime/realtime.module'
 import { RealtimeInterceptor } from './realtime/realtime.interceptor'
+import { ErrosModule } from './erros/erros.module'
 
 // Rede de segurança global contra abuso/força-bruta em toda a API. É intencionalmente
 // generoso: o login já tem throttle por IP + lockout de conta; aqui o objetivo é só
@@ -45,6 +46,9 @@ const throttleLimit = Number(process.env.THROTTLE_LIMIT ?? 300)
     ConfigModule.forRoot({ isGlobal: true }),
     ThrottlerModule.forRoot([{ ttl: throttleTtl * 1000, limit: throttleLimit }]),
     RealtimeModule,
+    // Ponto único de erro (filtro global + tabela de erros): 4xx com a frase da regra,
+    // 500 genérico com a referência.
+    ErrosModule,
     AuthModule,
     OrganizationsModule,
     ProcessesModule,

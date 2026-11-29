@@ -1,7 +1,9 @@
 import { cookies } from 'next/headers'
-import { SESSION_COOKIE, decodeToken, isExpired } from '@/lib/session'
+import { SESSION_COOKIE, REFRESH_COOKIE, decodeToken, isExpired } from '@/lib/session'
 import { tryRefresh } from '@/lib/auth-cookies'
 import { urlDaApi, cabecalhoDeIp, ipDoCliente } from '@/lib/api-interna'
+import { mesmaOrigem } from '@/lib/mesma-origem'
+import { excedeTeto, lerCorpoComTeto, semSessao, tetoDoCorpo } from '@/lib/bff-corpo'
 
 /**
  * BFF (Backend-for-Frontend). Único ponto por onde o cliente fala com a API: o
@@ -11,38 +13,45 @@ import { urlDaApi, cabecalhoDeIp, ipDoCliente } from '@/lib/api-interna'
  * rotação) também acontece aqui, de forma transparente.
  */
 // Cabeçalhos de resposta que fazem sentido repassar ao browser (downloads etc.).
-const PASS_RESPONSE_HEADERS = ['content-type', 'content-disposition', 'content-length', 'cache-control']
+// `x-request-id`: a referência do erro, que a tela mostra ao usuário (S-41).
+const PASS_RESPONSE_HEADERS = ['content-type', 'content-disposition', 'content-length', 'cache-control', 'x-request-id']
+
+/** Resposta JSON curta do próprio BFF, no formato da API (`statusCode` + `message`). */
+function recusa(status: number, message: string): Response {
+  return new Response(JSON.stringify({ statusCode: status, message }), {
+    status,
+    headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
+  })
+}
 
 // Métodos com efeito colateral (mutações). Só estes exigem a checagem de origem.
 function isMutating(method: string): boolean {
   return method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS'
 }
 
-/**
- * Defesa CSRF: como o `/bff` autentica pelo COOKIE httpOnly, uma mutação precisa
- * vir da PRÓPRIA origem — senão um site malicioso dispararia POST/PUT/PATCH/DELETE
- * com o cookie do usuário embutido. O `sameSite=lax` já mitiga; esta é a barreira
- * explícita (defesa em profundidade). Exige `Origin` cujo host bata com o `Host`.
- */
-function sameOrigin(req: Request): boolean {
-  const origin = req.headers.get('origin')
-  const host = req.headers.get('host')
-  if (!origin || !host) return false
-  try {
-    return new URL(origin).host === host
-  } catch {
-    return false
-  }
-}
+/* Defesa CSRF (cookie httpOnly): mutação só da PRÓPRIA origem — `Sec-Fetch-Site` +
+   `Origin` com o host do `Host` (lib/mesma-origem, a mesma regra das rotas de auth). */
 
 async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }): Promise<Response> {
   const { path } = await ctx.params
 
-  if (isMutating(req.method) && !sameOrigin(req)) {
+  if (isMutating(req.method) && !mesmaOrigem(req)) {
     return new Response(JSON.stringify({ error: 'Origem não permitida' }), {
       status: 403,
       headers: { 'content-type': 'application/json' },
     })
+  }
+
+  /* S-35: anônimo e corpo grande são recusados ANTES de ler o corpo. Sem cookie de
+     sessão nem de refresh, a API responderia 401 de qualquer jeito — mas só depois de o
+     corpo inteiro ter sido guardado na memória deste processo. */
+  const jar = await cookies()
+  if (semSessao(jar.get(SESSION_COOKIE)?.value, jar.get(REFRESH_COOKIE)?.value)) {
+    return recusa(401, 'Sua sessão terminou. Entre de novo.')
+  }
+  const teto = tetoDoCorpo(req.method, path)
+  if (excedeTeto(req.headers.get('content-length'), teto)) {
+    return recusa(413, 'O arquivo ou os dados enviados passam do tamanho permitido.')
   }
 
   const search = new URL(req.url).search
@@ -57,10 +66,11 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
     token = (await tryRefresh(store, clientIp))?.accessToken
   }
 
-  // Corpo é bufferizado (limite de upload é 25 MB) para poder repetir a chamada
+  // Corpo é bufferizado (com teto: ver bff-corpo.ts) para poder repetir a chamada
   // após um refresh sem perder o stream já consumido.
   const hasBody = req.method !== 'GET' && req.method !== 'HEAD'
-  const body = hasBody ? await req.arrayBuffer() : undefined
+  const body = hasBody ? await lerCorpoComTeto(req, teto) : undefined
+  if (body === 'grande') return recusa(413, 'O arquivo ou os dados enviados passam do tamanho permitido.')
 
   const forward = (bearer?: string): Promise<Response> => {
     const headers = new Headers()
@@ -76,6 +86,10 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
       const v = req.headers.get(h)
       if (v) headers.set(h, v)
     }
+    /* id de correlação vindo do proxy: o mesmo número atravessa nginx, BFF e API. Só o
+       formato seguro passa — o valor vai para o log e para a tela. */
+    const rid = req.headers.get('x-request-id')
+    if (rid && /^[\w-]{1,64}$/.test(rid)) headers.set('x-request-id', rid)
     /* `signal`: quando o navegador fecha a conexão (ex.: fluxo de tempo real ao sair da
        tela), a chamada à API é cancelada junto — senão ela fica pendurada no servidor. */
     return fetch(target, { method: req.method, headers, body, redirect: 'manual', signal: req.signal })

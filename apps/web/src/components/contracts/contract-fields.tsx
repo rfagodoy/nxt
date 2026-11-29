@@ -11,7 +11,8 @@ import {
 } from '@nxt/contracts-core'
 import { cn } from '@/lib/utils'
 import { DENS_LINHA, DENS_CAB_LINHA } from '@/lib/densidade'
-import { apiFetch, apiJson } from '@/lib/http'
+import { apiFetch, apiJson, falhaDaResposta } from '@/lib/http'
+import { FalhaDaApi, mensagemDeFalha } from '@/lib/mensagem-de-erro'
 import { exportExcel } from '@/lib/export-excel'
 import { UserSelect } from '@/components/ui/user-select'
 import { useUserNames } from '@/hooks/use-users'
@@ -822,11 +823,11 @@ export function LancamentosFields({ form, field, moedaCode, travado, consulta = 
     try {
       const fd = new FormData(); fd.append('file', f)
       const res = await apiFetch('/api/files', { method: 'POST', body: fd })
-      if (!res.ok) throw new Error(res.status === 413 ? 'Arquivo muito grande (máx. 25 MB)' : 'Falha no upload')
+      if (!res.ok) throw res.status === 413 ? new FalhaDaApi('Arquivo muito grande (máx. 25 MB).') : await falhaDaResposta(res, 'Falha no upload')
       const meta = await res.json() as { key: string; name: string }
       form.patchLanc(field, id, { comprovante_key: meta.key, comprovante_nome: meta.name })
     } catch (e) {
-      setErroAnexo(e instanceof Error ? e.message : 'Falha ao anexar o comprovante')
+      setErroAnexo(mensagemDeFalha(e, 'Falha ao anexar o comprovante'))
     } finally { setAnexando(null) }
   }
 
@@ -845,14 +846,14 @@ export function LancamentosFields({ form, field, moedaCode, travado, consulta = 
         return
       }
       const res = await apiFetch(`/api/files/${encodeURIComponent(l.comprovante_key)}`)
-      if (!res.ok) throw new Error('Falha ao baixar o comprovante')
+      if (!res.ok) throw await falhaDaResposta(res, 'Falha ao baixar o comprovante')
       const url = URL.createObjectURL(await res.blob())
       const a = document.createElement('a')
       a.href = url; a.download = nome
       document.body.appendChild(a); a.click(); a.remove()
       URL.revokeObjectURL(url)
     } catch (e) {
-      setErroAnexo(e instanceof Error ? e.message : 'Falha ao abrir o comprovante')
+      setErroAnexo(mensagemDeFalha(e, 'Falha ao abrir o comprovante'))
     } finally { setAnexando(null) }
   }
 
@@ -2006,12 +2007,12 @@ function DocumentoCard({ doc, idx, ro, form, open, onToggle, onCollapse }: { doc
     try {
       const fd = new FormData(); fd.append('file', f)
       const res = await apiFetch('/api/files', { method: 'POST', body: fd })
-      if (!res.ok) throw new Error(res.status === 413 ? 'Arquivo muito grande (máx. 25 MB)' : 'Falha no upload')
+      if (!res.ok) throw res.status === 413 ? new FalhaDaApi('Arquivo muito grande (máx. 25 MB).') : await falhaDaResposta(res, 'Falha no upload')
       const meta = await res.json() as { key: string; name: string }
       form.patchDoc(doc.id, { arquivo_key: meta.key, arquivo_nome: meta.name })
       onCollapse()  // item 2: após anexar, recolhe o detalhamento (mostra só o resumo)
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Falha no upload')
+      setErr(mensagemDeFalha(e, 'Falha no upload'))
     } finally { setBusy(null) }
   }
 
@@ -2020,7 +2021,7 @@ function DocumentoCard({ doc, idx, ro, form, open, onToggle, onCollapse }: { doc
     setErr(''); setBusy('down')
     try {
       const res = await apiFetch(`/api/files/${encodeURIComponent(doc.arquivo_key)}`)
-      if (!res.ok) throw new Error('Falha ao baixar')
+      if (!res.ok) throw await falhaDaResposta(res, 'Falha ao baixar')
       const blob = await res.blob()
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
@@ -2028,7 +2029,7 @@ function DocumentoCard({ doc, idx, ro, form, open, onToggle, onCollapse }: { doc
       document.body.appendChild(a); a.click(); a.remove()
       URL.revokeObjectURL(url)
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Falha ao baixar')
+      setErr(mensagemDeFalha(e, 'Falha ao baixar'))
     } finally { setBusy(null) }
   }
 
@@ -2358,20 +2359,20 @@ function AditivoCard({ a, idx, form, open, onToggle, ro, onOpenCessaoSearch, onA
     try {
       const fd = new FormData(); fd.append('file', f)
       const res = await apiFetch('/api/files', { method: 'POST', body: fd })
-      if (!res.ok) throw new Error(res.status === 413 ? 'Arquivo muito grande (máx. 25 MB)' : 'Falha no upload')
+      if (!res.ok) throw res.status === 413 ? new FalhaDaApi('Arquivo muito grande (máx. 25 MB).') : await falhaDaResposta(res, 'Falha no upload')
       const meta = await res.json() as { key: string; name: string }
       form.patchAditivo(a.id, { arquivo_key: meta.key, arquivo_nome: meta.name })
-    } catch (e) { setErr(e instanceof Error ? e.message : 'Falha no upload') } finally { setBusy(null) }
+    } catch (e) { setErr(mensagemDeFalha(e, 'Falha no upload')) } finally { setBusy(null) }
   }
   const download = async () => {
     if (!a.arquivo_key) return
-    setBusy('down')
+    setErr(''); setBusy('down')
     try {
       const res = await apiFetch(`/api/files/${encodeURIComponent(a.arquivo_key)}`)
-      if (!res.ok) throw new Error('falha')
+      if (!res.ok) throw await falhaDaResposta(res, 'Falha ao baixar')
       const url = URL.createObjectURL(await res.blob())
       const el = document.createElement('a'); el.href = url; el.download = a.arquivo_nome || 'aditivo'; document.body.appendChild(el); el.click(); el.remove(); URL.revokeObjectURL(url)
-    } catch { /* ignore */ } finally { setBusy(null) }
+    } catch (e) { setErr(mensagemDeFalha(e, 'Falha ao baixar')) } finally { setBusy(null) }
   }
   /* abre o anexo do aditivo numa janela separada (moldura Nxt) — não bloqueia a navegação */
   const handlePreview = async () => {

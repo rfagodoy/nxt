@@ -48,3 +48,16 @@ export function LoadErrorBlock({ onRetry }: { onRetry: () => void }) {
     </div>
   )
 }
+
+/** Aviso de erro EM LINHA, para um pedaço da tela que não carregou (o histórico de um
+ *  parceiro, as empresas do grupo numa busca) — no lugar do "nada aqui", que mentiria. */
+export function LoadErrorInline({ onRetry, texto = MSG }: { onRetry: () => void; texto?: string }) {
+  return (
+    <div role="alert" className="flex flex-wrap items-center justify-center gap-2 px-4 py-3 text-center">
+      <span className="inline-flex items-center gap-1.5 text-xs text-red-700 dark:text-red-300">
+        <AlertTriangle className="h-4 w-4 shrink-0" /> {texto}
+      </span>
+      <Retry onRetry={onRetry} />
+    </div>
+  )
+}

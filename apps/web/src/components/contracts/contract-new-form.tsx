@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useMemo, useRef } from 'react'
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft, FileText, Calendar, DollarSign, RefreshCw, Users, Paperclip, ChevronDown, TrendingDown, TrendingUp, Eye } from 'lucide-react'
@@ -133,17 +133,21 @@ export default function ContractNewForm({ embedded = false, onSaved, onCancel, s
     setOpen(new Set(screenSections.filter(s => s.defaultOpen).map(s => s.key)))
   }, [screensLoading, openInit, screenDriven, screenSections])
 
-  useEffect(() => {
-    void (async () => {
-      try {
-        const res = await apiFetch(`/api/group-companies`)
-        if (res.ok) {
-          const data = await res.json() as { rows: { id: string; razaoSocial: string; nomeFantasia?: string | null; cnpj?: string | null }[] }
-          setEmpresas((data.rows ?? []).map(c => ({ id: c.id, nome: c.nomeFantasia || c.razaoSocial, documento: c.cnpj ?? '' })))
-        }
-      } catch {}
-    })()
+  /* Falha ao carregar as empresas do grupo NÃO pode virar lista vazia em silêncio: a
+     busca de parte mostraria só parceiros, como se o grupo não tivesse empresas (Q-03). */
+  const [falhaEmpresas, setFalhaEmpresas] = useState(false)
+  const carregarEmpresas = useCallback(async () => {
+    setFalhaEmpresas(false)
+    try {
+      const res = await apiFetch(`/api/group-companies`)
+      if (!res.ok) { setFalhaEmpresas(true); return }
+      const data = await res.json() as { rows: { id: string; razaoSocial: string; nomeFantasia?: string | null; cnpj?: string | null }[] }
+      setEmpresas((data.rows ?? []).map(c => ({ id: c.id, nome: c.nomeFantasia || c.razaoSocial, documento: c.cnpj ?? '' })))
+    } catch {
+      setFalhaEmpresas(true)
+    }
   }, [])
+  useEffect(() => { void carregarEmpresas() }, [carregarEmpresas])
 
   /* parâmetros de numeração (Configurações › Tabelas › Parâmetros gerais) */
   useEffect(() => {
@@ -391,6 +395,7 @@ export default function ContractNewForm({ embedded = false, onSaved, onCancel, s
         <EntitySearchModal
           origem={searchModal.origem}
           empresas={empresas}
+          falhaEmpresas={falhaEmpresas ? () => { void carregarEmpresas() } : undefined}
           excludeIds={searchModal.excludeIds}
           somente={somenteDaParte(searchModal.parteId)}
           onSelect={(e) => { form.setParteEntity(searchModal.parteId, e); setSearchModal(null) }}

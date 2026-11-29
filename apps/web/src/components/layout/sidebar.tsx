@@ -9,7 +9,7 @@ import { useSession } from '@/lib/session-context'
 import { filtrarSecoesPorPapel } from '@/lib/nav-visibility'
 import {
   LayoutDashboard, GitBranch, PanelLeft, Activity,
-  Table2, Users, BellRing, LayoutTemplate, ListChecks, CalendarDays, Mail, Upload, HeartPulse, FileBarChart, FileText, Handshake, Building2, ChevronRight, Bell } from 'lucide-react'
+  Table2, Users, BellRing, LayoutTemplate, ListChecks, CalendarDays, Mail, Upload, HeartPulse, Bug, FileBarChart, FileText, Handshake, Building2, ChevronRight, Bell } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useSidebar } from '@/contexts/sidebar-context'
 import { useWorkspace, type WorkspaceKind } from '@/contexts/workspace-context'
@@ -77,6 +77,7 @@ const sections: NavSection[] = [
       { href: '/settings/notificacoes', label: 'Regras de aviso', icon: BellRing },
       { href: '/settings/importacao', label: 'Importação',   icon: Upload    },
       { href: '/settings/diagnostico', label: 'Diagnóstico',  icon: HeartPulse },
+      { href: '/settings/erros',      label: 'Erros',        icon: Bug       },
     ],
   },
 ]

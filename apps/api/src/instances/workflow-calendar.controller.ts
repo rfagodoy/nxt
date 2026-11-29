@@ -1,6 +1,7 @@
 import { Controller, Get, Put, Body, Query, UseGuards } from '@nestjs/common'
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger'
-import { WorkflowCalendarService, type StoredCalendar } from './workflow-calendar.service'
+import { WorkflowCalendarService } from './workflow-calendar.service'
+import { CalendarioDto } from './dto/calendario.dto'
 import { CurrentOrg } from '../auth/current-org.decorator'
 import { Roles } from '../auth/roles.decorator'
 import { RolesGuard } from '../auth/roles.guard'
@@ -35,7 +36,7 @@ export class WorkflowCalendarController {
   @UseGuards(RolesGuard)
   @Roles('admin')
   @ApiOperation({ summary: 'Grava o calendário comercial — admin' })
-  async put(@CurrentOrg() organizationId: string, @Body() body: Partial<StoredCalendar>, @Query('year') year?: string) {
+  async put(@CurrentOrg() organizationId: string, @Body() body: CalendarioDto, @Query('year') year?: string) {
     const cal = await this.calendar.put(organizationId, body)
     const ano = Number(year) || new Date().getFullYear()
     return { calendar: cal, summary: this.calendar.summary(cal, ano) }

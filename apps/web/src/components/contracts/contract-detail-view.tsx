@@ -112,17 +112,21 @@ export function ContractDetailView({ row, onSaved, onDirtyChange, screen, readOn
     setNewPartner(null)
   }
 
-  useEffect(() => {
-    void (async () => {
-      try {
-        const res = await apiFetch(`/api/group-companies`)
-        if (res.ok) {
-          const data = await res.json() as { rows: { id: string; razaoSocial: string; nomeFantasia?: string | null; cnpj?: string | null }[] }
-          setEmpresas((data.rows ?? []).map(c => ({ id: c.id, nome: c.nomeFantasia || c.razaoSocial, documento: c.cnpj ?? '' })))
-        }
-      } catch {}
-    })()
+  /* Falha ao carregar as empresas do grupo NÃO pode virar lista vazia em silêncio: a
+     busca de parte mostraria só parceiros, como se o grupo não tivesse empresas (Q-03). */
+  const [falhaEmpresas, setFalhaEmpresas] = useState(false)
+  const carregarEmpresas = useCallback(async () => {
+    setFalhaEmpresas(false)
+    try {
+      const res = await apiFetch(`/api/group-companies`)
+      if (!res.ok) { setFalhaEmpresas(true); return }
+      const data = await res.json() as { rows: { id: string; razaoSocial: string; nomeFantasia?: string | null; cnpj?: string | null }[] }
+      setEmpresas((data.rows ?? []).map(c => ({ id: c.id, nome: c.nomeFantasia || c.razaoSocial, documento: c.cnpj ?? '' })))
+    } catch {
+      setFalhaEmpresas(true)
+    }
   }, [])
+  useEffect(() => { void carregarEmpresas() }, [carregarEmpresas])
 
   /* Seção que a última ação pediu para mostrar ("Ir para", aviso de campo faltando):
      é aberta e rolada até a vista. Não há mais aba ativa — as seções ficam empilhadas. */
@@ -431,6 +435,7 @@ export function ContractDetailView({ row, onSaved, onDirtyChange, screen, readOn
         <EntitySearchModal
           origem={searchModal.origem}
           empresas={empresas}
+          falhaEmpresas={falhaEmpresas ? () => { void carregarEmpresas() } : undefined}
           excludeIds={searchModal.excludeIds}
           onSelect={(e) => { form.setParteEntity(searchModal.parteId, e); setSearchModal(null) }}
           onClose={() => setSearchModal(null)}
@@ -444,6 +449,7 @@ export function ContractDetailView({ row, onSaved, onDirtyChange, screen, readOn
         <EntitySearchModal
           origem={cessaoSearch.origem}
           empresas={empresas}
+          falhaEmpresas={falhaEmpresas ? () => { void carregarEmpresas() } : undefined}
           onSelect={(e) => { form.patchCessao(cessaoSearch.aditivoId, cessaoSearch.cessaoId, { ref_tipo: e.ref_tipo, ref_id: e.ref_id, nome: e.nome, documento: e.documento }); setCessaoSearch(null) }}
           onClose={() => setCessaoSearch(null)}
           onNewPartner={() => { const c = cessaoSearch; setCessaoSearch(null); setNewPartner({ cessao: { aditivoId: c.aditivoId, cessaoId: c.cessaoId } }) }}

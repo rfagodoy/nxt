@@ -1,6 +1,6 @@
 import { ConsoleLogger, type LogLevel } from '@nestjs/common'
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { formatarJson, formatarTexto, type EventoLog } from './log-format'
+import { formatarJson, formatarTexto, sanearTexto, type EventoLog } from './log-format'
 
 /* Contexto por requisição: guarda o id de correlação sem que cada camada precise
  * passá-lo adiante. Sem isso, "me manda o log deste erro" vira "qual das 200 linhas
@@ -43,7 +43,7 @@ export class StructuredLogger extends ConsoleLogger {
     this.emitir('error', mensagem, contexto)
     /* A pilha vai numa linha própria e só quando existe: em JSON ela transformaria a
        linha do evento num paredão, e é justamente a linha do evento que o coletor lê. */
-    if (pilha) process.stderr.write(pilha + '\n')
+    if (pilha) process.stderr.write(sanearTexto(pilha) + '\n')
   }
 
   setLogLevels(levels: LogLevel[]) { super.setLogLevels(levels) }

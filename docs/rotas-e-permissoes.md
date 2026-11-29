@@ -11,7 +11,7 @@ Regras gerais:
 - Com senha provisória, só as rotas marcadas com "sim" na última coluna funcionam; as demais respondem 403 com `codigo: TROCA_DE_SENHA_OBRIGATORIA`.
 - A organização sai sempre da sessão, nunca do pedido.
 
-Total: 128 rotas.
+Total: 130 rotas.
 
 ## AuthController
 
@@ -65,6 +65,12 @@ Total: 128 rotas.
 |---|---|---|---|
 | GET | `/api/dashboard/summary` | Qualquer usuário autenticado | não |
 
+## ErrosController
+
+| Verbo | Caminho | Acesso | Com senha provisória |
+|---|---|---|---|
+| GET | `/api/erros` | Só administrador | não |
+
 ## FilesController
 
 | Verbo | Caminho | Acesso | Com senha provisória |
@@ -89,6 +95,7 @@ Total: 128 rotas.
 |---|---|---|---|
 | GET | `/api/health` | Pública (sem sessão) | sim |
 | GET | `/api/health/diagnostico` | Só administrador | não |
+| GET | `/api/health/ready` | Pública (sem sessão) | sim |
 
 ## ImportController
 
