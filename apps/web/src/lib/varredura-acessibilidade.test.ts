@@ -40,3 +40,12 @@ describe('telas do sistema (F-04)', () => {
     expect(achados).toEqual([])
   })
 })
+
+describe('aviso único (F-06)', () => {
+  it('não há biblioteca de toast: o aviso é erro inline + confirm-dialog', () => {
+    const pacote = JSON.parse(readFileSync(join(SRC, '..', 'package.json'), 'utf8')) as { dependencies?: Record<string, string> }
+    expect(Object.keys(pacote.dependencies ?? {}).filter((d) => /toast|sonner/i.test(d))).toEqual([])
+    const comToast = arquivosTsx(SRC).filter((f) => /from ['"](@radix-ui\/react-toast|sonner|react-hot-toast)['"]/.test(readFileSync(f, 'utf8')))
+    expect(comToast).toEqual([])
+  })
+})
