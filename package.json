@@ -16,7 +16,9 @@
     "db:deploy": "node tools/prisma-env.mjs migrate deploy",
     "db:status": "node tools/prisma-env.mjs migrate status",
     "db:migrate": "node tools/prisma-env.mjs migrate dev",
-    "audit:gate": "npm audit --omit=dev --json | node tools/audit-gate.mjs"
+    "audit:gate": "npm audit --omit=dev --json | node tools/audit-gate.mjs",
+    "check:versao": "node tools/check-versao.mjs",
+    "test:tools": "node --test \"tools/test/*.test.mjs\""
   },
   "devDependencies": {
     "turbo": "^2.3.3",
