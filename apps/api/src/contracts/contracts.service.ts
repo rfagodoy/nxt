@@ -81,7 +81,7 @@ function toRow(c: ContractRecord) {
    Mesmo formato do PartnerAuditLog: [{ field, label, before, after }]. */
 type AuditChange = { field: string; label: string; before: string; after: string }
 type CRec = Record<string, unknown>
-type Maps = { tipo: Map<string, string>; condicao: Map<string, string>; objeto: Map<string, string>; papel: Map<string, string>; forma: Map<string, string> }
+export type Maps = { tipo: Map<string, string>; condicao: Map<string, string>; objeto: Map<string, string>; papel: Map<string, string>; forma: Map<string, string> }
 
 const aVal = (x: unknown): string => (x == null ? '' : String(x))
 const aArr = (x: unknown): CRec[] => (Array.isArray(x) ? (x as CRec[]) : [])
@@ -235,6 +235,12 @@ function diffContract(o: CRec, n: CRec, maps: Maps): AuditChange[] {
   return ch
 }
 
+/** Trilha da CRIAÇÃO (L-04): o "depois" de cada campo preenchido, no mesmo formato da
+ *  alteração — o diff a partir do contrato vazio. Antes, a criação registrava só a situação. */
+export function mudancasDaCriacao(criado: CRec, maps: Maps): AuditChange[] {
+  return diffContract({}, criado, maps)
+}
+
 /* Classifica UMA mudança no seu evento: a transição de situação é ATIVADO/EM_REVISAO/...
    (só ela); aditivo/lançamento/documento têm seus eventos; o resto é ATUALIZAÇÃO.
    Assim, alterar campos + ativar num mesmo salvar gera logs SEPARADOS. */
@@ -295,17 +301,23 @@ export class ContractsService {
        `user` é o snapshot do nome; `userId` resolve o nome ATUAL na leitura (renome reflete). */
     const { user: _clientUser, ...data } = dto
     const numero = await this.resolveNumero(organizationId, (data as { numero?: string }).numero)
-    const created = await semDuplicado(() => this.prisma.contract.create({ data: { ...dinheiroParaGravar(data), numero, organizationId } as never }), numero)
-    await this.prisma.contractAuditLog.create({
-      data: {
-        contractId: created.id,
-        user:       actor ?? 'Usuário do sistema',
-        userId:     actorId ?? null,
-        event:      'CRIADO',
-        changes:    [{ field: 'situacao', label: 'Situação', before: '—', after: SIT_LABEL[created.situacao] ?? created.situacao }] as never,
-      },
+    const maps = await this.loadMaps(organizationId)
+    /* contrato + trilha na MESMA transação (B-10/L-05): se a trilha falhar, o contrato não
+       nasce. A trilha da criação traz o "depois" de cada campo preenchido (L-04) — o mesmo
+       diff da alteração, partindo do vazio. */
+    return this.prisma.$transaction(async (tx) => {
+      const created = await semDuplicado(() => tx.contract.create({ data: { ...dinheiroParaGravar(data), numero, organizationId } as never }), numero)
+      await tx.contractAuditLog.create({
+        data: {
+          contractId: created.id,
+          user:       actor ?? 'Usuário do sistema',
+          userId:     actorId ?? null,
+          event:      'CRIADO',
+          changes:    mudancasDaCriacao(created as CRec, maps) as never,
+        },
+      })
+      return created
     })
-    return created
   }
 
   /** Resolve o número do contrato: no modo AUTO gera pela config e incrementa o contador;
@@ -482,34 +494,41 @@ export class ContractsService {
     if (!old) throw new NotFoundException('Contrato não encontrado')
     /* `user` do payload é descartado — o autor vem do token (`actor`), não do cliente */
     const { user: _clientUser, motivo, ...data } = dto
-    const updated = await semDuplicado(() => this.prisma.contract.update({ where: { id }, data: dinheiroParaGravar(data) as never }), (data as { numero?: string }).numero ?? old.numero)
+    const maps = await this.loadMaps(organizationId)
 
-    const changes = diffContract(old as CRec, updated as CRec, await this.loadMaps(organizationId))
-    if (changes.length) {
-      /* cada mudança vai pro SEU evento (situação → transição; campos → Atualização; etc.),
-         gerando um log por evento. O motivo acompanha só a transição de situação. */
-      const na = aVal(updated.situacao)
-      const byEvent = new Map<string, AuditChange[]>()
-      for (const c of changes) {
-        const ev = classifyChange(c, na)
-        const list = byEvent.get(ev) ?? []
-        list.push(c); byEvent.set(ev, list)
+    /* gravação + trilha na MESMA transação (B-10/L-05): se a trilha falhar, a alteração
+       volta junto — não existe mudança no contrato sem rastro. */
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const salvo = await semDuplicado(() => tx.contract.update({ where: { id }, data: dinheiroParaGravar(data) as never }), (data as { numero?: string }).numero ?? old.numero)
+
+      const changes = diffContract(old as CRec, salvo as CRec, maps)
+      if (changes.length) {
+        /* cada mudança vai pro SEU evento (situação → transição; campos → Atualização; etc.),
+           gerando um log por evento. O motivo acompanha só a transição de situação. */
+        const na = aVal(salvo.situacao)
+        const byEvent = new Map<string, AuditChange[]>()
+        for (const c of changes) {
+          const ev = classifyChange(c, na)
+          const list = byEvent.get(ev) ?? []
+          list.push(c); byEvent.set(ev, list)
+        }
+        /* não-transições primeiro; a transição por último (createdAt maior → topo do histórico) */
+        const order = [...byEvent.keys()].sort((a, b) => Number(isTransitionEvent(a)) - Number(isTransitionEvent(b)))
+        for (const ev of order) {
+          await tx.contractAuditLog.create({
+            data: {
+              contractId: id,
+              user:       actor ?? 'Usuário do sistema',
+              userId:     actorId ?? null,
+              event:      ev,
+              motivo:     isTransitionEvent(ev) && motivo?.trim() ? motivo.trim() : null,
+              changes:    byEvent.get(ev) as never,
+            },
+          })
+        }
       }
-      /* não-transições primeiro; a transição por último (createdAt maior → topo do histórico) */
-      const order = [...byEvent.keys()].sort((a, b) => Number(isTransitionEvent(a)) - Number(isTransitionEvent(b)))
-      for (const ev of order) {
-        await this.prisma.contractAuditLog.create({
-          data: {
-            contractId: id,
-            user:       actor ?? 'Usuário do sistema',
-            userId:     actorId ?? null,
-            event:      ev,
-            motivo:     isTransitionEvent(ev) && motivo?.trim() ? motivo.trim() : null,
-            changes:    byEvent.get(ev) as never,
-          },
-        })
-      }
-    }
+      return salvo
+    })
 
     /* FRENTE 1 — apagar no salvar: as keys que estavam no contrato e sumiram nesta atualização
        (anexo removido ou substituído na UI) viram lixo no storage no instante do salvar. Apaga

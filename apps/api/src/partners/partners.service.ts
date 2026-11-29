@@ -141,6 +141,11 @@ function diffPartner(oldP: PartnerLike, newP: PartnerLike, cnaeLabel: (code: str
   return changes
 }
 
+/** Trilha da CRIAÇÃO (L-04): o "depois" de cada campo preenchido, no mesmo formato da alteração. */
+export function mudancasDaCriacaoDoParceiro(criado: PartnerLike, cnaeLabel: (code: string) => string = (c) => c): AuditChange[] {
+  return diffPartner({}, criado, cnaeLabel).map((c) => ({ ...c, before: c.before || '—' }))
+}
+
 function statusEvent(oldS: string, newS: string): string {
   if (oldS === newS) return 'ALTERADO'
   if (newS === 'ATIVO')            return oldS === 'INATIVO' ? 'REATIVADO' : 'ATIVADO'
@@ -336,19 +341,39 @@ export class PartnersService {
     /* `user` do payload é descartado — o autor vem do token (`actor`/`actorId`), não do cliente.
        `user` = snapshot do nome; `userId` resolve o nome ATUAL na leitura (renome reflete). */
     const { user: _clientUser, ...data } = dto
-    const created = await semDuplicado(() => this.prisma.partner.create({
-      data: { ...data, organizationId } as never,
-    }), data.documento)
-    await this.prisma.partnerAuditLog.create({
-      data: {
-        partnerId: created.id,
-        user:      actor ?? 'Usuário do sistema',
-        userId:    actorId ?? null,
-        event:     created.status === 'ATIVO' ? 'ATIVADO' : 'EM_CADASTRAMENTO',
-        changes:   [{ field: 'status', label: 'Situação', before: '—', after: STATUS_LABEL[created.status] ?? created.status }] as never,
-      },
+    /* parceiro + trilha na MESMA transação (B-10/L-05); a trilha da criação traz o
+       "depois" de cada campo preenchido (L-04) — o mesmo diff da alteração, a partir do vazio */
+    return this.prisma.$transaction(async (tx) => {
+      const created = await semDuplicado(() => tx.partner.create({
+        data: { ...data, organizationId } as never,
+      }), data.documento)
+      const cnaeLabel = await this.rotuloDeCnae(tx, [created as PartnerLike])
+      await tx.partnerAuditLog.create({
+        data: {
+          partnerId: created.id,
+          user:      actor ?? 'Usuário do sistema',
+          userId:    actorId ?? null,
+          event:     created.status === 'ATIVO' ? 'ATIVADO' : 'EM_CADASTRAMENTO',
+          changes:   mudancasDaCriacaoDoParceiro(created as PartnerLike, cnaeLabel) as never,
+        },
+      })
+      return created
     })
-    return created
+  }
+
+  /** "código — descrição" dos CNAEs dos registros (principal + secundários), para o histórico. */
+  private async rotuloDeCnae(db: Pick<PrismaService, 'cnae'>, registros: PartnerLike[]): Promise<(c: string) => string> {
+    const cnaeCodes = new Set<string>()
+    for (const p of registros) {
+      if (p.cnaePrincipal) cnaeCodes.add(String(p.cnaePrincipal))
+      for (const c of (p.cnaesSecundarios as string[] | undefined) ?? []) cnaeCodes.add(String(c))
+    }
+    let cnaeMap = new Map<string, string>()
+    if (cnaeCodes.size) {
+      const rows = await db.cnae.findMany({ where: { code: { in: [...cnaeCodes] } } })
+      cnaeMap = new Map(rows.map((r) => [r.code, r.descricao]))
+    }
+    return (c: string) => { const d = cnaeMap.get(c); return d ? `${c} — ${d}` : c }
   }
 
   findAll(organizationId: string) {
@@ -374,49 +399,42 @@ export class PartnersService {
     }
     /* `user` do payload é descartado — o autor vem do token (`actor`), não do cliente */
     const { user: _clientUser, motivo, ...data } = dto
-    const updated = await semDuplicado(() => this.prisma.partner.update({ where: { id }, data: data as never }), doc)
+    /* gravação + trilha na MESMA transação (B-10/L-05): sem rastro, nada muda */
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await semDuplicado(() => tx.partner.update({ where: { id }, data: data as never }), doc)
 
-    /* resolvedor de CNAE (principal + secundários, antes e depois) → "código — descrição" no histórico */
-    const cnaeCodes = new Set<string>()
-    for (const p of [old, updated] as PartnerLike[]) {
-      if (p.cnaePrincipal) cnaeCodes.add(String(p.cnaePrincipal))
-      for (const c of (p.cnaesSecundarios as string[] | undefined) ?? []) cnaeCodes.add(String(c))
-    }
-    let cnaeMap = new Map<string, string>()
-    if (cnaeCodes.size) {
-      const rows = await this.prisma.cnae.findMany({ where: { code: { in: [...cnaeCodes] } } })
-      cnaeMap = new Map(rows.map((r) => [r.code, r.descricao]))
-    }
-    const cnaeLabel = (c: string) => { const d = cnaeMap.get(c); return d ? `${c} — ${d}` : c }
+      /* resolvedor de CNAE (principal + secundários, antes e depois) → "código — descrição" no histórico */
+      const cnaeLabel = await this.rotuloDeCnae(tx, [old, updated] as PartnerLike[])
 
-    const changes = diffPartner(old as PartnerLike, updated as PartnerLike, cnaeLabel)
-    if (changes.length) {
-      /* cada mudança vai pro SEU evento: a transição de status vira Ativado/Inativado/...
-         (só a mudança de situação) e os campos viram Atualização — logs separados. */
-      const transEvent = statusEvent(val(old.status), val(updated.status))
-      const byEvent = new Map<string, AuditChange[]>()
-      for (const c of changes) {
-        const ev = c.field === 'status' ? transEvent : 'ALTERADO'
-        const list = byEvent.get(ev) ?? []
-        list.push(c); byEvent.set(ev, list)
+      const changes = diffPartner(old as PartnerLike, updated as PartnerLike, cnaeLabel)
+      if (changes.length) {
+        /* cada mudança vai pro SEU evento: a transição de status vira Ativado/Inativado/...
+           (só a mudança de situação) e os campos viram Atualização — logs separados. */
+        const transEvent = statusEvent(val(old.status), val(updated.status))
+        const byEvent = new Map<string, AuditChange[]>()
+        for (const c of changes) {
+          const ev = c.field === 'status' ? transEvent : 'ALTERADO'
+          const list = byEvent.get(ev) ?? []
+          list.push(c); byEvent.set(ev, list)
+        }
+        const isTransition = (ev: string) => ev !== 'ALTERADO'
+        /* não-transição primeiro; a transição por último (createdAt maior → topo do histórico) */
+        const order = [...byEvent.keys()].sort((a, b) => Number(isTransition(a)) - Number(isTransition(b)))
+        for (const ev of order) {
+          await tx.partnerAuditLog.create({
+            data: {
+              partnerId: id,
+              user:      actor ?? 'Usuário do sistema',
+              userId:    actorId ?? null,
+              event:     ev,
+              motivo:    isTransition(ev) && motivo?.trim() ? motivo.trim() : null,
+              changes:   byEvent.get(ev) as never,
+            },
+          })
+        }
       }
-      const isTransition = (ev: string) => ev !== 'ALTERADO'
-      /* não-transição primeiro; a transição por último (createdAt maior → topo do histórico) */
-      const order = [...byEvent.keys()].sort((a, b) => Number(isTransition(a)) - Number(isTransition(b)))
-      for (const ev of order) {
-        await this.prisma.partnerAuditLog.create({
-          data: {
-            partnerId: id,
-            user:      actor ?? 'Usuário do sistema',
-            userId:    actorId ?? null,
-            event:     ev,
-            motivo:    isTransition(ev) && motivo?.trim() ? motivo.trim() : null,
-            changes:   byEvent.get(ev) as never,
-          },
-        })
-      }
-    }
-    return updated
+      return updated
+    })
   }
 
   async getAuditLogs(partnerId: string, organizationId: string) {
