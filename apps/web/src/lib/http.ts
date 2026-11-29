@@ -1,5 +1,7 @@
 'use client'
 
+import { destinoInterno } from './destino-interno'
+
 /**
  * Fetch autenticado (cliente). Fala com o BFF (`/bff/...`, MESMA origem) — NUNCA
  * diretamente com a API. O token vive só no cookie httpOnly e é anexado pelo
@@ -18,7 +20,7 @@ export async function apiFetch(path: string, init: RequestInit = {}): Promise<Re
   const res = await fetch(`/bff${path}`, { ...init, headers })
 
   if (res.status === 401 && typeof window !== 'undefined') {
-    const back = encodeURIComponent(window.location.pathname + window.location.search)
+    const back = encodeURIComponent(destinoInterno(window.location.pathname + window.location.search))
     window.location.href = `/sign-in?callbackUrl=${back}`
   }
   return res

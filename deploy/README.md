@@ -126,8 +126,29 @@ npx prisma migrate resolve --applied 0_init --schema packages/database/prisma/sc
 
 ## TLS
 
-`nginx/nxt.conf` termina o TLS e distribui entre web (3000) e API (3001). Ajuste
-`server_name` e os caminhos do certificado antes de subir.
+`nginx/nxt.conf` termina o TLS e publica **só o web** (3000). Ajuste `server_name` e
+os caminhos do certificado antes de subir.
+
+**A API (3001) não é publicada.** Ela ouve em `127.0.0.1` e só o servidor do Next fala
+com ela, pelo endereço `NXT_API_URL` do `web.env` (`http://127.0.0.1:3001`). O
+navegador fala só com o web: os dados passam pelo BFF (`/bff/...`) e o login pelas
+rotas `/api/auth/...`, que são do Next e guardam a sessão num cookie que o JavaScript
+não lê. Se o nginx mandasse `/api/` para a API, o login do navegador cairia nela e o
+limite de tentativas por IP ficaria burlável.
+
+- `/api/health` é a única rota da API aberta, para o monitoramento.
+- Uma integração futura que precise falar com a API ganha uma `location` própria, com
+  o caminho exato, e não um `/api/` inteiro.
+- O nginx **sobrescreve** o `X-Real-IP` e o `X-Forwarded-For` com o IP da conexão; a
+  API só aceita esse cabeçalho vindo de `127.0.0.1`.
+- `server_tokens off` esconde a versão do nginx, e métodos fora de
+  GET/HEAD/POST/PUT/PATCH/DELETE (TRACE, CONNECT…) recebem 405.
+- A API só ouve em outra interface se `HOST` for definido no `api.env` — não faça isso
+  sem um motivo e sem firewall na frente.
+
+`tools/check-deploy-scripts.mjs` reprova o `.conf` que voltar a publicar a API, que
+perder o `server_tokens off` ou que acrescentar ao `X-Forwarded-For` em vez de
+sobrescrever.
 
 Sem isso, senha e token trafegam em claro — é o item que reprova homologação de
 segurança antes de qualquer conversa sobre funcionalidade.

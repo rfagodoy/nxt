@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { SESSION_COOKIE, decodeToken, isExpired } from '@/lib/session'
 import { tryRefresh } from '@/lib/auth-cookies'
+import { ipDoCliente } from '@/lib/api-interna'
 
 /**
  * Estado da sessão para o cliente. Devolve APENAS { user } — o token NUNCA é
@@ -18,7 +19,7 @@ export async function GET(req: Request) {
     }
   }
 
-  const refreshed = await tryRefresh(store, req.headers.get('x-forwarded-for') ?? undefined)
+  const refreshed = await tryRefresh(store, ipDoCliente(req.headers))
   if (refreshed) {
     const decoded = decodeToken(refreshed.accessToken)
     return NextResponse.json({ user: decoded?.user ?? refreshed.user })

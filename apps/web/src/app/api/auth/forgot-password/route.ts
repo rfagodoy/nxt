@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
+import { urlDaApi, cabecalhoDeIp } from '@/lib/api-interna'
+import { recusaOutraOrigem } from '@/lib/mesma-origem'
 
-const API = process.env.NEXT_PUBLIC_API_URL ?? ''
 
 /**
  * Pede o link de redefinição. Repassa para a API e devolve SEMPRE a mesma resposta —
@@ -14,14 +15,15 @@ const API = process.env.NEXT_PUBLIC_API_URL ?? ''
 const NEUTRA = { ok: true, mensagem: 'Se houver uma conta ativa com esse e-mail, o link de redefinição foi enviado.' }
 
 export async function POST(req: Request) {
+  const recusa = recusaOutraOrigem(req)
+  if (recusa) return recusa
   const body = await req.json().catch(() => null)
   if (!body?.email) return NextResponse.json({ error: 'Informe o e-mail.' }, { status: 400 })
 
-  const clientIp = req.headers.get('x-forwarded-for') ?? undefined
   try {
-    await fetch(`${API}/api/auth/forgot-password`, {
+    await fetch(`${urlDaApi()}/api/auth/forgot-password`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(clientIp ? { 'x-forwarded-for': clientIp } : {}) },
+      headers: { 'Content-Type': 'application/json', ...cabecalhoDeIp(req.headers) },
       body: JSON.stringify({ email: body.email }),
     })
   } catch {
