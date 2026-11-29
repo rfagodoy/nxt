@@ -30,6 +30,8 @@ const PRISMA_ESPERADOS: Record<string, { status: number; message: string }> = {
   P2025: { status: 404, message: 'Registro não encontrado.' },
 }
 
+const DEPENDENCIA_FORA = new Set([502, 503, 504])
+
 function codigoDoPrisma(erro: unknown): string | null {
   if (!erro || typeof erro !== 'object') return null
   const e = erro as { name?: unknown; code?: unknown }
@@ -46,7 +48,9 @@ const inesperado = (): ErroClassificado => ({
 export function classificarErro(erro: unknown): ErroClassificado {
   if (erro instanceof HttpException) {
     const status = erro.getStatus()
-    if (status >= 500) return { ...inesperado(), status }
+    /* 502/503/504 lançados de propósito dizem que um serviço de FORA está fora do ar
+       (Banco Central, CEP, CNPJ): frase nossa, nada a esconder, não é defeito. */
+    if (status >= 500 && !DEPENDENCIA_FORA.has(status)) return { ...inesperado(), status }
     const resposta = erro.getResponse()
     const corpo = typeof resposta === 'string'
       ? { statusCode: status, message: resposta }

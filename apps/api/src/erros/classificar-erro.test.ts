@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  BadRequestException, ForbiddenException, InternalServerErrorException, NotFoundException,
+  BadRequestException, ForbiddenException, HttpException, InternalServerErrorException, NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common'
 import { classificarErro, FRASE_ERRO_INESPERADO } from './classificar-erro'
 
@@ -32,6 +33,14 @@ describe('classificarErro', () => {
     expect(r.status).toBe(500)
     expect(r.corpo.message).toBe(FRASE_ERRO_INESPERADO)
     expect(r.inesperado).toBe(true)
+  })
+
+  it('serviço de fora indisponível (502/503) mantém a frase de quem lançou', () => {
+    const r = classificarErro(new ServiceUnavailableException('Não foi possível consultar o Banco Central.'))
+    expect(r.status).toBe(503)
+    expect(r.corpo.message).toBe('Não foi possível consultar o Banco Central.')
+    expect(r.inesperado).toBe(false)
+    expect(classificarErro(new HttpException('Serviço de CEP indisponível', 502)).corpo.message).toBe('Serviço de CEP indisponível')
   })
 
   it.each([
