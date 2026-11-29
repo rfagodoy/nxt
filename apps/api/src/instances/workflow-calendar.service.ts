@@ -1,8 +1,13 @@
 import { Injectable } from '@nestjs/common'
 import { PrismaService } from '../prisma.service'
 import {
-  addBusinessTime, businessMinutesBetween, workdayMinutes, isBusinessDay,
-  nationalHolidaysBR, DEFAULT_BUSINESS_CALENDAR, type BusinessCalendar,
+  addBusinessTime,
+  businessMinutesBetween,
+  workdayMinutes,
+  isBusinessDay,
+  nationalHolidaysBR,
+  DEFAULT_BUSINESS_CALENDAR,
+  type BusinessCalendar,
 } from '@nxt/workflow-core'
 
 /** Chave do AppSetting (JSON por org) onde mora o calendário comercial. Sem tabela
@@ -29,7 +34,11 @@ export interface StoredCalendar extends BusinessCalendar {
   days: CalendarDay[]
 }
 
-const DEFAULT_STORED: StoredCalendar = { ...DEFAULT_BUSINESS_CALENDAR, tzOffsetMinutes: DEFAULT_TZ, days: [] }
+const DEFAULT_STORED: StoredCalendar = {
+  ...DEFAULT_BUSINESS_CALENDAR,
+  tzOffsetMinutes: DEFAULT_TZ,
+  days: [],
+}
 
 const isDate = (s: unknown): s is string => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s)
 
@@ -51,11 +60,17 @@ export class WorkflowCalendarService {
 
     const days: CalendarDay[] = Array.isArray(v.days)
       ? v.days.filter((d): d is CalendarDay => !!d && isDate(d.date))
-      : (Array.isArray(v.holidays) ? v.holidays.filter(isDate).map((date) => ({ date, name: 'Feriado', kind: 'FOLGA' as const })) : [])
+      : Array.isArray(v.holidays)
+        ? v.holidays
+            .filter(isDate)
+            .map((date) => ({ date, name: 'Feriado', kind: 'FOLGA' as const }))
+        : []
 
-    const num = (x: unknown, fallback: number) => (typeof x === 'number' && Number.isFinite(x) ? x : fallback)
+    const num = (x: unknown, fallback: number) =>
+      typeof x === 'number' && Number.isFinite(x) ? x : fallback
     return {
-      workdays: Array.isArray(v.workdays) && v.workdays.length ? v.workdays : DEFAULT_STORED.workdays,
+      workdays:
+        Array.isArray(v.workdays) && v.workdays.length ? v.workdays : DEFAULT_STORED.workdays,
       startMinute: num(v.startMinute, DEFAULT_STORED.startMinute),
       endMinute: num(v.endMinute, DEFAULT_STORED.endMinute),
       breakStartMinute: typeof v.breakStartMinute === 'number' ? v.breakStartMinute : null,
@@ -73,7 +88,12 @@ export class WorkflowCalendarService {
   async put(organizationId: string, cal: Partial<StoredCalendar>): Promise<StoredCalendar> {
     const dedup = new Map<string, CalendarDay>()
     for (const d of cal.days ?? []) {
-      if (isDate(d?.date)) dedup.set(d.date, { date: d.date, name: (d.name || 'Dia não útil').slice(0, 120), kind: d.kind ?? 'FOLGA' })
+      if (isDate(d?.date))
+        dedup.set(d.date, {
+          date: d.date,
+          name: (d.name || 'Dia não útil').slice(0, 120),
+          kind: d.kind ?? 'FOLGA',
+        })
     }
     const days = [...dedup.values()].sort((a, b) => (a.date < b.date ? -1 : 1))
 
@@ -86,9 +106,10 @@ export class WorkflowCalendarService {
     const temIntervalo = cal.breakStartMinute != null && cal.breakEndMinute != null
 
     const normalizado: StoredCalendar = {
-      workdays: Array.isArray(cal.workdays) && cal.workdays.length
-        ? [...new Set(cal.workdays.map(Number).filter((d) => d >= 0 && d <= 6))].sort()
-        : DEFAULT_STORED.workdays,
+      workdays:
+        Array.isArray(cal.workdays) && cal.workdays.length
+          ? [...new Set(cal.workdays.map(Number).filter((d) => d >= 0 && d <= 6))].sort()
+          : DEFAULT_STORED.workdays,
       startMinute,
       endMinute: endMinute > startMinute ? endMinute : DEFAULT_STORED.endMinute,
       breakStartMinute: temIntervalo ? clamp(cal.breakStartMinute, 12 * 60) : null,

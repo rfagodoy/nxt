@@ -35,14 +35,20 @@ export interface TokenReset {
 /** Um token só serve se existe, não foi usado e não venceu. As três condições dão a
  *  MESMA resposta ao usuário de propósito: distinguir "não existe" de "já usado"
  *  contaria a um estranho que aquele link um dia foi válido. */
-export function tokenUtilizavel(t: TokenReset | null | undefined, agora: Date = new Date()): boolean {
+export function tokenUtilizavel(
+  t: TokenReset | null | undefined,
+  agora: Date = new Date(),
+): boolean {
   if (!t) return false
   if (t.usedAt) return false
   return t.expiresAt.getTime() > agora.getTime()
 }
 
 /** Passou tempo suficiente desde o último pedido? */
-export function podePedirDeNovo(ultimoPedidoEm: Date | null | undefined, agora: Date = new Date()): boolean {
+export function podePedirDeNovo(
+  ultimoPedidoEm: Date | null | undefined,
+  agora: Date = new Date(),
+): boolean {
   if (!ultimoPedidoEm) return true
   return agora.getTime() - ultimoPedidoEm.getTime() >= RESET_COOLDOWN_SECONDS * 1000
 }

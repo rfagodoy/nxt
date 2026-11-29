@@ -1,18 +1,21 @@
-import { Controller, Get, Post, Put, Delete, Param, Query, Body, UseGuards, BadRequestException } from '@nestjs/common'
+import { Controller, Get, Post, Put, Delete, Param, Query, Body, UseGuards } from '@nestjs/common'
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger'
 import { NotificationsService } from './notifications.service'
 import { ContractSchedulerService } from './contract-scheduler.service'
 import { MailerService } from './mailer.service'
 import { MailDigestService } from './mail-digest.service'
 import { ContractAlertsMailService } from './contract-alerts-mail.service'
-import { MailSettingsService, type StoredMailConfig } from './mail-settings.service'
+import { MailSettingsService } from './mail-settings.service'
+import { ConfigEmailDto } from './dto/config-email.dto'
 import { CurrentOrg } from '../auth/current-org.decorator'
 import { CurrentUser, CurrentUserData } from '../auth/current-user.decorator'
 import { Roles } from '../auth/roles.decorator'
 import { RolesGuard } from '../auth/roles.guard'
+import { Autenticado } from '../auth/acesso.decorators'
 
 @ApiTags('notifications')
 @ApiBearerAuth()
+@Autenticado()
 @Controller('notifications')
 export class NotificationsController {
   constructor(
@@ -25,7 +28,9 @@ export class NotificationsController {
   ) {}
 
   @Get()
-  @ApiOperation({ summary: 'Painel do sininho: não lidas primeiro, com limite (+ contador de não lidas)' })
+  @ApiOperation({
+    summary: 'Painel do sininho: não lidas primeiro, com limite (+ contador de não lidas)',
+  })
   list(@CurrentOrg() org: string, @CurrentUser() user: CurrentUserData) {
     return this.svc.list(org, user.sub)
   }
@@ -64,7 +69,10 @@ export class NotificationsController {
   @Post('run')
   @Roles('admin')
   @UseGuards(RolesGuard)
-  @ApiOperation({ summary: 'Executa o motor de datas/notificações e o import de índices na hora (admin). Com dryRun=1 calcula tudo e NÃO grava nada.' })
+  @ApiOperation({
+    summary:
+      'Executa o motor de datas/notificações e o import de índices na hora (admin). Com dryRun=1 calcula tudo e NÃO grava nada.',
+  })
   run(@CurrentOrg() org: string, @Query('dryRun') dryRun?: string) {
     return this.scheduler.runNow(org, dryRun === '1' || dryRun === 'true')
   }
@@ -81,12 +89,11 @@ export class NotificationsController {
   @Roles('admin')
   @UseGuards(RolesGuard)
   @ApiOperation({ summary: 'Grava a configuração do servidor de e-mail — admin' })
-  async saveEmailConfig(@CurrentOrg() org: string, @Body() body: Partial<StoredMailConfig> & { password?: string }) {
-    try {
-      return await this.mailSettings.put(org, body)
-    } catch (e) {
-      throw new BadRequestException(e instanceof Error ? e.message : 'Não foi possível salvar a configuração.')
-    }
+  saveEmailConfig(@CurrentOrg() org: string, @Body() body: ConfigEmailDto) {
+    /* Sem try/catch genérico: as recusas da regra já saem como 400 com frase fixa, e o
+       erro inesperado vai para o filtro global (500 com referência) — antes o texto cru
+       de qualquer exceção ia para a tela (S-43). */
+    return this.mailSettings.put(org, body)
   }
 
   @Delete('email-config')
@@ -100,7 +107,10 @@ export class NotificationsController {
   @Post('email-verify')
   @Roles('admin')
   @UseGuards(RolesGuard)
-  @ApiOperation({ summary: 'Testa a conexão com o servidor (handshake + autenticação), sem enviar mensagem — admin' })
+  @ApiOperation({
+    summary:
+      'Testa a conexão com o servidor (handshake + autenticação), sem enviar mensagem — admin',
+  })
   emailVerify(@CurrentOrg() org: string) {
     return this.mailer.verify(org)
   }
@@ -127,7 +137,10 @@ export class NotificationsController {
   @Post('email-digest')
   @Roles('admin')
   @UseGuards(RolesGuard)
-  @ApiOperation({ summary: 'Dispara agora as saídas diárias (resumo pessoal + alertas de contrato), sem esperar o horário — admin' })
+  @ApiOperation({
+    summary:
+      'Dispara agora as saídas diárias (resumo pessoal + alertas de contrato), sem esperar o horário — admin',
+  })
   async emailDigest(@CurrentOrg() org: string) {
     // as duas saídas do relógio diário, para o teste manual provar o mesmo caminho
     // que a execução automática percorre — testar metade não prova nada
@@ -139,9 +152,13 @@ export class NotificationsController {
   @Post('sweep-orfaos')
   @Roles('admin')
   @UseGuards(RolesGuard)
-  @ApiOperation({ summary: 'Varredura de anexos órfãos do storage (admin). graceHours=0 ignora a janela de graça (não recomendado com usuários ativos).' })
+  @ApiOperation({
+    summary:
+      'Varredura de anexos órfãos do storage (admin). graceHours=0 ignora a janela de graça (não recomendado com usuários ativos).',
+  })
   sweepOrfaos(@Query('graceHours') graceHours?: string) {
-    const g = graceHours != null && graceHours !== '' ? Math.max(0, Number(graceHours) || 0) : undefined
+    const g =
+      graceHours != null && graceHours !== '' ? Math.max(0, Number(graceHours) || 0) : undefined
     return this.scheduler.sweepOrphans(g)
   }
 }

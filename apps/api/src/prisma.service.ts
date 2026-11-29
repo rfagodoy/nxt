@@ -1,5 +1,6 @@
 import { Injectable, OnModuleInit, OnModuleDestroy } from '@nestjs/common'
 import { Prisma, PrismaClient } from '@nxt/database'
+import { conferirConexaoSegura, opcoesDeTransacao, urlComLimites } from './database/conexao-segura'
 
 // ── (De)serialização JSON para SQL Server ──────────────────────────────────
 // O conector SQL Server do Prisma não suporta o tipo `Json`, então no schema
@@ -16,7 +17,17 @@ const JSON_FIELDS: Record<string, string[]> = {
   Module: ['schema'],
   Partner: ['contatos', 'enderecos', 'bancos', 'socios', 'cnaesSecundarios'],
   PartnerAuditLog: ['changes'],
-  Contract: ['objeto', 'partes', 'reajustes', 'documentos', 'pagamentos', 'recebimentos', 'aditivos', 'renovacoes', 'reajustesRealizados'],
+  Contract: [
+    'objeto',
+    'partes',
+    'reajustes',
+    'documentos',
+    'pagamentos',
+    'recebimentos',
+    'aditivos',
+    'renovacoes',
+    'reajustesRealizados',
+  ],
   ContractAuditLog: ['changes'],
   OrgUnit: ['usuarios'],
   GroupCompany: ['contatos', 'enderecos', 'bancos', 'socios'],
@@ -24,6 +35,7 @@ const JSON_FIELDS: Record<string, string[]> = {
   ScreenField: ['options', 'validation', 'hiddenCategories', 'requiredCategories'],
   WorkflowCompensation: ['undoData'],
   WorkflowEvent: ['payload'],
+  ImportacaoRegistro: ['antes', 'depois'],
 }
 
 function serialize(model: string | undefined, data: unknown) {
@@ -99,6 +111,12 @@ const jsonExtension = Prisma.defineExtension((client) =>
   }),
 )
 
+/* UMA instância por processo. Cada módulo do Nest lista PrismaService nos seus providers
+   (são 18), e cada new PrismaClient() abre o seu próprio pool: o limite de conexões
+   (B-09) valeria por módulo, não para a API. O construtor devolve a instância já criada —
+   os módulos continuam declarando o provider, e o pool é um só. */
+let unica: PrismaService | null = null
+
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
   // Client estendido (mesma engine/conexão do client base) que aplica a
@@ -107,8 +125,14 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
   private readonly extended = this.$extends(jsonExtension)
 
   constructor() {
-    super()
-    return new Proxy(this, {
+    if (unica) return unica
+    const url = process.env.DATABASE_URL ?? ''
+    conferirConexaoSegura(url)
+    super({
+      ...(url ? { datasourceUrl: urlComLimites(url) } : {}),
+      transactionOptions: opcoesDeTransacao(),
+    })
+    unica = new Proxy(this, {
       get: (target, prop, receiver) => {
         if (prop in target.extended) {
           const value = Reflect.get(target.extended as object, prop)
@@ -117,6 +141,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
         return Reflect.get(target, prop, receiver)
       },
     })
+    return unica
   }
 
   async onModuleInit() {

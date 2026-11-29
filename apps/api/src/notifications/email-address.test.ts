@@ -29,7 +29,16 @@ describe('isDeliverableEmail', () => {
   })
 
   it('recusa o que nem é endereço', () => {
-    for (const e of ['', '   ', 'sem-arroba', 'a@sem-ponto', 'a b@x.com', 'a@x.com, b@y.com', null, undefined]) {
+    for (const e of [
+      '',
+      '   ',
+      'sem-arroba',
+      'a@sem-ponto',
+      'a b@x.com',
+      'a@x.com, b@y.com',
+      null,
+      undefined,
+    ]) {
       expect(isDeliverableEmail(e as string), String(e)).toBe(false)
     }
   })

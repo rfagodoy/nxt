@@ -3,7 +3,14 @@ import { screenIdVar, screenTargetVar, screenEntityFromVars, screenBloqueio } fr
 import type { StepFormSchema } from '@nxt/types'
 
 const step = (extra: Partial<StepFormSchema> = {}): StepFormSchema =>
-  ({ stepId: 'T1', stepName: 'Cadastrar contrato', fields: [], screenRef: 'scr_1', screenSubject: 'CONTRATO', ...extra }) as StepFormSchema
+  ({
+    stepId: 'T1',
+    stepName: 'Cadastrar contrato',
+    fields: [],
+    screenRef: 'scr_1',
+    screenSubject: 'CONTRATO',
+    ...extra,
+  }) as StepFormSchema
 
 describe('screenIdVar', () => {
   it('escolhe a variável pelo assunto da tela', () => {
@@ -20,10 +27,14 @@ describe('screenTargetVar', () => {
   })
   it('EDIT/VIEW leem o registro do PROCESSO — sem perguntar "qual"', () => {
     expect(screenTargetVar(step({ entityMode: 'EDIT' }))).toBe('contratoId')
-    expect(screenTargetVar(step({ entityMode: 'VIEW', screenSubject: 'FORNECEDOR' }))).toBe('partnerId')
+    expect(screenTargetVar(step({ entityMode: 'VIEW', screenSubject: 'FORNECEDOR' }))).toBe(
+      'partnerId',
+    )
   })
   it('entityVar gravado em desenho antigo é ignorado (inclusive o que ficou em branco)', () => {
-    expect(screenTargetVar(step({ entityMode: 'EDIT', entityVar: 'contratoDoAditivo' }))).toBe('contratoId')
+    expect(screenTargetVar(step({ entityMode: 'EDIT', entityVar: 'contratoDoAditivo' }))).toBe(
+      'contratoId',
+    )
     expect(screenEntityFromVars(step({ entityMode: 'VIEW' }), { contratoId: 'c9' })).toBe('c9')
   })
 })

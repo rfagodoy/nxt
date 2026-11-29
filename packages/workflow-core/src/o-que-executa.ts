@@ -15,7 +15,9 @@ export const CHAVES_SO_VISUAIS = ['positions', 'positionsRaia', 'laneOrder'] as 
 export function canonico(v: unknown): string {
   if (Array.isArray(v)) return `[${v.map(canonico).join(',')}]`
   if (v && typeof v === 'object') {
-    const pares = Object.entries(v as Record<string, unknown>).filter(([, x]) => x !== undefined).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    const pares = Object.entries(v as Record<string, unknown>)
+      .filter(([, x]) => x !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     return `{${pares.map(([k, x]) => `${JSON.stringify(k)}:${canonico(x)}`).join(',')}}`
   }
   return JSON.stringify(v ?? null)
@@ -40,17 +42,19 @@ export function fluxoQueExecuta(fs: unknown): FluxoBlocos | 'invalido' | null {
  *  "senão" vazio e o modo padrão da escolha. */
 export function normalizarFluxo(f: FluxoBlocos): unknown {
   const { fimId: _fimId, ...semFim } = f
-  return JSON.parse(JSON.stringify(semFim, (_k, v) => {
-    if (v && typeof v === 'object' && (v.kind === 'escolha' || v.kind === 'paralelo')) {
-      const { juntaId, ...resto } = v
-      const out = juntaId && juntaId !== v.id + SUFIXO_REENCONTRO ? { ...resto, juntaId } : resto
-      if (v.kind !== 'escolha') return out
-      const cc = v.casoContrario
-      const vazio = !cc?.itens?.length && (cc?.fim?.tipo ?? 'segue') === 'segue'
-      return { ...out, modo: v.modo ?? 'primeiro', casoContrario: vazio ? null : cc }
-    }
-    return v
-  }))
+  return JSON.parse(
+    JSON.stringify(semFim, (_k, v) => {
+      if (v && typeof v === 'object' && (v.kind === 'escolha' || v.kind === 'paralelo')) {
+        const { juntaId, ...resto } = v
+        const out = juntaId && juntaId !== v.id + SUFIXO_REENCONTRO ? { ...resto, juntaId } : resto
+        if (v.kind !== 'escolha') return out
+        const cc = v.casoContrario
+        const vazio = !cc?.itens?.length && (cc?.fim?.tipo ?? 'segue') === 'segue'
+        return { ...out, modo: v.modo ?? 'primeiro', casoContrario: vazio ? null : cc }
+      }
+      return v
+    }),
+  )
 }
 
 /** O formSchema reduzido ao que o motor executa: as chaves que não são desenho (etapas,

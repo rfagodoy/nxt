@@ -6,12 +6,25 @@
  * - `mark`: só o símbolo (tile quadrado) — sidebar recolhida, favicon, ícone.
  * - `full`: símbolo + wordmark "Nxt" (acento esmeralda no "x").
  */
-export function Logo({ variant = 'full', className }: { variant?: 'mark' | 'full'; className?: string }) {
+export function Logo({
+  variant = 'full',
+  className,
+}: {
+  variant?: 'mark' | 'full'
+  className?: string
+}) {
   // Geometria oficial da board (Nxt-icone-app-primario.svg).
   const mark = (
     <svg viewBox="0 0 120 120" className={className ?? 'h-8 w-8'} role="img" aria-label="Nxt">
       <rect width="120" height="120" rx="28" style={{ fill: 'rgb(var(--forest))' }} />
-      <rect x="37" y="36" width="10" height="48" rx="2" style={{ fill: 'var(--e-18C07A, #18C07A)' }} />
+      <rect
+        x="37"
+        y="36"
+        width="10"
+        height="48"
+        rx="2"
+        style={{ fill: 'var(--e-18C07A, #18C07A)' }}
+      />
       <polyline
         points="58,38 84,60 58,82"
         fill="none"

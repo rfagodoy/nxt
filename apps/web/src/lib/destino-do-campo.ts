@@ -50,7 +50,11 @@ function varsCom(chave: string, valor: string): Record<string, unknown> {
   let atual = raiz
   partes.forEach((p, i) => {
     if (i === partes.length - 1) atual[p] = valor
-    else { const prox: Record<string, unknown> = {}; atual[p] = prox; atual = prox }
+    else {
+      const prox: Record<string, unknown> = {}
+      atual[p] = prox
+      atual = prox
+    }
   })
   return raiz
 }
@@ -87,7 +91,13 @@ export function destinosDoCampo(
   const out = new Map<string, string>()
   for (const valor of valores) {
     const vars = varsCom(chave, valor)
-    let seta = comFiltro.find((e) => { try { return evalCondition(e.condition, vars) } catch { return false } })
+    let seta = comFiltro.find((e) => {
+      try {
+        return evalCondition(e.condition, vars)
+      } catch {
+        return false
+      }
+    })
     seta ??= casoContrario
     const nome = seta ? nomeDoDestino(grafo, seta.to) : null
     if (nome) out.set(valor, nome)

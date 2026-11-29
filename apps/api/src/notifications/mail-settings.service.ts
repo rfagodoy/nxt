@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common'
+import { BadRequestException, Injectable, Logger } from '@nestjs/common'
 import { SettingsService } from '../settings/settings.service'
 import { canEncrypt, encryptSecret, decryptSecret } from './secret-box'
 
@@ -65,8 +65,33 @@ export interface EffectiveMailConfig {
 }
 
 const DEFAULTS: StoredMailConfig = {
-  host: '', port: 587, security: 'STARTTLS', user: '',
-  fromName: 'Nxt', fromEmail: '', replyTo: '', allowSelfSigned: false,
+  host: '',
+  port: 587,
+  security: 'STARTTLS',
+  user: '',
+  fromName: 'Nxt',
+  fromEmail: '',
+  replyTo: '',
+  allowSelfSigned: false,
+}
+
+/** Portas de SMTP aceitas (S-30). Qualquer outra transformaria o "testar conexão" numa
+ *  varredura da rede interna (banco na 1433, SSH na 22…) feita pelo próprio servidor. */
+export const PORTAS_SMTP = [25, 465, 587, 2525] as const
+
+/** A senha guardada só vale para o MESMO servidor, porta e usuário (S-30). Sem isto, um
+ *  admin trocava o host para um servidor dele, clicava em "testar" e recebia a senha do
+ *  SMTP da empresa na autenticação. Mudou um dos três → a senha é apagada. */
+export function senhaContinua(
+  atual: Pick<StoredMailConfig, 'host' | 'port' | 'user'>,
+  novo: Pick<StoredMailConfig, 'host' | 'port' | 'user'>,
+): boolean {
+  const norm = (s: string) => s.trim().toLowerCase()
+  return (
+    norm(atual.host) === norm(novo.host) &&
+    Number(atual.port) === Number(novo.port) &&
+    norm(atual.user) === norm(novo.user)
+  )
 }
 
 const isEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)
@@ -84,7 +109,9 @@ export class MailSettingsService {
     return {
       host: String(v.host),
       port: Number(v.port) || 587,
-      security: (['NONE', 'SSL', 'STARTTLS'].includes(String(v.security)) ? v.security : 'STARTTLS') as MailSecurity,
+      security: (['NONE', 'SSL', 'STARTTLS'].includes(String(v.security))
+        ? v.security
+        : 'STARTTLS') as MailSecurity,
       user: String(v.user ?? ''),
       passwordEnc: v.passwordEnc ?? null,
       fromName: String(v.fromName ?? 'Nxt'),
@@ -122,8 +149,13 @@ export class MailSettingsService {
     const origem: MailConfigView['origem'] = banco ? 'BANCO' : env ? 'AMBIENTE' : 'NENHUM'
     const temSenha = banco ? !!banco.passwordEnc : !!process.env.MAIL_PASS
     return {
-      host: cfg.host, port: cfg.port, security: cfg.security, user: cfg.user,
-      fromName: cfg.fromName, fromEmail: cfg.fromEmail, replyTo: cfg.replyTo ?? '',
+      host: cfg.host,
+      port: cfg.port,
+      security: cfg.security,
+      user: cfg.user,
+      fromName: cfg.fromName,
+      fromEmail: cfg.fromEmail,
+      replyTo: cfg.replyTo ?? '',
       allowSelfSigned: !!cfg.allowSelfSigned,
       hasPassword: temSenha,
       origem,
@@ -141,29 +173,40 @@ export class MailSettingsService {
   ): Promise<MailConfigView> {
     const atual = await this.raw(organizationId)
 
-    let passwordEnc = atual?.passwordEnc ?? null
-    if (dto.password !== undefined) {
-      const nova = (dto.password ?? '').trim()
-      if (nova === '') passwordEnc = null
-      else if (!canEncrypt()) {
-        throw new Error('Sem chave de criptografia no servidor: defina MAIL_ENCRYPTION_KEY (ou AUTH_JWT_SECRET) antes de guardar a senha.')
-      } else passwordEnc = encryptSecret(nova)
-    }
-
     const cfg: StoredMailConfig = {
       host: (dto.host ?? atual?.host ?? '').trim(),
       port: Number(dto.port ?? atual?.port ?? 587) || 587,
       security: (dto.security ?? atual?.security ?? 'STARTTLS') as MailSecurity,
       user: (dto.user ?? atual?.user ?? '').trim(),
-      passwordEnc,
+      passwordEnc: atual?.passwordEnc ?? null,
       fromName: (dto.fromName ?? atual?.fromName ?? 'Nxt').trim(),
       fromEmail: (dto.fromEmail ?? atual?.fromEmail ?? '').trim(),
       replyTo: (dto.replyTo ?? atual?.replyTo ?? '').trim(),
       allowSelfSigned: dto.allowSelfSigned ?? atual?.allowSelfSigned ?? false,
     }
 
-    if (cfg.fromEmail && !isEmail(cfg.fromEmail)) throw new Error('E-mail do remetente inválido.')
-    if (cfg.replyTo && !isEmail(cfg.replyTo)) throw new Error('E-mail de resposta inválido.')
+    if (!(PORTAS_SMTP as readonly number[]).includes(cfg.port)) {
+      throw new BadRequestException('Porta não aceita. Use 25, 465, 587 ou 2525.')
+    }
+    if (!['NONE', 'SSL', 'STARTTLS'].includes(cfg.security))
+      throw new BadRequestException('Tipo de segurança inválido.')
+    if (cfg.fromEmail && !isEmail(cfg.fromEmail))
+      throw new BadRequestException('E-mail do remetente inválido.')
+    if (cfg.replyTo && !isEmail(cfg.replyTo))
+      throw new BadRequestException('E-mail de resposta inválido.')
+
+    // Senha: ausente = mantém só se servidor, porta e usuário não mudaram; vazia = remove.
+    if (dto.password !== undefined) {
+      const nova = (dto.password ?? '').trim()
+      if (nova === '') cfg.passwordEnc = null
+      else if (!canEncrypt()) {
+        throw new BadRequestException(
+          'O servidor ainda não tem chave para guardar a senha. Peça a quem instalou o sistema para definir a chave de criptografia do e-mail.',
+        )
+      } else cfg.passwordEnc = encryptSecret(nova)
+    } else if (atual && !senhaContinua(atual, cfg)) {
+      cfg.passwordEnc = null
+    }
 
     await this.settings.put(organizationId, MAIL_SETTINGS_KEY, cfg as never)
     return this.view(organizationId)

@@ -30,14 +30,82 @@ const QUEM_INICIA = new Set(['quem-inicia-vazio', 'quem-inicia-invalido', 'inici
 
 /** assunto → título, na ordem de exibição */
 const GRUPOS: ReadonlyArray<{ chave: string; titulo: string; tipos: readonly string[] }> = [
-  { chave: 'fim', titulo: 'Caminhos que não chegam ao Fim', tipos: ['nao-alcanca-fim', 'fim-inalcancavel', 'inalcancavel-do-inicio', 'inicio-desligado', 'trecho-inalcancavel', 'inicio-fim', 'fim-sem-seta'] },
-  { chave: 'ligacao', titulo: 'Formas sem ligação', tipos: ['sem-saida', 'gateway-sem-saida', 'solto', 'sem-chegada', 'fora-do-fluxo', 'juncao-travada', 'todos-com-saida', 'seta-no-inicio'] },
-  { chave: 'escolhas', titulo: 'Escolhas e caminhos incompletos', tipos: ['decisao-sem-padrao', 'decisao-multipadrao', 'escolha-sem-caminho', 'caminho-sem-condicao', 'paralelo-com-um-caminho', 'saida-dentro-de-paralelo', 'volta-invalida', 'senao-descontinuado',
-    'saidas-multiplas', 'juncao-de-escolha', 'junta-e-divide', 'ramos-sem-juncao', 'salto-do-encontro', 'senao-repetido', 'volta-sem-decisao', 'ciclo'] },
-  { chave: 'tarefas', titulo: 'Tarefas sem quem faz, prazo ou nome', tipos: ['atividade-incompleta', 'executor-sem-stakeholder', 'executor-incompativel', 'executor-sem-contrato', 'executor-sem-entidade', 'executor-vago'] },
-  { chave: 'telas', titulo: 'Telas das tarefas', tipos: ['tela-so-consulta', 'registro-sem-origem'] },
-  { chave: 'filtros', titulo: 'Campos dos filtros sem obrigatório', tipos: ['filtro-sem-obrigatorio'] },
-  { chave: 'nao-executa', titulo: 'Formas que o sistema não executa', tipos: ['ainda-nao-executa'] },
+  {
+    chave: 'fim',
+    titulo: 'Caminhos que não chegam ao Fim',
+    tipos: [
+      'nao-alcanca-fim',
+      'fim-inalcancavel',
+      'inalcancavel-do-inicio',
+      'inicio-desligado',
+      'trecho-inalcancavel',
+      'inicio-fim',
+      'fim-sem-seta',
+    ],
+  },
+  {
+    chave: 'ligacao',
+    titulo: 'Formas sem ligação',
+    tipos: [
+      'sem-saida',
+      'gateway-sem-saida',
+      'solto',
+      'sem-chegada',
+      'fora-do-fluxo',
+      'juncao-travada',
+      'todos-com-saida',
+      'seta-no-inicio',
+    ],
+  },
+  {
+    chave: 'escolhas',
+    titulo: 'Escolhas e caminhos incompletos',
+    tipos: [
+      'decisao-sem-padrao',
+      'decisao-multipadrao',
+      'escolha-sem-caminho',
+      'caminho-sem-condicao',
+      'paralelo-com-um-caminho',
+      'saida-dentro-de-paralelo',
+      'volta-invalida',
+      'senao-descontinuado',
+      'saidas-multiplas',
+      'juncao-de-escolha',
+      'junta-e-divide',
+      'ramos-sem-juncao',
+      'salto-do-encontro',
+      'senao-repetido',
+      'volta-sem-decisao',
+      'ciclo',
+    ],
+  },
+  {
+    chave: 'tarefas',
+    titulo: 'Tarefas sem quem faz, prazo ou nome',
+    tipos: [
+      'atividade-incompleta',
+      'executor-sem-stakeholder',
+      'executor-incompativel',
+      'executor-sem-contrato',
+      'executor-sem-entidade',
+      'executor-vago',
+    ],
+  },
+  {
+    chave: 'telas',
+    titulo: 'Telas das tarefas',
+    tipos: ['tela-so-consulta', 'registro-sem-origem'],
+  },
+  {
+    chave: 'filtros',
+    titulo: 'Campos dos filtros sem obrigatório',
+    tipos: ['filtro-sem-obrigatorio'],
+  },
+  {
+    chave: 'nao-executa',
+    titulo: 'Formas que o sistema não executa',
+    tipos: ['ainda-nao-executa'],
+  },
 ]
 const OUTROS = { chave: 'outros', titulo: 'Outros ajustes no desenho' }
 
@@ -56,7 +124,13 @@ export function montarChecklist(pendencias: readonly Pendencia[]): Checklist {
     .filter((g) => porChave.has(g.chave))
     .map((g) => ({ chave: g.chave, titulo: g.titulo, itens: porChave.get(g.chave)! }))
 
-  return { faltam: bloqueia.length, quemInicia, quemIniciaOk: quemInicia.length === 0, grupos, avisos }
+  return {
+    faltam: bloqueia.length,
+    quemInicia,
+    quemIniciaOk: quemInicia.length === 0,
+    grupos,
+    avisos,
+  }
 }
 
 /** Rótulo curto de um item dentro do grupo: o `rotulo` do motor, ou a frase cortada. */

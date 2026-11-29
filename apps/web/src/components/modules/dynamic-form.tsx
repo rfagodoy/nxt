@@ -3,11 +3,20 @@
 import { useForm } from 'react-hook-form'
 import { Loader2 } from 'lucide-react'
 import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
 } from '@/components/ui/select'
 import type { StepFormSchema, FormField } from '@nxt/types'
 
-function FieldInput({ field, register, setValue, watch }: {
+function FieldInput({
+  field,
+  register,
+  setValue,
+  watch,
+}: {
   field: FormField
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   register: any
@@ -17,7 +26,8 @@ function FieldInput({ field, register, setValue, watch }: {
   watch: any
 }) {
   const value = watch(field.name)
-  const base  = 'flex h-[var(--campo-altura)] w-full rounded-md border border-input bg-background px-3 text-[length:var(--campo-fonte)] shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring transition-colors'
+  const base =
+    'flex h-[var(--campo-altura)] w-full rounded-md border border-input bg-background px-3 text-[length:var(--campo-fonte)] shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring transition-colors'
 
   switch (field.type) {
     case 'textarea':
@@ -35,19 +45,27 @@ function FieldInput({ field, register, setValue, watch }: {
           type="number"
           placeholder={field.placeholder}
           className={base}
-          {...register(field.name, { required: field.required ? 'Campo obrigatório' : false, valueAsNumber: true })}
+          {...register(field.name, {
+            required: field.required ? 'Campo obrigatório' : false,
+            valueAsNumber: true,
+          })}
         />
       )
     case 'currency':
       return (
         <div className="relative">
-          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">R$</span>
+          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
+            R$
+          </span>
           <input
             type="number"
             step="0.01"
             placeholder="0,00"
             className={`${base} pl-9`}
-            {...register(field.name, { required: field.required ? 'Campo obrigatório' : false, valueAsNumber: true })}
+            {...register(field.name, {
+              required: field.required ? 'Campo obrigatório' : false,
+              valueAsNumber: true,
+            })}
           />
         </div>
       )
@@ -102,7 +120,9 @@ function FieldInput({ field, register, setValue, watch }: {
           </SelectTrigger>
           <SelectContent>
             {(field.options || []).map((opt) => (
-              <SelectItem key={opt.value} value={opt.value} className="text-xs">{opt.label}</SelectItem>
+              <SelectItem key={opt.value} value={opt.value} className="text-xs">
+                {opt.label}
+              </SelectItem>
             ))}
           </SelectContent>
         </Select>
@@ -139,15 +159,33 @@ interface DynamicFormProps {
   hideActions?: boolean
 }
 
-export function DynamicForm({ step, stepIndex, totalSteps, onSubmit, onCancel, submitting, formId, hideActions }: DynamicFormProps) {
-  const { register, handleSubmit, setValue, watch, formState: { errors } } = useForm<Record<string, unknown>>()
+export function DynamicForm({
+  step,
+  stepIndex,
+  totalSteps,
+  onSubmit,
+  onCancel,
+  submitting,
+  formId,
+  hideActions,
+}: DynamicFormProps) {
+  const {
+    register,
+    handleSubmit,
+    setValue,
+    watch,
+    formState: { errors },
+  } = useForm<Record<string, unknown>>()
   const isLast = stepIndex === totalSteps - 1
 
   return (
     <form id={formId} onSubmit={handleSubmit(onSubmit)} className="space-y-[var(--form-gap)]">
       {step.fields.map((field) => (
         <div key={field.id} className="space-y-1">
-          <label htmlFor={field.id} className="block text-[length:var(--rotulo-fonte)] text-muted-foreground">
+          <label
+            htmlFor={field.id}
+            className="block text-[length:var(--rotulo-fonte)] text-muted-foreground"
+          >
             {field.label}
             {field.required && <span className="text-red-500 ml-1">*</span>}
           </label>
@@ -167,7 +205,11 @@ export function DynamicForm({ step, stepIndex, totalSteps, onSubmit, onCancel, s
       {!hideActions && (
         <div className="flex items-center justify-between pt-1">
           {onCancel && (
-            <button type="button" onClick={onCancel} className="text-xs text-muted-foreground hover:text-foreground transition-colors">
+            <button
+              type="button"
+              onClick={onCancel}
+              className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+            >
               Cancelar
             </button>
           )}

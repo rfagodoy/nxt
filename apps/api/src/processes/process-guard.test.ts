@@ -24,7 +24,10 @@ describe('contarAtividades', () => {
   })
 
   it('usa a MAIOR contagem entre steps e grafo (rascunho pode ter um deles atrasado)', () => {
-    const soSteps = { steps: [{ stepId: 'a' }, { stepId: 'b' }, { stepId: 'c' }], graph: { nodes: [], edges: [] } }
+    const soSteps = {
+      steps: [{ stepId: 'a' }, { stepId: 'b' }, { stepId: 'c' }],
+      graph: { nodes: [], edges: [] },
+    }
     expect(contarAtividades(soSteps)).toBe(3)
     const soGrafo = { steps: [], graph: { nodes: [{ id: 'a', type: 'userTask' }], edges: [] } }
     expect(contarAtividades(soGrafo)).toBe(1)

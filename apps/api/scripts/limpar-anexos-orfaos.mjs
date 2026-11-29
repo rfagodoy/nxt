@@ -33,7 +33,7 @@ import { PrismaClient } from '@prisma/client'
 const APPLY = process.argv.includes('--apply')
 /* Janela de graça: não reapa blob recém-enviado cujo contrato ainda não foi salvo (mesma
    guarda da varredura agendada). `--grace-hours=0` desliga — use só sem usuários ativos. */
-const graceArg = process.argv.find(a => a.startsWith('--grace-hours='))
+const graceArg = process.argv.find((a) => a.startsWith('--grace-hours='))
 const GRACE_H = graceArg ? Math.max(0, Number(graceArg.split('=')[1]) || 0) : 48
 const ROOT = path.resolve(import.meta.dirname, '..')
 /* raiz da INSTALAÇÃO (C:\nxt, /opt/nxt): daqui saem config/api.env e a pasta storage */
@@ -45,13 +45,13 @@ const INSTALL = path.resolve(ROOT, '..', '..')
    caminho fixo (apps/api/.env) o fazia morrer com ENOENT em toda instalação feita pelo
    instalador, que grava o env em config/api.env (Windows) ou /etc/nxt/api.env (Linux).
    Nenhum arquivo encontrado NÃO é erro: só falta o que o ambiente também não trouxer. */
-const envArg = process.argv.find(a => a.startsWith('--env-file='))?.slice('--env-file='.length)
+const envArg = process.argv.find((a) => a.startsWith('--env-file='))?.slice('--env-file='.length)
 const CANDIDATOS = [
   envArg,
   process.env.NXT_ENV_FILE,
-  path.join(ROOT, '.env'),                      // desenvolvimento (apps/api/.env)
-  path.join(INSTALL, 'config', 'api.env'),      // instalador Windows
-  '/etc/nxt/api.env',                           // instalador Linux
+  path.join(ROOT, '.env'), // desenvolvimento (apps/api/.env)
+  path.join(INSTALL, 'config', 'api.env'), // instalador Windows
+  '/etc/nxt/api.env', // instalador Linux
 ].filter(Boolean)
 
 let envDe = null
@@ -102,13 +102,27 @@ if (driver === 'local') {
     console.log(`aviso: STORAGE_DIR="${configurado}" é relativo — resolvido aqui como ${dir}.`)
     console.log('       Se a API roda com outro diretório de trabalho, ela grava em outro lugar.')
   }
-  if (!existsSync(dir)) { console.log(`pasta ${dir} não existe — nada a fazer.`); process.exit(0) }
+  if (!existsSync(dir)) {
+    console.log(`pasta ${dir} não existe — nada a fazer.`)
+    process.exit(0)
+  }
   /* o sidecar `<key>.meta.json` não é um arquivo próprio: é metadado do blob */
-  listar = () => readdirSync(dir).filter(f => !f.endsWith('.meta.json')).map(k => {
-    let mtime; try { mtime = statSync(path.join(dir, k)).mtime } catch { /* idade desconhecida */ }
-    return { key: k, mtime }
-  })
-  apagar = (k) => { for (const p of [path.join(dir, k), path.join(dir, `${k}.meta.json`)]) if (existsSync(p)) rmSync(p) }
+  listar = () =>
+    readdirSync(dir)
+      .filter((f) => !f.endsWith('.meta.json'))
+      .map((k) => {
+        let mtime
+        try {
+          mtime = statSync(path.join(dir, k)).mtime
+        } catch {
+          /* idade desconhecida */
+        }
+        return { key: k, mtime }
+      })
+  apagar = (k) => {
+    for (const p of [path.join(dir, k), path.join(dir, `${k}.meta.json`)])
+      if (existsSync(p)) rmSync(p)
+  }
 } else if (driver === 'r2' || driver === 's3') {
   const { S3Client, ListObjectsV2Command, DeleteObjectCommand } = await import('@aws-sdk/client-s3')
   const bucket = process.env.R2_BUCKET
@@ -117,14 +131,20 @@ if (driver === 'local') {
   const client = new S3Client({
     region: process.env.R2_REGION || 'auto',
     endpoint: process.env.R2_ENDPOINT || `https://${accountId}.r2.cloudflarestorage.com`,
-    credentials: { accessKeyId: process.env.R2_ACCESS_KEY_ID, secretAccessKey: process.env.R2_SECRET_ACCESS_KEY },
+    credentials: {
+      accessKeyId: process.env.R2_ACCESS_KEY_ID,
+      secretAccessKey: process.env.R2_SECRET_ACCESS_KEY,
+    },
   })
   listar = async () => {
     const objs = []
     let token
     do {
-      const out = await client.send(new ListObjectsV2Command({ Bucket: bucket, ContinuationToken: token }))
-      for (const o of out.Contents ?? []) if (o.Key) objs.push({ key: o.Key, mtime: o.LastModified })
+      const out = await client.send(
+        new ListObjectsV2Command({ Bucket: bucket, ContinuationToken: token }),
+      )
+      for (const o of out.Contents ?? [])
+        if (o.Key) objs.push({ key: o.Key, mtime: o.LastModified })
       token = out.IsTruncated ? out.NextContinuationToken : undefined
     } while (token)
     return objs
@@ -136,23 +156,29 @@ if (driver === 'local') {
 }
 
 const blobs = await listar()
-const naoRef = blobs.filter(b => !referenciadas.has(b.key))
+const naoRef = blobs.filter((b) => !referenciadas.has(b.key))
 /* só apaga o que SABIDAMENTE passou da janela de graça; idade desconhecida = protege */
 const limite = Date.now() - GRACE_H * 3_600_000
-const orfaos    = naoRef.filter(b => b.mtime instanceof Date && b.mtime.getTime() <= limite).map(b => b.key)
-const protegidos = naoRef.filter(b => !(b.mtime instanceof Date && b.mtime.getTime() <= limite)).map(b => b.key)
+const orfaos = naoRef
+  .filter((b) => b.mtime instanceof Date && b.mtime.getTime() <= limite)
+  .map((b) => b.key)
+const protegidos = naoRef
+  .filter((b) => !(b.mtime instanceof Date && b.mtime.getTime() <= limite))
+  .map((b) => b.key)
 
 console.log(`env ........... ${envDe ?? 'só do ambiente (nenhum arquivo .env encontrado)'}`)
 console.log(`storage ....... ${onde}`)
 console.log(`contratos ..... ${contratos.length}`)
 console.log(`blobs ......... ${blobs.length}`)
 console.log(`referenciados . ${referenciadas.size}`)
-console.log(`ÓRFÃOS ........ ${orfaos.length}${protegidos.length ? ` (+${protegidos.length} na janela de graça de ${GRACE_H}h)` : ''}`)
+console.log(
+  `ÓRFÃOS ........ ${orfaos.length}${protegidos.length ? ` (+${protegidos.length} na janela de graça de ${GRACE_H}h)` : ''}`,
+)
 
 /* uma key referenciada sem blob é o inverso do órfão: um ponteiro para o vazio. Pior, e
    silencioso — o usuário clica no anexo e recebe um erro. Só reporta; não há o que apagar. */
-const existentes = new Set(blobs.map(b => b.key))
-const quebradas = [...referenciadas].filter(k => !existentes.has(k))
+const existentes = new Set(blobs.map((b) => b.key))
+const quebradas = [...referenciadas].filter((k) => !existentes.has(k))
 if (quebradas.length) {
   console.log(`\n⚠ ${quebradas.length} referência(s) SEM arquivo no storage:`)
   for (const k of quebradas) console.log(`   ${k}`)
@@ -167,14 +193,24 @@ if (APPLY && contratos.length > 0 && referenciadas.size === 0) {
   process.exit(2)
 }
 
-if (!orfaos.length) { console.log('\nnada a apagar.'); process.exit(0) }
+if (!orfaos.length) {
+  console.log('\nnada a apagar.')
+  process.exit(0)
+}
 for (const k of orfaos) console.log(`   ${k}`)
 
-if (!APPLY) { console.log('\n>>> ENSAIO. Rode com --apply para apagar.'); process.exit(0) }
+if (!APPLY) {
+  console.log('\n>>> ENSAIO. Rode com --apply para apagar.')
+  process.exit(0)
+}
 
 let n = 0
 for (const k of orfaos) {
-  try { await apagar(k); n++ }
-  catch (e) { console.error(`   falha ao apagar ${k}: ${String(e)}`) }
+  try {
+    await apagar(k)
+    n++
+  } catch (e) {
+    console.error(`   falha ao apagar ${k}: ${String(e)}`)
+  }
 }
 console.log(`\n>>> APLICADO. ${n} órfão(s) removido(s).`)

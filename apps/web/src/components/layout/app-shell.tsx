@@ -7,13 +7,18 @@ import { WorkspaceProvider, useWorkspace } from '@/contexts/workspace-context'
 import { Sidebar } from './sidebar'
 import { WorkspaceBar } from './workspace-bar'
 import { WorkspaceHost } from './workspace-host'
+import { TrocaObrigatoriaDeSenha } from './troca-obrigatoria-de-senha'
+import { CadastroObrigatorioDoSegundoFator } from './cadastro-obrigatorio-do-segundo-fator'
+import { useSession } from '@/lib/session-context'
 
 /* Ao navegar entre módulos pelo menu, volta a mostrar a lista roteada
    (as abas de documento permanecem abertas na barra global). */
 function DeactivateOnNav() {
   const pathname = usePathname()
   const { setActive } = useWorkspace()
-  useEffect(() => { setActive(null) }, [pathname]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    setActive(null)
+  }, [pathname]) // eslint-disable-line react-hooks/exhaustive-deps
   return null
 }
 
@@ -44,6 +49,14 @@ function ShellInner({ children }: { children: React.ReactNode }) {
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
+  /* Senha provisória: só a troca aparece. O servidor já recusa todo o resto (403); sem
+     isto a tela abriria e cada chamada falharia, sem dizer o que fazer. */
+  const { data: sessao } = useSession()
+  if (sessao?.user.trocarSenha) return <TrocaObrigatoriaDeSenha nome={sessao.user.name} />
+  /* Admin sem segundo fator (S-08): depois da senha, só o cadastro do aplicativo. */
+  if (sessao?.user.segundoFatorPendente)
+    return <CadastroObrigatorioDoSegundoFator nome={sessao.user.name} />
+
   return (
     <SidebarProvider>
       <WorkspaceProvider>

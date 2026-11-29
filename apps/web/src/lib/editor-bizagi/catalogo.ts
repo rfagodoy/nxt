@@ -19,7 +19,8 @@ export type ItemCatalogo = {
 }
 
 type Base = Omit<ItemCatalogo, 'grupo'>
-const grupo = (g: GrupoItem, itens: Base[]): ItemCatalogo[] => itens.map((i) => ({ ...i, grupo: g }))
+const grupo = (g: GrupoItem, itens: Base[]): ItemCatalogo[] =>
+  itens.map((i) => ({ ...i, grupo: g }))
 
 export const CATALOGO: Record<GrupoPaleta, ItemCatalogo[]> = {
   inicio: grupo('inicio', [{ tipo: 'start', variante: 'simples', nome: 'Início' }]),
@@ -64,21 +65,34 @@ export const CATALOGO_FORA_DA_PALETA: ItemCatalogo[] = [
 ]
 
 /** Todo item que uma forma do desenho pode ter: o da paleta e o que saiu dela. */
-export const TODOS_OS_ITENS: ItemCatalogo[] = [...Object.values(CATALOGO).flat(), ...CATALOGO_FORA_DA_PALETA]
+export const TODOS_OS_ITENS: ItemCatalogo[] = [
+  ...Object.values(CATALOGO).flat(),
+  ...CATALOGO_FORA_DA_PALETA,
+]
 
 /** Posição do item da paleta no seu grupo (o `indice` do arrasto); -1 se não for da paleta. */
 export const indiceNaPaleta = (item: ItemCatalogo): number =>
-  Object.prototype.hasOwnProperty.call(CATALOGO, item.grupo) ? CATALOGO[item.grupo as GrupoPaleta].indexOf(item) : -1
+  Object.prototype.hasOwnProperty.call(CATALOGO, item.grupo)
+    ? CATALOGO[item.grupo as GrupoPaleta].indexOf(item)
+    : -1
 
 function nomePadrao(item: ItemCatalogo): string | undefined {
   switch (item.grupo) {
-    case 'tarefa': return 'Nova tarefa'
-    case 'subprocesso': return 'Novo subprocesso'
-    case 'escolha': case 'losango': return item.tipo === 'exclusiveGateway' ? 'Nova pergunta?' : undefined
-    case 'paralelo': return undefined
-    case 'intermediario': return item.nome
-    case 'inicio': return 'Início'
-    case 'fim': return 'Fim'
+    case 'tarefa':
+      return 'Nova tarefa'
+    case 'subprocesso':
+      return 'Novo subprocesso'
+    case 'escolha':
+    case 'losango':
+      return item.tipo === 'exclusiveGateway' ? 'Nova pergunta?' : undefined
+    case 'paralelo':
+      return undefined
+    case 'intermediario':
+      return item.nome
+    case 'inicio':
+      return 'Início'
+    case 'fim':
+      return 'Fim'
   }
 }
 
@@ -96,7 +110,12 @@ export function formaNova(item: ItemCatalogo, id: string): FormaDesenho {
 export function itemDoArrasto(dado: string): ItemCatalogo | null {
   try {
     const { grupo, indice } = JSON.parse(dado) as { grupo?: unknown; indice?: unknown }
-    if (typeof grupo !== 'string' || !Object.prototype.hasOwnProperty.call(CATALOGO, grupo) || typeof indice !== 'number') return null
+    if (
+      typeof grupo !== 'string' ||
+      !Object.prototype.hasOwnProperty.call(CATALOGO, grupo) ||
+      typeof indice !== 'number'
+    )
+      return null
     return CATALOGO[grupo as GrupoPaleta][indice] ?? null
   } catch {
     return null

@@ -1,6 +1,7 @@
 import { addMesesISO, comp } from './dates'
-import { num, round2 } from './num'
-import { lancPago, lancPrevisto, lancRef, lancReajustavel } from './derive'
+import { num } from './num'
+import { arredondar, numeroDecimal, type Decimal } from './decimal'
+import { lancPago, lancPrevistoDecimal, lancRef, lancReajustavel } from './derive'
 import { proximaDataReajusteContrato } from './reajuste'
 import type { CoreContract, CoreLancamento } from './types'
 
@@ -11,7 +12,7 @@ import type { CoreContract, CoreLancamento } from './types'
 export function parcelaNaComp(c: CoreContract, competencia: string): number {
   const cmp = comp(competencia)
   const reajs = (c.reajustesRealizados ?? [])
-    .filter(r => num(r.parcelaNova) && comp(String(r.competencia)) <= cmp)
+    .filter((r) => num(r.parcelaNova) && comp(String(r.competencia)) <= cmp)
     .sort((a, b) => (String(a.competencia) < String(b.competencia) ? -1 : 1))
   return reajs.length ? num(reajs[reajs.length - 1].parcelaNova) : 0
 }
@@ -63,7 +64,7 @@ export function gerarParcelas(c: CoreContract, input: GerarParcelasInput): CoreL
 /** O valor desta parcela ainda vai mudar no próximo reajuste? */
 export function parcelaProvisoria(c: CoreContract, l: CoreLancamento): boolean {
   if (lancPago(l)) return false
-  if (!lancReajustavel(l)) return false   // marcada para não reajustar: o valor é firme
+  if (!lancReajustavel(l)) return false // marcada para não reajustar: o valor é firme
   const prox = proximaDataReajusteContrato(c)
   if (!prox) return false
   const ref = lancRef(l)
@@ -72,17 +73,22 @@ export function parcelaProvisoria(c: CoreContract, l: CoreLancamento): boolean {
 
 /** Soma do que ainda se espera pagar (o PREVISTO das parcelas não baixadas),
  *  separando o que é firme do que é projeção sujeita a reajuste. */
-export function totaisAVencer(c: CoreContract, lista: CoreLancamento[], today: string): { firme: number; provisorio: number; vencido: number } {
-  let firme = 0
-  let provisorio = 0
-  let vencido = 0
+export function totaisAVencer(
+  c: CoreContract,
+  lista: CoreLancamento[],
+  today: string,
+): { firme: number; provisorio: number; vencido: number } {
+  let firme: Decimal = 0n
+  let provisorio: Decimal = 0n
+  let vencido: Decimal = 0n
   for (const l of lista) {
     if (lancPago(l)) continue
     const ref = lancRef(l)
-    const v = lancPrevisto(l)
+    const v = lancPrevistoDecimal(l)
     if (ref && ref < today) vencido += v
     else if (parcelaProvisoria(c, l)) provisorio += v
     else firme += v
   }
-  return { firme: round2(firme), provisorio: round2(provisorio), vencido: round2(vencido) }
+  const c2 = (d: Decimal) => numeroDecimal(arredondar(d))
+  return { firme: c2(firme), provisorio: c2(provisorio), vencido: c2(vencido) }
 }

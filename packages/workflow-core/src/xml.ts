@@ -39,7 +39,8 @@ function decodeEntities(s: string): string {
         return "'"
     }
     if (ent[0] === '#') {
-      const code = ent[1] === 'x' || ent[1] === 'X' ? parseInt(ent.slice(2), 16) : parseInt(ent.slice(1), 10)
+      const code =
+        ent[1] === 'x' || ent[1] === 'X' ? parseInt(ent.slice(2), 16) : parseInt(ent.slice(1), 10)
       return Number.isNaN(code) ? m : String.fromCodePoint(code)
     }
     return m
@@ -67,7 +68,7 @@ function parseAttrs(raw: string): Record<string, string> {
   const re = /([^\s=]+)\s*=\s*("([^"]*)"|'([^']*)')/g
   let m: RegExpExecArray | null
   while ((m = re.exec(raw)) !== null) {
-    const value = m[3] !== undefined ? m[3] : m[4] ?? ''
+    const value = m[3] !== undefined ? m[3] : (m[4] ?? '')
     attrs[m[1]] = decodeEntities(value)
   }
   return attrs
@@ -157,7 +158,8 @@ export function parseXml(src: string): XmlNode {
     i = end + 1
   }
 
-  if (stack.length > 0) throw new XmlError(`Elemento <${stack[stack.length - 1].name}> não foi fechado`)
+  if (stack.length > 0)
+    throw new XmlError(`Elemento <${stack[stack.length - 1].name}> não foi fechado`)
   if (!root) throw new XmlError('XML sem elemento raiz')
   return root
 }

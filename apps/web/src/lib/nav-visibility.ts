@@ -6,13 +6,18 @@
  * o admin isso é um piscar de itens chegando; o contrário mostraria menu de admin a
  * quem não é.
  */
-export interface NavVisibilityItem { adminOnly?: boolean }
-export interface NavVisibilitySection { adminOnly?: boolean; items: NavVisibilityItem[] }
+export interface NavVisibilityItem {
+  adminOnly?: boolean
+}
+export interface NavVisibilitySection {
+  adminOnly?: boolean
+  items: NavVisibilityItem[]
+}
 
-export function filtrarSecoesPorPapel<I extends NavVisibilityItem, S extends NavVisibilitySection & { items: I[] }>(
-  sections: S[],
-  role: string | undefined,
-): S[] {
+export function filtrarSecoesPorPapel<
+  I extends NavVisibilityItem,
+  S extends NavVisibilitySection & { items: I[] },
+>(sections: S[], role: string | undefined): S[] {
   if (role === 'admin') return sections
   return sections
     .filter((s) => !s.adminOnly)

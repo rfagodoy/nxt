@@ -8,7 +8,7 @@
  * linhas da organização, filtra/ordena aqui e devolve SÓ a página — o navegador
  * deixa de receber a base inteira (o problema real da escala).
  */
-import { effectiveSituacao, todayISO } from '@nxt/contracts-core'
+import { effectiveSituacao, terminoVigente, todayISO, type CoreContract } from '@nxt/contracts-core'
 import { displayCustomValue, type CustomFieldMeta } from '../partners/custom-field-query'
 
 /** Linha da listagem — shape do toRow (contracts.service). */
@@ -36,10 +36,20 @@ export interface ListRow {
   [key: string]: unknown
 }
 
-export interface FilterItem { col: string; op: string; value: string }
+export interface FilterItem {
+  col: string
+  op: string
+  value: string
+}
 /** Filtro NA COLUNA (linha de campos sob o cabeçalho): "contém", sempre somado em E. */
-export interface ColumnFilter { col: string; value: string }
-export interface SortSpec { col: string; dir: 'asc' | 'desc' }
+export interface ColumnFilter {
+  col: string
+  value: string
+}
+export interface SortSpec {
+  col: string
+  dir: 'asc' | 'desc'
+}
 
 /* Rótulos das situações — vocabulário estável do produto (espelha SITUACOES do web).
    Busca/filtro casam TANTO o código quanto o rótulo: quem digita "vencido" encontra. */
@@ -59,18 +69,30 @@ const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,
  *  rótulo) — no client-side "vencido" nunca casava, porque VENCIDO é derivado. */
 export function rowText(r: ListRow, key: string): string {
   switch (key) {
-    case 'valor_total':     return String(r.valor_total)
-    case 'valor_parcela':   return String(r.valor_parcela ?? '')
-    case 'termino':         return r.termino ?? ''
+    case 'valor_total':
+      return String(r.valor_total)
+    case 'valor_parcela':
+      return String(r.valor_parcela ?? '')
+    case 'termino':
+      return r.termino ?? ''
     case 'situacao': {
       const eff = effectiveSituacao(r.situacao, r.termino, todayISO())
       return `${eff} ${SIT_LABEL[eff] ?? ''}`
     }
     case 'parte_principal':
-      return [r.parte_principal, r.contratante_nome, r.contratante_doc, r.contratada_nome, r.contratada_doc]
-        .filter(Boolean).join(' ')
-    case 'objeto':          return (r.objeto ?? []).join(' ')
-    default:                return String(r[key] ?? '')
+      return [
+        r.parte_principal,
+        r.contratante_nome,
+        r.contratante_doc,
+        r.contratada_nome,
+        r.contratada_doc,
+      ]
+        .filter(Boolean)
+        .join(' ')
+    case 'objeto':
+      return (r.objeto ?? []).join(' ')
+    default:
+      return String(r[key] ?? '')
   }
 }
 
@@ -81,7 +103,9 @@ export function formasVisiveis(texto: string): string[] {
   const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(texto)
   if (iso) formas.push(`${iso[3]}/${iso[2]}/${iso[1]}`)
   if (/^-?\d+(\.\d+)?$/.test(texto.trim())) {
-    formas.push(Number(texto).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
+    formas.push(
+      Number(texto).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+    )
   }
   return formas
 }
@@ -101,7 +125,10 @@ export function sortValue(r: ListRow, key: string): string | number {
 
 /** aceita "1234.56" e "1.234,56" — o filtro chega como texto digitado. */
 function asNumber(s: string): number | null {
-  const t = s.trim().replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')
+  const t = s
+    .trim()
+    .replace(/\.(?=\d{3}(\D|$))/g, '')
+    .replace(',', '.')
   if (!t || !/^-?\d+(\.\d+)?$/.test(t)) return null
   return Number(t)
 }
@@ -109,23 +136,38 @@ function asNumber(s: string): number | null {
 /** Operadores da ListToolbar (SERVER_OPERATORS). gt/gte/lt/lte comparam NUMERICAMENTE
  *  quando os dois lados são números — o client-side comparava "9" > "10" como texto. */
 export function opMatch(cell: string, op: string, val: string): boolean {
-  const c = norm(cell), v = norm(val)
-  const nc = asNumber(cell), nv = asNumber(val)
+  const c = norm(cell),
+    v = norm(val)
+  const nc = asNumber(cell),
+    nv = asNumber(val)
   const num = nc !== null && nv !== null
   switch (op) {
-    case 'contains':      return c.includes(v)
-    case 'notContains':   return !c.includes(v)
-    case 'eq':            return num ? nc === nv : c === v
-    case 'neq':           return num ? nc !== nv : c !== v
-    case 'startsWith':    return c.startsWith(v)
-    case 'notStartsWith': return !c.startsWith(v)
-    case 'endsWith':      return c.endsWith(v)
-    case 'notEndsWith':   return !c.endsWith(v)
-    case 'gt':            return num ? nc! > nv! : c > v
-    case 'gte':           return num ? nc! >= nv! : c >= v
-    case 'lt':            return num ? nc! < nv! : c < v
-    case 'lte':           return num ? nc! <= nv! : c <= v
-    default:              return true
+    case 'contains':
+      return c.includes(v)
+    case 'notContains':
+      return !c.includes(v)
+    case 'eq':
+      return num ? nc === nv : c === v
+    case 'neq':
+      return num ? nc !== nv : c !== v
+    case 'startsWith':
+      return c.startsWith(v)
+    case 'notStartsWith':
+      return !c.startsWith(v)
+    case 'endsWith':
+      return c.endsWith(v)
+    case 'notEndsWith':
+      return !c.endsWith(v)
+    case 'gt':
+      return num ? nc! > nv! : c > v
+    case 'gte':
+      return num ? nc! >= nv! : c >= v
+    case 'lt':
+      return num ? nc! < nv! : c < v
+    case 'lte':
+      return num ? nc! <= nv! : c <= v
+    default:
+      return true
   }
 }
 
@@ -176,7 +218,8 @@ export function applyQuery(
   if (q) {
     out = out.filter((r) => {
       if (NATIVE_SEARCH_COLS.some((k) => norm(rowText(r, k)).includes(q))) return true
-      for (const fieldId of customMeta.keys()) if (norm(customText(r, fieldId)).includes(q)) return true
+      for (const fieldId of customMeta.keys())
+        if (norm(customText(r, fieldId)).includes(q)) return true
       return false
     })
   }
@@ -189,7 +232,8 @@ export function applyQuery(
   /* Filtro na coluna soma em E com tudo — inclusive com condições avançadas em OU: são
      duas ferramentas, e a da coluna é sempre um recorte a mais. */
   const porColuna = (opts.columnFilters ?? []).filter((f) => f.col && f.value?.trim())
-  if (porColuna.length) out = out.filter((r) => porColuna.every((f) => colunaContem(text(r, f.col), f.value)))
+  if (porColuna.length)
+    out = out.filter((r) => porColuna.every((f) => colunaContem(text(r, f.col), f.value)))
 
   const active = (opts.filters ?? []).filter((f) => f.value?.trim())
   if (active.length) {
@@ -206,8 +250,14 @@ export function applyQuery(
     out = [...out].sort((a, b) => {
       const va = customMeta.has(sort.col) ? norm(customText(a, sort.col)) : sortValue(a, sort.col)
       const vb = customMeta.has(sort.col) ? norm(customText(b, sort.col)) : sortValue(b, sort.col)
-      if (typeof va === 'number' && typeof vb === 'number') return (va - vb) * dir
-      return String(va).localeCompare(String(vb), 'pt-BR', { sensitivity: 'base', numeric: true }) * dir
+      const c =
+        typeof va === 'number' && typeof vb === 'number'
+          ? (va - vb) * dir
+          : String(va).localeCompare(String(vb), 'pt-BR', { sensitivity: 'base', numeric: true }) *
+            dir
+      /* desempate por id (E-01): sem ele, linhas empatadas trocam de lugar entre uma
+         página e outra, e a mesma linha pode aparecer duas vezes (ou nenhuma). */
+      return c || desempate(a.id, b.id)
     })
   }
 
@@ -216,7 +266,118 @@ export function applyQuery(
 
 /* A busca global varre as colunas que a tela oferece (base + nativas extras). */
 const NATIVE_SEARCH_COLS = [
-  'numero', 'titulo', 'tipo', 'parte_principal', 'inicio', 'termino', 'valor_total',
-  'situacao', 'documento', 'papel', 'data_assinatura', 'moeda', 'valor_parcela',
-  'condicao_pagamento', 'objeto',
+  'numero',
+  'titulo',
+  'tipo',
+  'parte_principal',
+  'inicio',
+  'termino',
+  'valor_total',
+  'situacao',
+  'documento',
+  'papel',
+  'data_assinatura',
+  'moeda',
+  'valor_parcela',
+  'condicao_pagamento',
+  'objeto',
 ]
+
+/* ── Paginação (aderência E-01, 29/11/2026) ─────────────────────────────────────── */
+
+/** Maior página que a listagem entrega de uma vez. A exportação busca o recorte em
+ *  páginas deste tamanho (web: buscarTodasAsPaginas) em vez de pedir 10.000 linhas. */
+export const TETO_DA_PAGINA = 1000
+
+/** Tamanho de página pedido, cortado em 1..TETO_DA_PAGINA (inteiro). */
+export function tamanhoDaPagina(pedido: number | undefined, padrao: number): number {
+  const n = Math.trunc(pedido ?? padrao)
+  return Math.min(Math.max(1, Number.isFinite(n) ? n : padrao), TETO_DA_PAGINA)
+}
+
+/** Desempate estável: comparação simples de texto, igual em qualquer máquina. */
+export const desempate = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
+
+/** Colunas que a leitura LEVE ordena com exatamente o mesmo resultado da linha completa:
+ *  as gravadas no contrato (sem tabela auxiliar nem parte resolvida ao vivo) mais término
+ *  e situação, que saem de aditivos e renovações. */
+export const COLUNAS_DA_LEITURA_LEVE: ReadonlySet<string> = new Set([
+  'numero',
+  'titulo',
+  'inicio',
+  'termino',
+  'situacao',
+  'data_assinatura',
+  'moeda',
+  'condicao_pagamento',
+])
+
+/** A consulta pode ser decidida pela leitura leve? Busca, filtros e ordenação por coluna
+ *  derivada (valor, partes, tipo…) ou personalizada pedem a linha completa. */
+export function cabeNaLeituraLeve(dto: {
+  search?: string
+  situacao?: string
+  filters?: { col?: string; op?: string; value?: string }[]
+  columnFilters?: { col?: string; value?: string }[]
+  sort?: { col?: string; dir?: 'asc' | 'desc' } | null
+}): boolean {
+  if (dto.search?.trim()) return false
+  if ((dto.filters ?? []).some((f) => f.value?.trim())) return false
+  if ((dto.columnFilters ?? []).some((f) => f.value?.trim())) return false
+  const col = dto.sort?.col
+  return !col || COLUNAS_DA_LEITURA_LEVE.has(col)
+}
+
+/** Campos que a leitura leve traz do banco (o resto do registro só vem para a página). */
+export const SELECT_DA_LEITURA_LEVE = {
+  id: true,
+  numero: true,
+  titulo: true,
+  situacao: true,
+  inicioVigencia: true,
+  terminoVigencia: true,
+  dataAssinatura: true,
+  moeda: true,
+  condicaoPagamento: true,
+  aditivos: true,
+  renovacoes: true,
+} as const
+
+/** Registro da leitura leve → ListRow com as colunas de COLUNAS_DA_LEITURA_LEVE iguais às
+ *  do toRow (contracts.service); as demais ficam vazias e não são usadas neste caminho. */
+export function linhaLeve(c: {
+  id: string
+  numero: string
+  titulo: string
+  situacao: string
+  inicioVigencia: string | null
+  terminoVigencia: string | null
+  dataAssinatura: string | null
+  moeda: string | null
+  condicaoPagamento: string | null
+  aditivos?: unknown
+  renovacoes?: unknown
+}): ListRow {
+  return {
+    id: c.id,
+    numero: c.numero,
+    titulo: c.titulo,
+    tipo: '',
+    parte_principal: '',
+    inicio: c.inicioVigencia ?? '',
+    termino: terminoVigente(c as unknown as CoreContract) || (c.terminoVigencia ?? null),
+    valor_total: 0,
+    situacao: c.situacao,
+    documento: '',
+    papel: '',
+    data_assinatura: c.dataAssinatura ?? '',
+    moeda: c.moeda ?? '',
+    valor_parcela: 0,
+    condicao_pagamento: c.condicaoPagamento ?? '',
+    objeto: [],
+    contratante_nome: '',
+    contratante_doc: '',
+    contratada_nome: '',
+    contratada_doc: '',
+  }
+}

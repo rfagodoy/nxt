@@ -23,52 +23,127 @@ export interface CampoDisponivel {
   origem: string
 }
 
-export const OPS_POR_TIPO: Record<CampoDisponivel['tipo'], Array<{ value: CondOp; label: string }>> = {
-  selecao:  [{ value: 'eq', label: 'é' }, { value: 'neq', label: 'não é' }],
-  booleano: [{ value: 'eq', label: 'é' }, { value: 'neq', label: 'não é' }],
-  texto:    [{ value: 'eq', label: 'é' }, { value: 'neq', label: 'não é' }],
+export const OPS_POR_TIPO: Record<
+  CampoDisponivel['tipo'],
+  Array<{ value: CondOp; label: string }>
+> = {
+  selecao: [
+    { value: 'eq', label: 'é' },
+    { value: 'neq', label: 'não é' },
+  ],
+  booleano: [
+    { value: 'eq', label: 'é' },
+    { value: 'neq', label: 'não é' },
+  ],
+  texto: [
+    { value: 'eq', label: 'é' },
+    { value: 'neq', label: 'não é' },
+  ],
   /* datas: o avaliador coage relacionais a NÚMERO (ISO vira NaN) — só igualdade. */
-  data:     [{ value: 'eq', label: 'é' }, { value: 'neq', label: 'não é' }],
+  data: [
+    { value: 'eq', label: 'é' },
+    { value: 'neq', label: 'não é' },
+  ],
   numero: [
-    { value: 'eq', label: 'é igual a' }, { value: 'neq', label: 'é diferente de' },
-    { value: 'gt', label: 'é maior que' }, { value: 'gte', label: 'é maior ou igual a' },
-    { value: 'lt', label: 'é menor que' }, { value: 'lte', label: 'é menor ou igual a' },
+    { value: 'eq', label: 'é igual a' },
+    { value: 'neq', label: 'é diferente de' },
+    { value: 'gt', label: 'é maior que' },
+    { value: 'gte', label: 'é maior ou igual a' },
+    { value: 'lt', label: 'é menor que' },
+    { value: 'lte', label: 'é menor ou igual a' },
   ],
 }
 
-const OP_EXPR: Record<CondOp, string> = { eq: '==', neq: '!=', gt: '>', gte: '>=', lt: '<', lte: '<=' }
-const OP_ROTULO: Record<CondOp, string> = { eq: 'é', neq: 'não é', gt: '>', gte: '≥', lt: '<', lte: '≤' }
+const OP_EXPR: Record<CondOp, string> = {
+  eq: '==',
+  neq: '!=',
+  gt: '>',
+  gte: '>=',
+  lt: '<',
+  lte: '<=',
+}
+const OP_ROTULO: Record<CondOp, string> = {
+  eq: 'é',
+  neq: 'não é',
+  gt: '>',
+  gte: '≥',
+  lt: '<',
+  lte: '≤',
+}
 
 /** FieldType (formulário/Tela) → tipo do construtor. `null` = não filtrável
  *  (multiselect/arquivo: o avaliador não tem operador de pertencimento). */
 export function tipoDoCampo(t: FieldType | string): CampoDisponivel['tipo'] | null {
   switch (t) {
-    case 'number': case 'currency': return 'numero'
-    case 'date': return 'data'
-    case 'select': return 'selecao'
-    case 'checkbox': return 'booleano'
-    case 'text': case 'textarea': case 'email': case 'phone': return 'texto'
-    default: return null
+    case 'number':
+    case 'currency':
+      return 'numero'
+    case 'date':
+      return 'data'
+    case 'select':
+      return 'selecao'
+    case 'checkbox':
+      return 'booleano'
+    case 'text':
+    case 'textarea':
+    case 'email':
+    case 'phone':
+      return 'texto'
+    default:
+      return null
   }
 }
 
 /** Campos NATIVOS do contrato expostos às condições (curados; chave = coluna real). */
 export const CAMPOS_NATIVOS_CONTRATO: CampoDisponivel[] = [
-  { key: 'contrato.valorTotal',        label: 'Valor total',          tipo: 'numero',   origem: 'Contrato' },
-  { key: 'contrato.valorParcela',      label: 'Valor da parcela',     tipo: 'numero',   origem: 'Contrato' },
-  { key: 'contrato.qtdParcelas',       label: 'Quantidade de parcelas', tipo: 'numero', origem: 'Contrato' },
-  { key: 'contrato.situacao',          label: 'Situação',             tipo: 'texto',    origem: 'Contrato' },
-  { key: 'contrato.tipo',              label: 'Tipo de contrato',     tipo: 'texto',    origem: 'Contrato' },
-  { key: 'contrato.natureza',          label: 'Natureza',             tipo: 'selecao',  origem: 'Contrato',
-    options: [{ value: 'DESPESA', label: 'Despesa' }, { value: 'RECEITA', label: 'Receita' }, { value: 'AMBOS', label: 'Ambos' }] },
-  { key: 'contrato.moeda',             label: 'Moeda',                tipo: 'texto',    origem: 'Contrato' },
-  { key: 'contrato.prazoIndeterminado', label: 'Prazo indeterminado', tipo: 'booleano', origem: 'Contrato' },
-  { key: 'contrato.maoDeObra',         label: 'Mão de obra alocada',  tipo: 'booleano', origem: 'Contrato' },
-  { key: 'contrato.maoDeObraLocal',    label: 'Onde a equipe trabalha', tipo: 'selecao', origem: 'Contrato',
-    options: [{ value: 'CONTRATADA', label: 'Instalações da contratada' }, { value: 'CONTRATANTE', label: 'Instalações da contratante' }, { value: 'TERCEIRO', label: 'Instalações de terceiro' }] },
-  { key: 'contrato.inicioVigencia',    label: 'Início da vigência',   tipo: 'data',     origem: 'Contrato' },
-  { key: 'contrato.terminoVigencia',   label: 'Término da vigência',  tipo: 'data',     origem: 'Contrato' },
-  { key: 'contrato.dataAssinatura',    label: 'Data de assinatura',   tipo: 'data',     origem: 'Contrato' },
+  { key: 'contrato.valorTotal', label: 'Valor total', tipo: 'numero', origem: 'Contrato' },
+  { key: 'contrato.valorParcela', label: 'Valor da parcela', tipo: 'numero', origem: 'Contrato' },
+  {
+    key: 'contrato.qtdParcelas',
+    label: 'Quantidade de parcelas',
+    tipo: 'numero',
+    origem: 'Contrato',
+  },
+  { key: 'contrato.situacao', label: 'Situação', tipo: 'texto', origem: 'Contrato' },
+  { key: 'contrato.tipo', label: 'Tipo de contrato', tipo: 'texto', origem: 'Contrato' },
+  {
+    key: 'contrato.natureza',
+    label: 'Natureza',
+    tipo: 'selecao',
+    origem: 'Contrato',
+    options: [
+      { value: 'DESPESA', label: 'Despesa' },
+      { value: 'RECEITA', label: 'Receita' },
+      { value: 'AMBOS', label: 'Ambos' },
+    ],
+  },
+  { key: 'contrato.moeda', label: 'Moeda', tipo: 'texto', origem: 'Contrato' },
+  {
+    key: 'contrato.prazoIndeterminado',
+    label: 'Prazo indeterminado',
+    tipo: 'booleano',
+    origem: 'Contrato',
+  },
+  { key: 'contrato.maoDeObra', label: 'Mão de obra alocada', tipo: 'booleano', origem: 'Contrato' },
+  {
+    key: 'contrato.maoDeObraLocal',
+    label: 'Onde a equipe trabalha',
+    tipo: 'selecao',
+    origem: 'Contrato',
+    options: [
+      { value: 'CONTRATADA', label: 'Instalações da contratada' },
+      { value: 'CONTRATANTE', label: 'Instalações da contratante' },
+      { value: 'TERCEIRO', label: 'Instalações de terceiro' },
+    ],
+  },
+  { key: 'contrato.inicioVigencia', label: 'Início da vigência', tipo: 'data', origem: 'Contrato' },
+  {
+    key: 'contrato.terminoVigencia',
+    label: 'Término da vigência',
+    tipo: 'data',
+    origem: 'Contrato',
+  },
+  { key: 'contrato.dataAssinatura', label: 'Data de assinatura', tipo: 'data', origem: 'Contrato' },
 ]
 
 /* ── vocabulário: o que dá para testar NESTE losango ─────────────────────────── */
@@ -78,18 +153,34 @@ interface NodeLike {
   type: string
   step?: {
     stepName?: string
-    fields?: Array<{ name: string; label: string; type: string; options?: Array<{ label: string; value: string }> }>
+    fields?: Array<{
+      name: string
+      label: string
+      type: string
+      options?: Array<{ label: string; value: string }>
+    }>
     screenRef?: string
     screenSubject?: string
     extraScreens?: Array<{ screenRef: string }>
   }
 }
-interface EdgeLike { from: string; to: string }
+interface EdgeLike {
+  from: string
+  to: string
+}
 interface ScreenLike {
   id: string
   name?: string
   subjectType?: string
-  fields?: Array<{ id: string; fieldKey?: string | null; label: string; type: string; source?: string; visible?: boolean; options?: Array<{ label: string; value: string }> | null }>
+  fields?: Array<{
+    id: string
+    fieldKey?: string | null
+    label: string
+    type: string
+    source?: string
+    visible?: boolean
+    options?: Array<{ label: string; value: string }> | null
+  }>
 }
 
 /** Nós que alcançam `alvo` seguindo as setas (mesma regra do predecessorasDe do editor). */
@@ -113,12 +204,20 @@ function predecessoras(edges: EdgeLike[], alvo: string): Set<string> {
 /** Campos oferecíveis num losango: SÓ o que alguma atividade ANTERIOR captura.
  *  Oferecer campo que ainda não existe naquele ponto é convidar a um fluxo quebrado. */
 export function camposDisponiveis(
-  nodes: NodeLike[], edges: EdgeLike[], gatewayId: string, screens: ScreenLike[],
+  nodes: NodeLike[],
+  edges: EdgeLike[],
+  gatewayId: string,
+  screens: ScreenLike[],
 ): CampoDisponivel[] {
   const preds = predecessoras(edges, gatewayId)
   const out: CampoDisponivel[] = []
   const vistos = new Set<string>()
-  const add = (c: CampoDisponivel) => { if (!vistos.has(c.key)) { vistos.add(c.key); out.push(c) } }
+  const add = (c: CampoDisponivel) => {
+    if (!vistos.has(c.key)) {
+      vistos.add(c.key)
+      out.push(c)
+    }
+  }
 
   let temTelaContrato = false
   const telasReferenciadas = new Set<string>()
@@ -129,13 +228,20 @@ export function camposDisponiveis(
     for (const f of n.step.fields ?? []) {
       const tipo = tipoDoCampo(f.type)
       if (!tipo || !f.name) continue
-      add({ key: f.name, label: f.label || f.name, tipo, options: f.options, origem: n.step.stepName || 'Atividade' })
+      add({
+        key: f.name,
+        label: f.label || f.name,
+        tipo,
+        options: f.options,
+        origem: n.step.stepName || 'Atividade',
+      })
     }
     if (n.step.screenRef && n.step.screenSubject === 'CONTRATO') {
       temTelaContrato = true
       telasReferenciadas.add(n.step.screenRef)
       // as abas adicionais mostram o MESMO contrato: os campos delas também valem
-      for (const e of n.step.extraScreens ?? []) if (e.screenRef) telasReferenciadas.add(e.screenRef)
+      for (const e of n.step.extraScreens ?? [])
+        if (e.screenRef) telasReferenciadas.add(e.screenRef)
     }
   }
 
@@ -151,7 +257,13 @@ export function camposDisponiveis(
            responde pela chave. Com o id, uma condição criada a partir da tela em que o campo
            é espelho nunca casaria com o valor gravado. Chave nasceu igual ao id antigo, então
            condição já gravada continua válida. */
-        add({ key: `contrato.${f.fieldKey ?? f.id}`, label: f.label, tipo, options: f.options ?? undefined, origem: s.name || 'Tela do contrato' })
+        add({
+          key: `contrato.${f.fieldKey ?? f.id}`,
+          label: f.label,
+          tipo,
+          options: f.options ?? undefined,
+          origem: s.name || 'Tela do contrato',
+        })
       }
     }
   }
@@ -172,7 +284,9 @@ export function camposDaEscolha(
   escolhaId: string,
   screens: ScreenLike[],
 ): CampoDisponivel[] {
-  const anteriores = [...predecessoras(edges, escolhaId)].flatMap((id) => (steps[id] ? [steps[id]] : []))
+  const anteriores = [...predecessoras(edges, escolhaId)].flatMap((id) =>
+    steps[id] ? [steps[id]] : [],
+  )
   return camposDasTelasDasAtividades([...doCaminho, ...anteriores], screens)
 }
 
@@ -180,7 +294,11 @@ export function camposDaEscolha(
  *  curados + os personalizados VISÍVEIS nela. O valor testado continua sendo o do contrato do
  *  processo no momento da decisão; a tela é só a lista de campos. */
 export function camposDasTelasDasAtividades(
-  steps: Array<{ screenRef?: string; screenSubject?: string; extraScreens?: Array<{ screenRef: string }> }>,
+  steps: Array<{
+    screenRef?: string
+    screenSubject?: string
+    extraScreens?: Array<{ screenRef: string }>
+  }>,
   screens: ScreenLike[],
 ): CampoDisponivel[] {
   const refs = new Set<string>()
@@ -192,7 +310,12 @@ export function camposDasTelasDasAtividades(
   if (refs.size === 0) return []
   const out: CampoDisponivel[] = []
   const vistos = new Set<string>()
-  const add = (c: CampoDisponivel) => { if (!vistos.has(c.key)) { vistos.add(c.key); out.push(c) } }
+  const add = (c: CampoDisponivel) => {
+    if (!vistos.has(c.key)) {
+      vistos.add(c.key)
+      out.push(c)
+    }
+  }
   for (const c of CAMPOS_NATIVOS_CONTRATO) add(c)
   for (const s of screens) {
     if (!refs.has(s.id)) continue
@@ -201,7 +324,13 @@ export function camposDasTelasDasAtividades(
       const tipo = tipoDoCampo(f.type)
       if (!tipo) continue
       // CHAVE do campo (não o id da linha): o valor responde pela chave em todas as telas do tipo
-      add({ key: `contrato.${f.fieldKey ?? f.id}`, label: f.label, tipo, options: f.options ?? undefined, origem: s.name || 'Tela do contrato' })
+      add({
+        key: `contrato.${f.fieldKey ?? f.id}`,
+        label: f.label,
+        tipo,
+        options: f.options ?? undefined,
+        origem: s.name || 'Tela do contrato',
+      })
     }
   }
   return out
@@ -219,7 +348,10 @@ function literal(valor: string, tipo: CampoDisponivel['tipo']): string {
 }
 
 /** Expressão que o motor avalia — gerada, nunca digitada. */
-export function gerarExpressao(spec: EdgeConditionSpec, tipoDe: (key: string) => CampoDisponivel['tipo']): string {
+export function gerarExpressao(
+  spec: EdgeConditionSpec,
+  tipoDe: (key: string) => CampoDisponivel['tipo'],
+): string {
   const partes = spec.rules
     .filter((r) => r.campo && r.valor !== '')
     .map((r) => `${r.campo} ${OP_EXPR[r.op]} ${literal(r.valor, tipoDe(r.campo))}`)
@@ -232,7 +364,10 @@ export function gerarExpressao(spec: EdgeConditionSpec, tipoDe: (key: string) =>
       avaliava true e vencia sempre; derivada como padrão, ela vira o fallback. ── */
 
 /** Uma saída "tem filtro" quando há regra completa no spec ou expressão gravada. */
-export function saidaTemFiltro(e: { condition?: string; conditionSpec?: EdgeConditionSpec }): boolean {
+export function saidaTemFiltro(e: {
+  condition?: string
+  conditionSpec?: EdgeConditionSpec
+}): boolean {
   if (e.conditionSpec) return e.conditionSpec.rules.some((r) => r.campo && r.valor !== '')
   return !!e.condition?.trim()
 }
@@ -241,7 +376,12 @@ export function saidaTemFiltro(e: { condition?: string; conditionSpec?: EdgeCond
  *  Zero ou 2+ sem filtros → nenhuma padrão (o editor avisa; a ativação recusa).
  *  Devolve só os patches necessários (idempotente — aplicar de novo não muda nada). */
 export function derivarCasoContrario(
-  outs: Array<{ id: string; condition?: string; conditionSpec?: EdgeConditionSpec; isDefault?: boolean }>,
+  outs: Array<{
+    id: string
+    condition?: string
+    conditionSpec?: EdgeConditionSpec
+    isDefault?: boolean
+  }>,
 ): Array<{ id: string; isDefault: boolean }> {
   const vazias = outs.filter((e) => !saidaTemFiltro(e))
   const alvo = vazias.length === 1 ? vazias[0].id : null
@@ -268,9 +408,11 @@ export function montarVarsSimulacao(
     if (bruto === '') continue
     const tipo = tipoDe(key)
     const valor: unknown =
-      tipo === 'numero' ? Number(bruto.replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')) :
-      tipo === 'booleano' ? bruto === 'true' :
-      bruto
+      tipo === 'numero'
+        ? Number(bruto.replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'))
+        : tipo === 'booleano'
+          ? bruto === 'true'
+          : bruto
     const partes = key.split('.')
     let alvo = vars
     for (let i = 0; i < partes.length - 1; i++) {
@@ -292,7 +434,11 @@ export function decidirSaida(
 ): string | null {
   for (const e of outs) {
     if (e.isDefault) continue
-    try { if (evalCondition(e.condition, vars)) return e.id } catch { /* expressão inválida não casa */ }
+    try {
+      if (evalCondition(e.condition, vars)) return e.id
+    } catch {
+      /* expressão inválida não casa */
+    }
   }
   return outs.find((e) => e.isDefault)?.id ?? null
 }
@@ -304,11 +450,20 @@ export function decidirSaidas(
   vars: Record<string, unknown>,
   todos: boolean,
 ): string[] {
-  if (!todos) { const id = decidirSaida(outs, vars); return id ? [id] : [] }
-  const certas = outs.filter((e) => {
-    if (e.isDefault) return false
-    try { return evalCondition(e.condition, vars) } catch { return false }
-  }).map((e) => e.id)
+  if (!todos) {
+    const id = decidirSaida(outs, vars)
+    return id ? [id] : []
+  }
+  const certas = outs
+    .filter((e) => {
+      if (e.isDefault) return false
+      try {
+        return evalCondition(e.condition, vars)
+      } catch {
+        return false
+      }
+    })
+    .map((e) => e.id)
   if (certas.length) return certas
   const def = outs.find((e) => e.isDefault)?.id
   return def ? [def] : []

@@ -1,6 +1,6 @@
 {
   "name": "nxt",
-  "version": "2.3.0",
+  "version": "3.0.0",
   "private": true,
   "workspaces": [
     "apps/*",
@@ -16,12 +16,22 @@
     "db:deploy": "node tools/prisma-env.mjs migrate deploy",
     "db:status": "node tools/prisma-env.mjs migrate status",
     "db:migrate": "node tools/prisma-env.mjs migrate dev",
-    "audit:gate": "npm audit --omit=dev --json | node tools/audit-gate.mjs"
+    "audit:gate": "npm audit --omit=dev --json | node tools/audit-gate.mjs",
+    "check:versao": "node tools/check-versao.mjs",
+    "test:tools": "node --test \"tools/test/*.test.mjs\"",
+    "check:bundle-web": "node tools/check-bundle-web.mjs",
+    "pacote": "node tools/montar-pacote.mjs",
+    "e2e": "playwright test -c e2e",
+    "format": "prettier --write \"apps/**/*.{ts,tsx,js,mjs,cjs}\" \"packages/**/*.{ts,mjs,js}\" \"tools/**/*.{mjs,js}\" \"e2e/**/*.ts\" prettier.config.js",
+    "format:check": "prettier --check \"apps/**/*.{ts,tsx,js,mjs,cjs}\" \"packages/**/*.{ts,mjs,js}\" \"tools/**/*.{mjs,js}\" \"e2e/**/*.ts\" prettier.config.js"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.0",
+    "@playwright/test": "^1.65.0",
+    "@vitest/coverage-v8": "^4.1.11",
+    "prettier": "^3.4.2",
     "turbo": "^2.3.3",
-    "typescript": "^5.7.3",
-    "prettier": "^3.4.2"
+    "typescript": "^5.7.3"
   },
   "overrides": {
     "sharp": "^0.35.5",
@@ -39,7 +49,7 @@
     }
   },
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=24 <25"
   },
   "packageManager": "npm@11.12.1"
 }

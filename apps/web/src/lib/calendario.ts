@@ -14,15 +14,26 @@ export interface CalendarDay {
  *  pelo catálogo calculado — deixar alguém rotular um dia qualquer de "feriado
  *  nacional" à mão faria a origem do dia mentir. */
 export const KIND_OPTIONS: Array<{ value: CalendarKind; label: string; hint: string }> = [
-  { value: 'ESTADUAL',  label: 'Feriado estadual',  hint: 'Ex.: Revolução Constitucionalista (SP), Independência da Bahia' },
+  {
+    value: 'ESTADUAL',
+    label: 'Feriado estadual',
+    hint: 'Ex.: Revolução Constitucionalista (SP), Independência da Bahia',
+  },
   { value: 'MUNICIPAL', label: 'Feriado municipal', hint: 'Aniversário da cidade, padroeiro' },
-  { value: 'EMENDA',    label: 'Emenda de feriado', hint: 'Ponte entre feriado e fim de semana' },
-  { value: 'FOLGA',     label: 'Folga / recesso',   hint: 'Recesso de fim de ano, ponto facultativo adotado' },
+  { value: 'EMENDA', label: 'Emenda de feriado', hint: 'Ponte entre feriado e fim de semana' },
+  {
+    value: 'FOLGA',
+    label: 'Folga / recesso',
+    hint: 'Recesso de fim de ano, ponto facultativo adotado',
+  },
 ]
 
 export const KIND_LABEL: Record<CalendarKind, string> = {
-  NACIONAL: 'Feriado nacional', ESTADUAL: 'Feriado estadual', MUNICIPAL: 'Feriado municipal',
-  EMENDA: 'Emenda', FOLGA: 'Folga',
+  NACIONAL: 'Feriado nacional',
+  ESTADUAL: 'Feriado estadual',
+  MUNICIPAL: 'Feriado municipal',
+  EMENDA: 'Emenda',
+  FOLGA: 'Folga',
 }
 
 const shift = (date: string, days: number): string => {
@@ -47,12 +58,19 @@ export function isNonWorking(date: string, workdays: number[], marked: Set<strin
 export function isBridgeCandidate(date: string, workdays: number[], marked: Set<string>): boolean {
   if (marked.has(date)) return false
   if (!workdays.includes(weekdayOf(date))) return false
-  return isNonWorking(shift(date, -1), workdays, marked) && isNonWorking(shift(date, 1), workdays, marked)
+  return (
+    isNonWorking(shift(date, -1), workdays, marked) &&
+    isNonWorking(shift(date, 1), workdays, marked)
+  )
 }
 
 /** Nome e tipo sugeridos ao marcar um dia: ponte vira Emenda já nomeada; o resto
  *  nasce como Folga, e o usuário corrige no editor. */
-export function suggestDay(date: string, workdays: number[], marked: Set<string>): { name: string; kind: CalendarKind } {
+export function suggestDay(
+  date: string,
+  workdays: number[],
+  marked: Set<string>,
+): { name: string; kind: CalendarKind } {
   return isBridgeCandidate(date, workdays, marked)
     ? { name: 'Emenda de feriado', kind: 'EMENDA' }
     : { name: '', kind: 'FOLGA' }

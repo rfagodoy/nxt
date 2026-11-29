@@ -1,11 +1,18 @@
 import { describe, it, expect } from 'vitest'
 import type { WfGraph, WfEffect } from '../src/types'
-import { startProcess, completeToken, cancelProcess, makeCounterRuntime, WfError } from '../src/interpreter'
+import {
+  startProcess,
+  completeToken,
+  cancelProcess,
+  makeCounterRuntime,
+  WfError,
+} from '../src/interpreter'
 
 // helper: pega o token criado pelo 1º efeito createTask/runService
 const firstToken = (effects: WfEffect[]) => {
   const e = effects.find((x) => x.kind === 'createTask' || x.kind === 'runService')
-  if (!e || (e.kind !== 'createTask' && e.kind !== 'runService')) throw new Error('sem token no efeito')
+  if (!e || (e.kind !== 'createTask' && e.kind !== 'runService'))
+    throw new Error('sem token no efeito')
   return e.token.id
 }
 const kinds = (effects: WfEffect[]) => effects.map((e) => e.kind)
@@ -217,12 +224,16 @@ describe('interpretador — cancelamento e guardas', () => {
   it('completeToken em instância não-running lança erro', () => {
     const r0 = startProcess(graph, {}, makeCounterRuntime())
     const canceled = cancelProcess(r0.state)
-    expect(() => completeToken(graph, canceled, 'qualquer', {}, makeCounterRuntime())).toThrow(WfError)
+    expect(() => completeToken(graph, canceled, 'qualquer', {}, makeCounterRuntime())).toThrow(
+      WfError,
+    )
   })
 
   it('completeToken com token inexistente lança erro', () => {
     const r0 = startProcess(graph, {}, makeCounterRuntime())
-    expect(() => completeToken(graph, r0.state, 'nao-existe', {}, makeCounterRuntime())).toThrow(WfError)
+    expect(() => completeToken(graph, r0.state, 'nao-existe', {}, makeCounterRuntime())).toThrow(
+      WfError,
+    )
   })
 
   it('laço infinito de gateways sempre-verdadeiros é barrado', () => {
@@ -269,7 +280,7 @@ describe('conclusão só pelo evento de fim', () => {
     // concluir A: passa pelo fim E abre a atividade solta
     const r1 = completeToken(graph, r0.state, firstToken(r0.effects), {}, rt)
     expect(r1.state.reachedEnd).toBe(true)
-    expect(r1.state.status).toBe('running')          // ainda há "Arquivar" na mesa
+    expect(r1.state.status).toBe('running') // ainda há "Arquivar" na mesa
     expect(r1.state.tokens.map((t) => t.nodeId)).toEqual(['B'])
     expect(kinds(r1.effects)).toEqual(['createTask'])
 
@@ -327,17 +338,22 @@ describe('conclusão só pelo evento de fim', () => {
       ],
     }
     const rt = makeCounterRuntime()
-    const r0 = startProcess(g3, {}, rt)           // decisão manda para A (default)
+    const r0 = startProcess(g3, {}, rt) // decisão manda para A (default)
     const r1 = completeToken(g3, r0.state, firstToken(r0.effects), {}, rt)
-    expect(r1.state.joinCounts.J).toBe(1)          // a junção espera o ramo B, que nunca virá
+    expect(r1.state.joinCounts.J).toBe(1) // a junção espera o ramo B, que nunca virá
     expect(r1.state.tokens).toHaveLength(0)
-    expect(r1.state.status).toBe('incomplete')     // ANTES: 'completed' — conclusão falsa
+    expect(r1.state.status).toBe('incomplete') // ANTES: 'completed' — conclusão falsa
     expect(r1.effects).toEqual([{ kind: 'endedIncomplete', reason: 'juncao-travada' }])
   })
 
   it('estado gravado ANTES da regra (sem a marca do fim) continua concluindo', () => {
     // instância legada: token descansando em A, sem `reachedEnd` no estado
-    const legado = { status: 'running' as const, tokens: [{ id: 't1', nodeId: 'A' }], variables: {}, joinCounts: {} }
+    const legado = {
+      status: 'running' as const,
+      tokens: [{ id: 't1', nodeId: 'A' }],
+      variables: {},
+      joinCounts: {},
+    }
     const g4: WfGraph = {
       startId: 'start',
       nodes: {
@@ -345,7 +361,10 @@ describe('conclusão só pelo evento de fim', () => {
         A: { id: 'A', type: 'userTask', name: 'Analisar' },
         end: { id: 'end', type: 'end' },
       },
-      edges: [{ id: 'e1', from: 'start', to: 'A' }, { id: 'e2', from: 'A', to: 'end' }],
+      edges: [
+        { id: 'e1', from: 'start', to: 'A' },
+        { id: 'e2', from: 'A', to: 'end' },
+      ],
     }
     const r = completeToken(g4, legado, 't1', {}, makeCounterRuntime())
     expect(r.state.status).toBe('completed')
@@ -390,6 +409,8 @@ describe('gateway exclusivo — "caso contrário" pela AUSÊNCIA de filtros', ()
       ...graph,
       edges: graph.edges.map((e) => (e.id === 'e3' ? { ...e, condition: 'valor < 0' } : e)),
     }
-    expect(() => startProcess(g2, { valor: 10 }, makeCounterRuntime())).toThrow(/Nenhum caminho da escolha/)
+    expect(() => startProcess(g2, { valor: 10 }, makeCounterRuntime())).toThrow(
+      /Nenhum caminho da escolha/,
+    )
   })
 })

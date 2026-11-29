@@ -26,7 +26,11 @@ async function seedTable(nome, model, rows) {
 async function main() {
   console.log('Semeando catálogos de referência...')
   await seedTable('CNAE', prisma.cnae, load('cnae.json'))
-  await seedTable('Natureza Jurídica (QSA)', prisma.naturezaJuridica, load('natureza-juridica.json'))
+  await seedTable(
+    'Natureza Jurídica (QSA)',
+    prisma.naturezaJuridica,
+    load('natureza-juridica.json'),
+  )
   console.log('OK.')
 }
 

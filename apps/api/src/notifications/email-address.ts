@@ -45,6 +45,7 @@ export function isDeliverableEmail(email: string | null | undefined): boolean {
 export function explicaInentregavel(email: string, motivo: MotivoInentregavel): string {
   const alvo = email.trim() || '(vazio)'
   if (motivo === 'formato') return `"${alvo}" não é um endereço de e-mail válido.`
-  if (motivo === 'dominio-de-exemplo') return `"${alvo}" usa um domínio de exemplo, que não recebe mensagens. Cadastre o endereço real.`
+  if (motivo === 'dominio-de-exemplo')
+    return `"${alvo}" usa um domínio de exemplo, que não recebe mensagens. Cadastre o endereço real.`
   return `O domínio de "${alvo}" não existe fora desta máquina, então a mensagem nunca seria entregue. Cadastre o endereço real do usuário.`
 }

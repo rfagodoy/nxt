@@ -21,7 +21,13 @@ import { contractFromApi, contractToPayload } from '@nxt/contracts-core'
 import type { LockContext } from './locks'
 import { fieldLocked, lockCtx, sectionIsLocked } from './locks'
 import { nativeAppliesTo } from './categories'
-import { fieldValueKey, type PartnerCategory, type Screen, type ScreenField, type ScreenSubject } from './types'
+import {
+  fieldValueKey,
+  type PartnerCategory,
+  type Screen,
+  type ScreenField,
+  type ScreenSubject,
+} from './types'
 
 type Obj = Record<string, unknown>
 
@@ -58,46 +64,85 @@ export interface EntradaConferencia {
  *  está aqui de propósito: ela nunca é editada pelo campo (muda por transição — Ativar,
  *  Encerrar…), e transição não é assunto de trava de campo. */
 export const CONTRATO_PROPS: Record<string, string[]> = {
-  natureza: ['natureza'], numero: ['numero'], titulo: ['titulo'], descricao: ['descricao'],
-  objeto: ['objeto'], tipo: ['tipo'], data_assinatura: ['dataAssinatura'],
+  natureza: ['natureza'],
+  numero: ['numero'],
+  titulo: ['titulo'],
+  descricao: ['descricao'],
+  objeto: ['objeto'],
+  tipo: ['tipo'],
+  data_assinatura: ['dataAssinatura'],
   mao_de_obra: ['maoDeObra', 'maoDeObraLocal'],
-  inicio: ['inicioVigencia'], prazo_indeterminado: ['prazoIndeterminado'],
+  inicio: ['inicioVigencia'],
+  prazo_indeterminado: ['prazoIndeterminado'],
   /* renovar o período estende o término — é o mesmo dado visto de outro jeito */
   termino: ['terminoVigencia', 'renovacoes'],
   acao_termino: ['acaoTermino', 'renovacaoAnos', 'renovacaoMeses', 'renovacaoDias'],
-  moeda: ['moeda'], condicao_pagamento: ['condicaoPagamento'], valor_total: ['valorTotal'],
-  valor_parcela: ['valorParcela'], forma_pagamento: ['formaPagamento'], qtd_parcelas: ['qtdParcelas'],
+  moeda: ['moeda'],
+  condicao_pagamento: ['condicaoPagamento'],
+  valor_total: ['valorTotal'],
+  valor_parcela: ['valorParcela'],
+  forma_pagamento: ['formaPagamento'],
+  qtd_parcelas: ['qtdParcelas'],
   complemento: ['complementoValor'],
 }
 
 /** Seção-BLOCO do Contrato → listas que ela guarda. Travou a seção, a lista não muda. */
 export const CONTRATO_BLOCOS: Record<string, string[]> = {
-  partes: ['partes'], pagamentos: ['pagamentos'], recebimentos: ['recebimentos'],
-  reajuste: ['reajustes', 'reajustesRealizados'], aditivos: ['aditivos'], documentos: ['documentos'],
+  partes: ['partes'],
+  pagamentos: ['pagamentos'],
+  recebimentos: ['recebimentos'],
+  reajuste: ['reajustes', 'reajustesRealizados'],
+  aditivos: ['aditivos'],
+  documentos: ['documentos'],
 }
 
 /** Campo nativo do Parceiro → propriedade escalar. O documento é UM dado com três rótulos
  *  (CNPJ/CPF/Código conforme o tipo). */
 export const PARCEIRO_PROPS: Record<string, string> = {
-  cnpj: 'documento', cpf: 'documento', codigo: 'documento',
-  razao_social: 'razaoSocial', nome_fantasia: 'nomeFantasia', data_abertura: 'dataAbertura',
-  natureza_juridica: 'naturezaJuridica', ie: 'ie', im: 'im', rg: 'rg', orgao_expedidor: 'orgaoExpedidor',
-  data_nascimento: 'dataNascimento', pais_origem: 'paisOrigem',
-  cnae_principal: 'cnaePrincipal', cnaes_secundarios: 'cnaesSecundarios',
+  cnpj: 'documento',
+  cpf: 'documento',
+  codigo: 'documento',
+  razao_social: 'razaoSocial',
+  nome_fantasia: 'nomeFantasia',
+  data_abertura: 'dataAbertura',
+  natureza_juridica: 'naturezaJuridica',
+  ie: 'ie',
+  im: 'im',
+  rg: 'rg',
+  orgao_expedidor: 'orgaoExpedidor',
+  data_nascimento: 'dataNascimento',
+  pais_origem: 'paisOrigem',
+  cnae_principal: 'cnaePrincipal',
+  cnaes_secundarios: 'cnaesSecundarios',
 }
 
 /** Campo nativo do Parceiro que mora DENTRO de uma lista: [lista, propriedade da linha]. */
 export const PARCEIRO_LINHAS: Record<string, [string, string]> = {
-  con_nome: ['contatos', 'nome'], con_cargo: ['contatos', 'cargo'], con_email: ['contatos', 'email'],
-  con_telefone: ['contatos', 'telefone'], con_celular: ['contatos', 'celular'], con_website: ['contatos', 'website'],
-  end_cep: ['enderecos', 'cep'], end_estado: ['enderecos', 'estado'], end_logradouro: ['enderecos', 'logradouro'],
-  end_numero: ['enderecos', 'numero'], end_complemento: ['enderecos', 'complemento'], end_bairro: ['enderecos', 'bairro'],
-  end_cidade: ['enderecos', 'cidade'], end_address1: ['enderecos', 'address1'], end_address2: ['enderecos', 'address2'],
+  con_nome: ['contatos', 'nome'],
+  con_cargo: ['contatos', 'cargo'],
+  con_email: ['contatos', 'email'],
+  con_telefone: ['contatos', 'telefone'],
+  con_celular: ['contatos', 'celular'],
+  con_website: ['contatos', 'website'],
+  end_cep: ['enderecos', 'cep'],
+  end_estado: ['enderecos', 'estado'],
+  end_logradouro: ['enderecos', 'logradouro'],
+  end_numero: ['enderecos', 'numero'],
+  end_complemento: ['enderecos', 'complemento'],
+  end_bairro: ['enderecos', 'bairro'],
+  end_cidade: ['enderecos', 'cidade'],
+  end_address1: ['enderecos', 'address1'],
+  end_address2: ['enderecos', 'address2'],
   end_pais: ['enderecos', 'pais_endereco'],
-  ban_banco: ['bancos', 'banco'], ban_tipo_conta: ['bancos', 'tipo_conta'], ban_agencia: ['bancos', 'agencia'],
-  ban_conta: ['bancos', 'conta'], ban_pix: ['bancos', 'pix'],
-  soc_nome: ['socios', 'nome'], soc_documento: ['socios', 'documento'],
-  soc_participacao: ['socios', 'participacao'], soc_cargo: ['socios', 'cargo'],
+  ban_banco: ['bancos', 'banco'],
+  ban_tipo_conta: ['bancos', 'tipo_conta'],
+  ban_agencia: ['bancos', 'agencia'],
+  ban_conta: ['bancos', 'conta'],
+  ban_pix: ['bancos', 'pix'],
+  soc_nome: ['socios', 'nome'],
+  soc_documento: ['socios', 'documento'],
+  soc_participacao: ['socios', 'participacao'],
+  soc_cargo: ['socios', 'cargo'],
 }
 
 /** Propriedades que não são DADO do registro: quem gravou e por quê. */
@@ -116,7 +161,7 @@ export function canon(x: unknown): unknown {
   }
   if (typeof x === 'number') return Number.isFinite(x) ? x : undefined
   if (Array.isArray(x)) {
-    const arr = x.map(canon).filter(v => v !== undefined)
+    const arr = x.map(canon).filter((v) => v !== undefined)
     return arr.length ? arr : undefined
   }
   if (typeof x === 'object') {
@@ -146,7 +191,10 @@ const iguaisNoCampo = (prop: string, a: unknown, b: unknown) =>
 
 /** Lista-bloco do contrato: compara o CONTEÚDO das linhas, não o id interno — linha antiga
  *  sem id ganha um id aleatório na tela ao abrir, e isso não é alteração de ninguém. */
-const semIds = (v: unknown) => (Array.isArray(v) ? v.map(r => (r && typeof r === 'object' ? { ...(r as Obj), id: undefined } : r)) : v)
+const semIds = (v: unknown) =>
+  Array.isArray(v)
+    ? v.map((r) => (r && typeof r === 'object' ? { ...(r as Obj), id: undefined } : r))
+    : v
 
 const vazio = (v: unknown): boolean => canon(v) === undefined
 
@@ -165,7 +213,8 @@ export const contratoComoATelaVe = (c: Obj): Obj => contractToPayload(contractFr
 
 export function alteracoesTravadas(e: EntradaConferencia): CampoRecusado[] {
   const ctx = lockCtx(e.screen, e.lock ?? {})
-  const secaoDe = (f: Pick<ScreenField, 'sectionId'>) => e.screen.sections.find(s => s.id === f.sectionId)?.label
+  const secaoDe = (f: Pick<ScreenField, 'sectionId'>) =>
+    e.screen.sections.find((s) => s.id === f.sectionId)?.label
 
   /* Tela somente consulta: não cria e não altera — nem dado, nem situação, nem personalizado. */
   if (ctx.screenReadOnly) {
@@ -185,17 +234,17 @@ export function alteracoesTravadas(e: EntradaConferencia): CampoRecusado[] {
     for (const f of e.screen.fields) {
       if (f.source !== 'NATIVE' || !f.nativeKey || !fieldLocked(f, ctx)) continue
       const props = (CONTRATO_PROPS[f.nativeKey] ?? []).filter(veio)
-      if (props.some(p => !iguais(semIds(a[p]), semIds(d[p]))))
+      if (props.some((p) => !iguais(semIds(a[p]), semIds(d[p]))))
         out.push({ chave: f.nativeKey, rotulo: f.label, secao: secaoDe(f), motivo: 'travado' })
     }
     for (const s of e.screen.sections) {
       const listas = s.nativeKey ? CONTRATO_BLOCOS[s.nativeKey] : undefined
       if (!listas || !sectionIsLocked(s, ctx)) continue
-      if (listas.filter(veio).some(p => !iguais(semIds(a[p]), semIds(d[p]))))
+      if (listas.filter(veio).some((p) => !iguais(semIds(a[p]), semIds(d[p]))))
         out.push({ chave: s.nativeKey!, rotulo: s.label, motivo: 'travado' })
     }
   } else {
-    const catAntes  = String(e.antes.categoria ?? '') as PartnerCategory
+    const catAntes = String(e.antes.categoria ?? '') as PartnerCategory
     const catDepois = String(e.depois.categoria ?? e.antes.categoria ?? '') as PartnerCategory
     /* documento: vale a trava do rótulo que se aplica ao tipo (antes OU depois da troca) */
     const vale = (key: string) => nativeAppliesTo(key, catAntes) || nativeAppliesTo(key, catDepois)
@@ -210,11 +259,16 @@ export function alteracoesTravadas(e: EntradaConferencia): CampoRecusado[] {
         continue
       }
       const lin = PARCEIRO_LINHAS[f.nativeKey]
-      if (lin && veio(lin[0])) linhasTravadas.set(lin[0], [...(linhasTravadas.get(lin[0]) ?? []), { prop: lin[1], f }])
+      if (lin && veio(lin[0]))
+        linhasTravadas.set(lin[0], [...(linhasTravadas.get(lin[0]) ?? []), { prop: lin[1], f }])
     }
     for (const [lista, campos] of linhasTravadas) {
-      const rowsA = (Array.isArray(e.antes[lista]) ? e.antes[lista] as Obj[] : []).filter(r => !linhaEmBranco(r))
-      const rowsD = (Array.isArray(e.depois[lista]) ? e.depois[lista] as Obj[] : []).filter(r => !linhaEmBranco(r))
+      const rowsA = (Array.isArray(e.antes[lista]) ? (e.antes[lista] as Obj[]) : []).filter(
+        (r) => !linhaEmBranco(r),
+      )
+      const rowsD = (Array.isArray(e.depois[lista]) ? (e.depois[lista] as Obj[]) : []).filter(
+        (r) => !linhaEmBranco(r),
+      )
       const porIdA = new Map(rowsA.map((r, i) => [String(r.id ?? `__${i}`), r]))
       const porIdD = new Map(rowsD.map((r, i) => [String(r.id ?? `__${i}`), r]))
       const ja = new Set<string>()
@@ -252,36 +306,47 @@ export function alteracoesTravadas(e: EntradaConferencia): CampoRecusado[] {
 /** Alguma coisa mudou? (usado pela tela somente consulta, onde tudo é travado). */
 function houveAlteracao(e: EntradaConferencia): boolean {
   const antes = e.antes!
-  const props = Object.keys(e.depois).filter(k => !NAO_DADO.has(k))
+  const props = Object.keys(e.depois).filter((k) => !NAO_DADO.has(k))
   if (e.subject === 'CONTRATO') {
     const a = contratoComoATelaVe(antes)
     const d = contratoComoATelaVe({ ...antes, ...e.depois })
-    if (props.some(p => !iguais(semIds(a[p]), semIds(d[p])))) return true
+    if (props.some((p) => !iguais(semIds(a[p]), semIds(d[p])))) return true
   } else {
     const linhas = new Set(['contatos', 'enderecos', 'bancos', 'socios'])
-    const limpa = (v: unknown, p: string) => (linhas.has(p) && Array.isArray(v) ? v.filter(r => !linhaEmBranco(r)) : v)
-    if (props.some(p => !iguaisNoCampo(p, limpa(antes[p], p), limpa(e.depois[p], p)))) return true
+    const limpa = (v: unknown, p: string) =>
+      linhas.has(p) && Array.isArray(v) ? v.filter((r) => !linhaEmBranco(r)) : v
+    if (props.some((p) => !iguaisNoCampo(p, limpa(antes[p], p), limpa(e.depois[p], p)))) return true
   }
   if (e.customDepois)
-    for (const [k, v] of Object.entries(e.customDepois)) if (!iguais(e.customAntes?.[k], v)) return true
+    for (const [k, v] of Object.entries(e.customDepois))
+      if (!iguais(e.customAntes?.[k], v)) return true
   return false
 }
 
 /* ─── a frase ─────────────────────────────────────────────────────────────── */
 
-const listaPt = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} e ${xs[xs.length - 1]}`)
+const listaPt = (xs: string[]) =>
+  xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} e ${xs[xs.length - 1]}`
 
 /** Mensagem única, em português, para o erro da API e para a tela. */
 export function fraseDasTravas(itens: CampoRecusado[]): string {
-  const so = itens.find(i => i.motivo === 'tela-so-consulta')
+  const so = itens.find((i) => i.motivo === 'tela-so-consulta')
   if (so) return `A tela “${so.rotulo}” é somente consulta: nada pode ser gravado por ela.`
-  const trav = [...new Set(itens.filter(i => i.motivo === 'travado').map(i => `“${i.rotulo}”`))]
-  const rem  = [...new Set(itens.filter(i => i.motivo === 'linha-removida').map(i => `“${i.rotulo}”`))]
+  const trav = [...new Set(itens.filter((i) => i.motivo === 'travado').map((i) => `“${i.rotulo}”`))]
+  const rem = [
+    ...new Set(itens.filter((i) => i.motivo === 'linha-removida').map((i) => `“${i.rotulo}”`)),
+  ]
   const partes: string[] = []
-  if (trav.length) partes.push(trav.length === 1
-    ? `${trav[0]} está travado nesta tela e não pode ser alterado.`
-    : `${listaPt(trav)} estão travados nesta tela e não podem ser alterados.`)
-  if (rem.length) partes.push(`Não é possível remover uma linha que tem ${listaPt(rem)} preenchido — ${rem.length === 1 ? 'o campo está travado' : 'os campos estão travados'}.`)
+  if (trav.length)
+    partes.push(
+      trav.length === 1
+        ? `${trav[0]} está travado nesta tela e não pode ser alterado.`
+        : `${listaPt(trav)} estão travados nesta tela e não podem ser alterados.`,
+    )
+  if (rem.length)
+    partes.push(
+      `Não é possível remover uma linha que tem ${listaPt(rem)} preenchido — ${rem.length === 1 ? 'o campo está travado' : 'os campos estão travados'}.`,
+    )
   return partes.join(' ')
 }
 
@@ -291,15 +356,22 @@ export function fraseDasTravas(itens: CampoRecusado[]): string {
  * QUALQUER um deles está travado nesta tela, a API recusaria a gravação — então o botão
  * nem aparece. Mesmo mapa da conferência: uma verdade só.
  */
-export function renovacaoLiberada(screen: Screen | null | undefined, lock: LockContext = {}): boolean {
+export function renovacaoLiberada(
+  screen: Screen | null | undefined,
+  lock: LockContext = {},
+): boolean {
   if (!screen) return true
   const ctx = lockCtx(screen, lock)
   if (ctx.screenReadOnly) return false
-  const termino = screen.fields.find(f => f.source === 'NATIVE' && f.nativeKey === 'termino')
+  const termino = screen.fields.find((f) => f.source === 'NATIVE' && f.nativeKey === 'termino')
   if (termino && fieldLocked(termino, ctx)) return false
   const listas = new Set(['pagamentos', 'recebimentos', 'reajustes', 'reajustesRealizados'])
-  return !screen.sections.some(s =>
-    s.nativeKey && (CONTRATO_BLOCOS[s.nativeKey] ?? []).some(p => listas.has(p)) && sectionIsLocked(s, ctx))
+  return !screen.sections.some(
+    (s) =>
+      s.nativeKey &&
+      (CONTRATO_BLOCOS[s.nativeKey] ?? []).some((p) => listas.has(p)) &&
+      sectionIsLocked(s, ctx),
+  )
 }
 
 /**
@@ -313,5 +385,7 @@ export function linhaTemValorTravado(
   travado: (nativeKey: string) => boolean,
 ): boolean {
   const row = linha as Obj
-  return Object.entries(PARCEIRO_LINHAS).some(([k, [l, p]]) => l === lista && travado(k) && !vazio(row[p]))
+  return Object.entries(PARCEIRO_LINHAS).some(
+    ([k, [l, p]]) => l === lista && travado(k) && !vazio(row[p]),
+  )
 }

@@ -11,18 +11,26 @@ export type EstadoDoCampo = 'OCULTO' | 'LEITURA' | 'EDITAVEL' | 'OBRIGATORIO'
 
 export const ESTADOS: readonly EstadoDoCampo[] = ['OCULTO', 'LEITURA', 'EDITAVEL', 'OBRIGATORIO']
 export const ROTULO_DO_ESTADO: Record<EstadoDoCampo, string> = {
-  OCULTO: 'Oculto', LEITURA: 'Só leitura', EDITAVEL: 'Editável', OBRIGATORIO: 'Obrigatório',
+  OCULTO: 'Oculto',
+  LEITURA: 'Só leitura',
+  EDITAVEL: 'Editável',
+  OBRIGATORIO: 'Obrigatório',
 }
 
 /** O estado a partir das três leituras de sempre. Obrigatório travado (ninguém preenche)
  *  aparece como Só leitura: é o que o executor vive; a pendência acusa o resto. */
-export function estadoDoCampo(visivel: boolean, travado: boolean, obrigatorio: boolean): EstadoDoCampo {
+export function estadoDoCampo(
+  visivel: boolean,
+  travado: boolean,
+  obrigatorio: boolean,
+): EstadoDoCampo {
   if (!visivel) return 'OCULTO'
   if (travado) return 'LEITURA'
   return obrigatorio ? 'OBRIGATORIO' : 'EDITAVEL'
 }
 
-const TODAS = (todas: readonly PartnerCategory[], f: ScreenField) => new Set(f.requiredCategories ?? (f.required ? todas : []))
+const TODAS = (todas: readonly PartnerCategory[], f: ScreenField) =>
+  new Set(f.requiredCategories ?? (f.required ? todas : []))
 
 /**
  * Grava o estado no campo. `parceiro` = a categoria em edição numa tela de Parceiro
@@ -33,13 +41,17 @@ const TODAS = (todas: readonly PartnerCategory[], f: ScreenField) => new Set(f.r
 export function aplicarEstado(
   f: ScreenField,
   estado: EstadoDoCampo,
-  ctx: { aceitaObrigatorio: boolean; parceiro?: { cat: PartnerCategory; todas: readonly PartnerCategory[] } },
+  ctx: {
+    aceitaObrigatorio: boolean
+    parceiro?: { cat: PartnerCategory; todas: readonly PartnerCategory[] }
+  },
 ): ScreenField {
   const { parceiro } = ctx
   let g: ScreenField
   if (parceiro) {
     const ocultas = new Set(f.hiddenCategories ?? [])
-    if (estado === 'OCULTO') ocultas.add(parceiro.cat); else ocultas.delete(parceiro.cat)
+    if (estado === 'OCULTO') ocultas.add(parceiro.cat)
+    else ocultas.delete(parceiro.cat)
     g = { ...f, visible: true, hiddenCategories: [...ocultas] }
   } else {
     g = { ...f, visible: estado !== 'OCULTO' }
@@ -50,6 +62,7 @@ export function aplicarEstado(
   const quer = estado === 'OBRIGATORIO'
   if (!parceiro) return { ...g, required: quer }
   const req = TODAS(parceiro.todas, f)
-  if (quer) req.add(parceiro.cat); else req.delete(parceiro.cat)
+  if (quer) req.add(parceiro.cat)
+  else req.delete(parceiro.cat)
   return { ...g, required: req.size > 0, requiredCategories: [...req] }
 }

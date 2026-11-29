@@ -59,24 +59,50 @@ export class ReportsService {
     }
 
     const brutos = await this.prisma.contract.findMany({
-      where: { organizationId },
+      where: { organizationId, arquivadoEm: null } /* arquivado (L-04) fica de fora */,
       select: {
-        id: true, numero: true, titulo: true, tipo: true, natureza: true, situacao: true,
-        inicioVigencia: true, terminoVigencia: true, prazoIndeterminado: true,
-        moeda: true, valorTotal: true, valorParcela: true, qtdParcelas: true,
-        aditivos: true, renovacoes: true, reajustes: true, reajustesRealizados: true,
-        pagamentos: true, recebimentos: true, partes: true,
+        id: true,
+        numero: true,
+        titulo: true,
+        tipo: true,
+        natureza: true,
+        situacao: true,
+        inicioVigencia: true,
+        terminoVigencia: true,
+        prazoIndeterminado: true,
+        moeda: true,
+        valorTotal: true,
+        valorParcela: true,
+        qtdParcelas: true,
+        aditivos: true,
+        renovacoes: true,
+        reajustes: true,
+        reajustesRealizados: true,
+        pagamentos: true,
+        recebimentos: true,
+        partes: true,
       },
     })
 
     /* Tipo e papel são gravados pelo id da tabela auxiliar ("1", "5"). O relatório
        mostra e filtra pelo nome; registro antigo, gravado já com o rótulo, passa direto. */
-    const [tipos, papeis] = await Promise.all([this.tabela(organizationId, CHAVE_TIPOS), this.tabela(organizationId, CHAVE_PAPEIS)])
+    const [tipos, papeis] = await Promise.all([
+      this.tabela(organizationId, CHAVE_TIPOS),
+      this.tabela(organizationId, CHAVE_PAPEIS),
+    ])
     const comNomes = brutos.map((c) => ({
       ...c,
       tipo: c.tipo ? (tipos.get(c.tipo) ?? c.tipo) : c.tipo,
       partes: (Array.isArray(c.partes) ? c.partes : []).map((x) =>
-        x && typeof x === 'object' ? { ...(x as object), papel: papeis.get(String((x as { papel?: string }).papel ?? '')) ?? (x as { papel?: string }).papel } : x),
+        x && typeof x === 'object'
+          ? {
+              ...(x as object),
+              papel:
+                papeis.get(String((x as { papel?: string }).papel ?? '')) ??
+                (x as { papel?: string }).papel,
+            }
+          : x,
+      ),
     }))
 
     const hoje = new Date().toISOString().slice(0, 10)
@@ -90,7 +116,9 @@ export class ReportsService {
       parceiroPorContrato.set(
         c.id,
         partes
-          .map((x) => (x && typeof x === 'object' ? String((x as { ref_id?: string }).ref_id ?? '') : ''))
+          .map((x) =>
+            x && typeof x === 'object' ? String((x as { ref_id?: string }).ref_id ?? '') : '',
+          )
           .filter(Boolean),
       )
     }
@@ -113,21 +141,41 @@ export class ReportsService {
 
   /** Tabela auxiliar (id → rótulo) gravada nas configurações da organização. */
   private async tabela(organizationId: string, key: string): Promise<Map<string, string>> {
-    const row = await this.prisma.appSetting.findUnique({ where: { organizationId_userId_key: { organizationId, userId: '', key } } })
+    const row = await this.prisma.appSetting.findUnique({
+      where: { organizationId_userId_key: { organizationId, userId: '', key } },
+    })
     const v = row?.value as unknown
-    const lista = (typeof v === 'string' ? JSON.parse(v) : v) as Array<{ id: string; label: string }> | null
+    const lista = (typeof v === 'string' ? JSON.parse(v) : v) as Array<{
+      id: string
+      label: string
+    }> | null
     return new Map((Array.isArray(lista) ? lista : []).map((e) => [String(e.id), e.label]))
   }
 
   /** Valores existentes hoje, para montar os filtros da tela sem chutar opção. */
   async opcoes(organizationId: string) {
     const [contratos, parceiros, nomesDosTipos] = await Promise.all([
-      this.prisma.contract.findMany({ where: { organizationId }, select: { tipo: true, natureza: true } }),
-      this.prisma.partner.findMany({ where: { organizationId }, select: { id: true, razaoSocial: true }, orderBy: { razaoSocial: 'asc' } }),
+      this.prisma.contract.findMany({
+        where: { organizationId, arquivadoEm: null },
+        select: { tipo: true, natureza: true },
+      }),
+      this.prisma.partner.findMany({
+        where: { organizationId, arquivadoEm: null },
+        select: { id: true, razaoSocial: true },
+        orderBy: { razaoSocial: 'asc' },
+      }),
       this.tabela(organizationId, CHAVE_TIPOS),
     ])
-    const tipos = [...new Set(contratos.map((c) => (c.tipo ? (nomesDosTipos.get(c.tipo) ?? c.tipo) : '')).filter((t): t is string => !!t))].sort((a, b) => a.localeCompare(b, 'pt-BR'))
-    const naturezas = [...new Set(contratos.map((c) => c.natureza).filter((n): n is string => !!n))].sort()
+    const tipos = [
+      ...new Set(
+        contratos
+          .map((c) => (c.tipo ? (nomesDosTipos.get(c.tipo) ?? c.tipo) : ''))
+          .filter((t): t is string => !!t),
+      ),
+    ].sort((a, b) => a.localeCompare(b, 'pt-BR'))
+    const naturezas = [
+      ...new Set(contratos.map((c) => c.natureza).filter((n): n is string => !!n)),
+    ].sort()
     return { tipos, naturezas, parceiros }
   }
 }

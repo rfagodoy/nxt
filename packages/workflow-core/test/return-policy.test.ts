@@ -1,13 +1,18 @@
 import { describe, it, expect } from 'vitest'
 import type { WfGraph, WfEffect, WfNode } from '../src/types'
 import {
-  startProcess, completeToken, returnToken, returnTargets,
-  makeCounterRuntime, WfError,
+  startProcess,
+  completeToken,
+  returnToken,
+  returnTargets,
+  makeCounterRuntime,
+  WfError,
 } from '../src/interpreter'
 
 const firstToken = (effects: WfEffect[]) => {
   const e = effects.find((x) => x.kind === 'createTask' || x.kind === 'runService')
-  if (!e || (e.kind !== 'createTask' && e.kind !== 'runService')) throw new Error('sem token no efeito')
+  if (!e || (e.kind !== 'createTask' && e.kind !== 'runService'))
+    throw new Error('sem token no efeito')
   return e.token.id
 }
 
@@ -46,14 +51,20 @@ const comPolitica = (nodeId: string, returnPolicy: WfNode['returnPolicy']): WfGr
 describe('política de devolução por atividade', () => {
   it('sem política configurada, oferece TODAS as anteriores (comportamento de antes)', () => {
     const { state, token } = ateC(tresEtapas)
-    const alvos = returnTargets(tresEtapas, state, token).map((t) => t.nodeId).sort()
+    const alvos = returnTargets(tresEtapas, state, token)
+      .map((t) => t.nodeId)
+      .sort()
     expect(alvos).toEqual(['A', 'B'])
   })
 
   it('mode ANY é o mesmo que não configurar', () => {
     const g = comPolitica('C', { mode: 'ANY' })
     const { state, token } = ateC(g)
-    expect(returnTargets(g, state, token).map((t) => t.nodeId).sort()).toEqual(['A', 'B'])
+    expect(
+      returnTargets(g, state, token)
+        .map((t) => t.nodeId)
+        .sort(),
+    ).toEqual(['A', 'B'])
   })
 
   it('SELECTED oferece só as etapas marcadas', () => {
@@ -72,7 +83,11 @@ describe('política de devolução por atividade', () => {
     // A política está em B; devolver a partir de C não deve ser afetada.
     const g = comPolitica('B', { mode: 'NONE' })
     const { state, token } = ateC(g)
-    expect(returnTargets(g, state, token).map((t) => t.nodeId).sort()).toEqual(['A', 'B'])
+    expect(
+      returnTargets(g, state, token)
+        .map((t) => t.nodeId)
+        .sort(),
+    ).toEqual(['A', 'B'])
   })
 
   it('o motor RECUSA devolver para etapa fora da política', () => {
@@ -127,7 +142,10 @@ describe('a política só ESTREITA — nunca desbloqueia o que o motor bloqueou'
   it('escolher explicitamente uma etapa bloqueada NÃO a libera', () => {
     const g: WfGraph = {
       ...comAcaoAutomatica,
-      nodes: { ...comAcaoAutomatica.nodes, B: { ...comAcaoAutomatica.nodes.B, returnPolicy: { mode: 'SELECTED', nodeIds: ['A'] } } },
+      nodes: {
+        ...comAcaoAutomatica.nodes,
+        B: { ...comAcaoAutomatica.nodes.B, returnPolicy: { mode: 'SELECTED', nodeIds: ['A'] } },
+      },
     }
     const { rt, state, token } = ateB(g)
     // A continua listada, mas COM o motivo do bloqueio

@@ -8,6 +8,10 @@ export interface CurrentUserData {
   /** rótulo humano do autor para a auditoria (nome; cai para username/e-mail/sub) */
   name: string
   roles: string[]
+  /** senha provisória (conferida no banco a cada requisição): a tela abre a troca */
+  trocarSenha?: boolean
+  /** admin sem segundo fator ativo (S-08, conferido no banco): a tela abre o cadastro */
+  segundoFatorPendente?: boolean
 }
 
 /**
@@ -24,6 +28,8 @@ export const CurrentUser = createParamDecorator(
       username: payload.preferred_username,
       name: payload.name || payload.preferred_username || payload.email || payload.sub || 'Usuário',
       roles: payload.realm_access?.roles ?? [],
+      trocarSenha: payload.trocar_senha === true,
+      segundoFatorPendente: payload.segundo_fator_pendente === true,
     }
   },
 )

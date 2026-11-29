@@ -34,7 +34,9 @@ describe('isBridgeCandidate', () => {
   })
 
   it('dia já marcado não é sugerido de novo', () => {
-    expect(isBridgeCandidate('2026-07-17', SEMANA, new Set(['2026-07-16', '2026-07-17']))).toBe(false)
+    expect(isBridgeCandidate('2026-07-17', SEMANA, new Set(['2026-07-16', '2026-07-17']))).toBe(
+      false,
+    )
   })
 
   it('fim de semana nunca é ponte (já não é útil)', () => {
@@ -42,7 +44,9 @@ describe('isBridgeCandidate', () => {
   })
 
   it('quinta entre feriados de quarta e sexta é ponte', () => {
-    expect(isBridgeCandidate('2026-07-16', SEMANA, new Set(['2026-07-15', '2026-07-17']))).toBe(true)
+    expect(isBridgeCandidate('2026-07-16', SEMANA, new Set(['2026-07-15', '2026-07-17']))).toBe(
+      true,
+    )
   })
 
   it('num expediente de 6 dias, o sábado deixa de fazer ponte na sexta', () => {
@@ -54,8 +58,10 @@ describe('isBridgeCandidate', () => {
 
 describe('suggestDay', () => {
   it('ponte já nasce nomeada como emenda', () => {
-    expect(suggestDay('2026-07-17', SEMANA, new Set(['2026-07-16'])))
-      .toEqual({ name: 'Emenda de feriado', kind: 'EMENDA' })
+    expect(suggestDay('2026-07-17', SEMANA, new Set(['2026-07-16']))).toEqual({
+      name: 'Emenda de feriado',
+      kind: 'EMENDA',
+    })
   })
 
   it('dia comum nasce sem nome, para o usuário dizer o que é', () => {

@@ -7,8 +7,9 @@ import { planContractCreate, isUntouched, isRevertible, describeRevert } from '.
 
 describe('planContractCreate', () => {
   it('contrato em cadastro e parado: cancela junto, sem perguntar', () => {
-    expect(planContractCreate({ situacao: 'EM_CADASTRO', temMovimento: false }))
-      .toEqual({ requerConfirmacao: false })
+    expect(planContractCreate({ situacao: 'EM_CADASTRO', temMovimento: false })).toEqual({
+      requerConfirmacao: false,
+    })
   })
 
   it('contrato VIGENTE exige confirmação — pode haver acordo assinado', () => {
@@ -25,8 +26,12 @@ describe('planContractCreate', () => {
   })
 
   it('encerrado e rescindido também passam por confirmação', () => {
-    expect(planContractCreate({ situacao: 'ENCERRADO', temMovimento: false }).requerConfirmacao).toBe(true)
-    expect(planContractCreate({ situacao: 'RESCINDIDO', temMovimento: false }).requerConfirmacao).toBe(true)
+    expect(
+      planContractCreate({ situacao: 'ENCERRADO', temMovimento: false }).requerConfirmacao,
+    ).toBe(true)
+    expect(
+      planContractCreate({ situacao: 'RESCINDIDO', temMovimento: false }).requerConfirmacao,
+    ).toBe(true)
   })
 })
 

@@ -1,0 +1,5 @@
+# Commits só de formatação: o git blame os ignora com
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+# Formatação do Prettier em todo o código (Q-02, 29/11/2026)
+99340fed70f51047137756657ac74ebc2025f3d1
+50852725c0a01302c30c34c23ae6946064662949

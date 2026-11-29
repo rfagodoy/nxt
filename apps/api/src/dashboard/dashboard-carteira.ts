@@ -19,7 +19,11 @@ export interface ItemCarteira {
   titulo?: string
 }
 
-export interface MesVencimento { mes: string; qtd: number; valor: number }
+export interface MesVencimento {
+  mes: string
+  qtd: number
+  valor: number
+}
 
 export interface Vencimentos {
   /** do mês atual ao mês de `ate` (`YYYY-MM`): 13 barras, a primeira e a última parciais */
@@ -31,7 +35,15 @@ export interface Vencimentos {
   /** término passou e não foi renovado/encerrado (situação derivada VENCIDO) */
   vencidos: { qtd: number; valor: number }
   /** os próximos a vencer dentro dos 365 dias, por data (lista que leva ao contrato) */
-  proximos: Array<{ id: string; numero: string; titulo: string; inicio: string; termino: string; valor: number; contraparte: string | null }>
+  proximos: Array<{
+    id: string
+    numero: string
+    titulo: string
+    inicio: string
+    termino: string
+    valor: number
+    contraparte: string | null
+  }>
 }
 
 const chaveMes = (iso: string) => iso.slice(0, 7)
@@ -44,31 +56,62 @@ export const JANELA_VENCIMENTOS_DIAS = 365
 /** Agrupa os VIGENTES pelo mês de término, de hoje a hoje + 365 dias. Indeterminado
  *  não tem vencimento; VENCIDO vai para o próprio balde; os demais (em cadastro, encerrado,
  *  cancelado) não estão "em mãos". */
-export function vencimentosPorMes(itens: ItemCarteira[], hoje: string, limiteLista = 8): Vencimentos {
+export function vencimentosPorMes(
+  itens: ItemCarteira[],
+  hoje: string,
+  limiteLista = 8,
+): Vencimentos {
   const [a, m] = hoje.split('-').map(Number)
-  const ate = new Date(new Date(hoje + 'T00:00:00Z').getTime() + JANELA_VENCIMENTOS_DIAS * DAY).toISOString().slice(0, 10)
+  const ate = new Date(new Date(hoje + 'T00:00:00Z').getTime() + JANELA_VENCIMENTOS_DIAS * DAY)
+    .toISOString()
+    .slice(0, 10)
   const [aa, ma] = ate.split('-').map(Number)
   const qtdMeses = (aa - a) * 12 + (ma - m) + 1
   const meses: MesVencimento[] = Array.from({ length: qtdMeses }, (_, i) => {
     const d = new Date(Date.UTC(a, m - 1 + i, 1))
-    return { mes: `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`, qtd: 0, valor: 0 }
+    return {
+      mes: `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`,
+      qtd: 0,
+      valor: 0,
+    }
   })
   const porMes = new Map(meses.map((x) => [x.mes, x]))
-  const limite90 = new Date(new Date(hoje + 'T00:00:00Z').getTime() + 90 * DAY).toISOString().slice(0, 10)
+  const limite90 = new Date(new Date(hoje + 'T00:00:00Z').getTime() + 90 * DAY)
+    .toISOString()
+    .slice(0, 10)
   const prox90 = { qtd: 0, valor: 0 }
   const vencidos = { qtd: 0, valor: 0 }
   const proximos: Vencimentos['proximos'] = []
   for (const it of itens) {
-    if (it.situacao === 'VENCIDO') { vencidos.qtd++; vencidos.valor += it.valor; continue }
+    if (it.situacao === 'VENCIDO') {
+      vencidos.qtd++
+      vencidos.valor += it.valor
+      continue
+    }
     if (it.situacao !== 'VIGENTE' || !it.termino || it.termino < hoje || it.termino > ate) continue
     const balde = porMes.get(chaveMes(it.termino))
     if (balde) {
-      balde.qtd++; balde.valor += it.valor
-      if (it.id) proximos.push({ id: it.id, numero: it.numero ?? '', titulo: it.titulo ?? '', inicio: it.inicio ?? '', termino: it.termino, valor: it.valor, contraparte: it.contraparte?.nome ?? null })
+      balde.qtd++
+      balde.valor += it.valor
+      if (it.id)
+        proximos.push({
+          id: it.id,
+          numero: it.numero ?? '',
+          titulo: it.titulo ?? '',
+          inicio: it.inicio ?? '',
+          termino: it.termino,
+          valor: it.valor,
+          contraparte: it.contraparte?.nome ?? null,
+        })
     }
-    if (it.termino <= limite90) { prox90.qtd++; prox90.valor += it.valor }
+    if (it.termino <= limite90) {
+      prox90.qtd++
+      prox90.valor += it.valor
+    }
   }
-  proximos.sort((x, y) => (x.termino < y.termino ? -1 : x.termino > y.termino ? 1 : y.valor - x.valor))
+  proximos.sort((x, y) =>
+    x.termino < y.termino ? -1 : x.termino > y.termino ? 1 : y.valor - x.valor,
+  )
   return { meses, ate, prox90, vencidos, proximos: proximos.slice(0, limiteLista) }
 }
 
@@ -91,12 +134,21 @@ export function concentracaoPorParceiro(itens: ItemCarteira[], topN = 5): Concen
   let semParceiro = 0
   for (const it of itens) {
     if (it.situacao !== 'VIGENTE' && it.situacao !== 'VENCIDO') continue
-    if (!it.contraparte) { semParceiro++; continue }
-    const atual = soma.get(it.contraparte.id) ?? { id: it.contraparte.id, nome: it.contraparte.nome, valor: 0 }
+    if (!it.contraparte) {
+      semParceiro++
+      continue
+    }
+    const atual = soma.get(it.contraparte.id) ?? {
+      id: it.contraparte.id,
+      nome: it.contraparte.nome,
+      valor: 0,
+    }
     atual.valor += it.valor
     soma.set(it.contraparte.id, atual)
   }
-  const ordenados = [...soma.values()].sort((x, y) => y.valor - x.valor || x.nome.localeCompare(y.nome, 'pt-BR'))
+  const ordenados = [...soma.values()].sort(
+    (x, y) => y.valor - x.valor || x.nome.localeCompare(y.nome, 'pt-BR'),
+  )
   const total = ordenados.reduce((s, x) => s + x.valor, 0)
   const pct = (v: number) => (total > 0 ? Math.round((v / total) * 1000) / 10 : 0)
   const topo = ordenados.slice(0, topN)

@@ -20,7 +20,9 @@ function corpoDoCanvas(): string {
 
 describe('CanvasBpmn e a loja do React Flow', () => {
   it('não chama hooks da loja no próprio corpo (não há ReactFlowProvider acima dele)', () => {
-    const hooks = corpoDoCanvas().match(/\buse(Store|StoreApi|ReactFlow|Viewport|Nodes|Edges|UpdateNodeInternals|InternalNode|NodesData|NodeConnections|HandleConnections|OnSelectionChange|OnViewportChange|KeyPress)\s*[(<]/g)
+    const hooks = corpoDoCanvas().match(
+      /\buse(Store|StoreApi|ReactFlow|Viewport|Nodes|Edges|UpdateNodeInternals|InternalNode|NodesData|NodeConnections|HandleConnections|OnSelectionChange|OnViewportChange|KeyPress)\s*[(<]/g,
+    )
     expect(hooks ?? []).toEqual([])
   })
 })

@@ -17,23 +17,28 @@ export const NATUREZA_INATIVOS_KEY = 'nxt:settings:catalogos:natureza-inativos'
 
 /** Codes desativados de um catálogo (por org) + toggle. Cache local + backend. */
 export function useCatalogInactive(storageKey: string) {
-  const [inactive, setInactive] = useState<Set<string>>(() => new Set(cacheRead<string[]>(storageKey, [])))
+  const [inactive, setInactive] = useState<Set<string>>(
+    () => new Set(cacheRead<string[]>(storageKey, [])),
+  )
 
   useEffect(() => {
-    void pullSetting<string[]>(storageKey).then(v => {
+    void pullSetting<string[]>(storageKey).then((v) => {
       if (Array.isArray(v)) setInactive(new Set(v))
     })
   }, [storageKey])
 
-  const toggle = useCallback((code: string) => {
-    setInactive(prev => {
-      const next = new Set(prev)
-      if (next.has(code)) next.delete(code)
-      else next.add(code)
-      pushSetting(storageKey, [...next]) // fire-and-forget; backend exige admin
-      return next
-    })
-  }, [storageKey])
+  const toggle = useCallback(
+    (code: string) => {
+      setInactive((prev) => {
+        const next = new Set(prev)
+        if (next.has(code)) next.delete(code)
+        else next.add(code)
+        pushSetting(storageKey, [...next]) // fire-and-forget; backend exige admin
+        return next
+      })
+    },
+    [storageKey],
+  )
 
   return { inactive, toggle }
 }
@@ -49,13 +54,15 @@ export function useNaturezaJuridica(): CatalogEntry[] {
   useEffect(() => {
     if (natjurCache) return
     let alive = true
-    void apiJson<CatalogEntry[]>('/api/natureza-juridica').then(d => {
+    void apiJson<CatalogEntry[]>('/api/natureza-juridica').then((d) => {
       if (!alive) return
       natjurCache = d ?? []
       setList(natjurCache)
     })
-    return () => { alive = false }
+    return () => {
+      alive = false
+    }
   }, [])
 
-  return list.filter(n => !inactive.has(n.code))
+  return list.filter((n) => !inactive.has(n.code))
 }

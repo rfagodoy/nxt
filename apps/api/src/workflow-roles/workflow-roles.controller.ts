@@ -5,9 +5,11 @@ import { CreateWorkflowRoleDto, UpdateWorkflowRoleDto } from './dto/workflow-rol
 import { CurrentOrg } from '../auth/current-org.decorator'
 import { Roles } from '../auth/roles.decorator'
 import { RolesGuard } from '../auth/roles.guard'
+import { Autenticado } from '../auth/acesso.decorators'
 
 @ApiTags('workflow-roles')
 @ApiBearerAuth()
+@Autenticado()
 @Controller('workflow-roles')
 export class WorkflowRolesController {
   constructor(private readonly service: WorkflowRolesService) {}
@@ -30,7 +32,11 @@ export class WorkflowRolesController {
   @ApiOperation({ summary: 'Atualiza um papel (nome/descrição/participantes)' })
   @UseGuards(RolesGuard)
   @Roles('admin')
-  update(@Param('id') id: string, @Body() dto: UpdateWorkflowRoleDto, @CurrentOrg() organizationId: string) {
+  update(
+    @Param('id') id: string,
+    @Body() dto: UpdateWorkflowRoleDto,
+    @CurrentOrg() organizationId: string,
+  ) {
     return this.service.update(organizationId, id, dto)
   }
 

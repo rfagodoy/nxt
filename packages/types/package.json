@@ -1,8 +1,12 @@
 {
   "name": "@nxt/types",
-  "version": "2.3.0",
+  "version": "3.0.0",
   "private": true,
-  "main": "./index.ts",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
   "devDependencies": {
     "typescript": "^5.7.3"
   }

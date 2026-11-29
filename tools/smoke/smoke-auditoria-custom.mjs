@@ -14,22 +14,33 @@
  */
 import { PrismaClient } from '@prisma/client'
 
-const API = 'http://localhost:3001/api'
-const PASS = process.env.SMOKE_PASS || 'Nxt@2026'
+const API = `${process.env.SMOKE_API ?? 'http://localhost:3001'}/api`
+import { senhaDoSmoke } from './ambiente.mjs'
+const PASS = senhaDoSmoke()
 const prisma = new PrismaClient()
 
 const MARCA = 'SMOKE-AUDIT-CUSTOM'
 
-let pass = 0, fail = 0
+let pass = 0,
+  fail = 0
 const check = (ok, label, extra = '') => {
-  if (ok) { pass++; console.log(`  OK   ${label}`) }
-  else { fail++; console.log(`  FALHA ${label} ${extra}`) }
+  if (ok) {
+    pass++
+    console.log(`  OK   ${label}`)
+  } else {
+    fail++
+    console.log(`  FALHA ${label} ${extra}`)
+  }
 }
 
 const login = async () => {
-  const admin = await prisma.user.findFirst({ where: { role: 'admin', status: 'ATIVO' }, select: { email: true, name: true } })
+  const admin = await prisma.user.findFirst({
+    where: { role: 'admin', status: 'ATIVO' },
+    select: { email: true, name: true },
+  })
   const r = await fetch(`${API}/auth/login`, {
-    method: 'POST', headers: { 'content-type': 'application/json' },
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ email: admin.email, password: PASS }),
   })
   if (!r.ok) throw new Error(`login: ${r.status} — ajuste SMOKE_PASS`)
@@ -37,20 +48,27 @@ const login = async () => {
 }
 
 const limpar = async () => {
-  const p = await prisma.partner.findFirst({ where: { razaoSocial: { startsWith: MARCA } }, select: { id: true } })
+  const p = await prisma.partner.findFirst({
+    where: { razaoSocial: { startsWith: MARCA } },
+    select: { id: true },
+  })
   if (p) {
     await prisma.screenFieldValue.deleteMany({ where: { subjectId: p.id } })
     await prisma.partnerAuditLog.deleteMany({ where: { partnerId: p.id } })
     await prisma.partner.delete({ where: { id: p.id } })
   }
-  const s = await prisma.screen.findFirst({ where: { name: { startsWith: MARCA } }, select: { id: true } })
+  const s = await prisma.screen.findFirst({
+    where: { name: { startsWith: MARCA } },
+    select: { id: true },
+  })
   if (s) await prisma.screen.delete({ where: { id: s.id } })
 }
 
 const historico = (partnerId) =>
   prisma.partnerAuditLog.findMany({ where: { partnerId }, orderBy: { createdAt: 'desc' } })
 
-const mudancasDe = (log) => (typeof log?.changes === 'string' ? JSON.parse(log.changes) : log?.changes) ?? []
+const mudancasDe = (log) =>
+  (typeof log?.changes === 'string' ? JSON.parse(log.changes) : log?.changes) ?? []
 
 async function main() {
   const { token, admin } = await login()
@@ -60,25 +78,50 @@ async function main() {
 
   // tela + campo personalizado de teste (select, para provar a tradução do rótulo)
   const screen = await prisma.screen.create({
-    data: { organizationId: org.id, name: `${MARCA} Tela`, subjectType: 'PARTNER', status: 'ATIVO', isDefault: false, isSystem: false },
+    data: {
+      organizationId: org.id,
+      name: `${MARCA} Tela`,
+      subjectType: 'PARTNER',
+      status: 'ATIVO',
+      isDefault: false,
+      isSystem: false,
+    },
   })
   const campo = await prisma.screenField.create({
     data: {
-      screenId: screen.id, name: 'risco', label: 'Classificação de risco', type: 'select',
-      source: 'CUSTOM', mode: 'EDIT', required: false, order: 1,
-      options: JSON.stringify([{ value: 'a', label: 'Alto' }, { value: 'b', label: 'Baixo' }]),
+      screenId: screen.id,
+      name: 'risco',
+      label: 'Classificação de risco',
+      type: 'select',
+      source: 'CUSTOM',
+      mode: 'EDIT',
+      required: false,
+      order: 1,
+      options: JSON.stringify([
+        { value: 'a', label: 'Alto' },
+        { value: 'b', label: 'Baixo' },
+      ]),
     },
   })
 
   const parceiro = await prisma.partner.create({
-    data: { organizationId: org.id, categoria: 'PJ_BR', razaoSocial: `${MARCA} Parceiro`, status: 'ATIVO' },
+    data: {
+      organizationId: org.id,
+      categoria: 'PJ_BR',
+      razaoSocial: `${MARCA} Parceiro`,
+      status: 'ATIVO',
+    },
   })
 
   const gravar = async (value) => {
     const r = await fetch(`${API}/screen-values`, {
       method: 'PUT',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
-      body: JSON.stringify({ subjectType: 'PARTNER', subjectId: parceiro.id, values: [{ fieldId: campo.id, value }] }),
+      body: JSON.stringify({
+        subjectType: 'PARTNER',
+        subjectId: parceiro.id,
+        values: [{ fieldId: campo.id, value }],
+      }),
     })
     return r.status
   }
@@ -106,7 +149,11 @@ async function main() {
   logs = await historico(parceiro.id)
   check(logs.length === 2, 'segundo registro criado', `logs=${logs.length}`)
   m = mudancasDe(logs[0])
-  check(m[0]?.before === 'Alto' && m[0]?.after === 'Baixo', 'de "Alto" para "Baixo"', JSON.stringify(m[0]))
+  check(
+    m[0]?.before === 'Alto' && m[0]?.after === 'Baixo',
+    'de "Alto" para "Baixo"',
+    JSON.stringify(m[0]),
+  )
 
   console.log('\n5) Apagar o valor aparece como remoção')
   await gravar('')
@@ -121,5 +168,9 @@ async function main() {
 }
 
 main()
-  .catch(async (e) => { console.error(e); await limpar().catch(() => {}); process.exit(1) })
+  .catch(async (e) => {
+    console.error(e)
+    await limpar().catch(() => {})
+    process.exit(1)
+  })
   .finally(() => prisma.$disconnect())

@@ -4,6 +4,6 @@ import { CnpjService } from './cnpj.service'
 
 @Module({
   controllers: [CnpjController],
-  providers:   [CnpjService],
+  providers: [CnpjService],
 })
 export class CnpjModule {}

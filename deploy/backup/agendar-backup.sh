@@ -12,23 +12,20 @@
 #
 # IDEMPOTENTE: reescreve o arquivo inteiro a cada execução.
 #
+# Credencial, cópia externa, cifra e retenção NÃO vão no cron: ficam no
+# /etc/nxt/backup.env (600 root), gravado pelo instalador. Assim reagendar ou
+# reinstalar não perde a cópia externa configurada.
+#
 # Uso:
 #   sudo ./agendar-backup.sh
-#   sudo COPIA_PARA=/mnt/nas/nxt ./agendar-backup.sh
 #   sudo ./agendar-backup.sh --remover
-#
-# COPIA_PARA manda a cópia para FORA da máquina. Sem isso, o backup fica no mesmo
-# disco que ele protege. O ponto de montagem precisa existir no boot (fstab), senão
-# a tarefa grava num diretório vazio local achando que escreveu na rede.
 
 set -euo pipefail
 
 RAIZ=${RAIZ:-/opt/nxt}
-CONFIG=${CONFIG:-/etc/nxt/api.env}
+CONFIG=${CONFIG:-/etc/nxt/backup.env}
 DESTINO=${DESTINO:-$RAIZ/backup}
 STORAGE=${STORAGE:-$RAIZ/storage}
-COPIA_PARA=${COPIA_PARA:-}
-DIAS=${DIAS:-14}
 HORA_BACKUP=${HORA_BACKUP:-2}       # hora do backup diário (0-23)
 HORA_RESTORE=${HORA_RESTORE:-3}     # hora do restore de teste
 DIA_DO_MES=${DIA_DO_MES:-1}
@@ -66,8 +63,7 @@ mkdir -p "$LOGS" "$DESTINO"
   echo "CONFIG=$CONFIG"
   echo "DESTINO=$DESTINO"
   echo "STORAGE=$STORAGE"
-  echo "DIAS=$DIAS"
-  [[ -n "$COPIA_PARA" ]] && echo "COPIA_PARA=$COPIA_PARA"
+  echo "LOGS=$LOGS"
   echo ""
   echo "0 $HORA_BACKUP * * * root $AQUI/backup-nxt.sh >> $LOGS/backup.log 2>&1"
   echo "0 $HORA_RESTORE $DIA_DO_MES * * root $AQUI/test-restore.sh >> $LOGS/restore-teste.log 2>&1"
@@ -77,11 +73,7 @@ chmod 644 "$CRON"   # o cron IGNORA arquivo com permissão frouxa, sem avisar
 ok "cron escrito: $CRON"
 ok "backup diário às ${HORA_BACKUP}:00 · restore de teste dia $DIA_DO_MES às ${HORA_RESTORE}:00"
 
-if [[ -z "$COPIA_PARA" ]]; then
-  aviso 'Sem COPIA_PARA: o backup fica na MESMA máquina que ele protege. Aponte para um NAS montado ou disco externo.'
-fi
-
 echo ''
 echo '  Prove agora, sem esperar o horário:'
-echo "    CONFIG=$CONFIG DESTINO=$DESTINO ${COPIA_PARA:+COPIA_PARA=$COPIA_PARA }$AQUI/backup-nxt.sh"
-echo "    tail -30 $LOGS/backup.log"
+echo "    sudo CONFIG=$CONFIG DESTINO=$DESTINO LOGS=$LOGS $AQUI/backup-nxt.sh"
+echo "    tail -30 $LOGS/backup.log; journalctl -t nxt-backup -n 5"

@@ -41,7 +41,7 @@ describe('BUG do dashboard: valor vigente ignorava renovações e reajustes', ()
      renovação e o delta de cada reajuste aplicado. */
   it('renovações somam valorPeriodo ao total', () => {
     expect(Number(cct20260001.valorTotal)).toBe(210000) // o que o dashboard mostrava
-    expect(valorVigente(cct20260001)).toBe(570000)      // 210.000 + 6 × 60.000
+    expect(valorVigente(cct20260001)).toBe(570000) // 210.000 + 6 × 60.000
   })
 
   it('reajustes aplicados somam o delta ao total', () => {

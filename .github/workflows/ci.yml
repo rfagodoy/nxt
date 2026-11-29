@@ -4,14 +4,25 @@ on:
   push:
     branches: [master]
   pull_request:
+  # Botão "Run workflow": roda também o E2E (antes de cada versão, decisão do PO).
+  workflow_dispatch:
+
+# Um PR que recebe outro push cancela a execução anterior; o master nunca é cancelado.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
 
 jobs:
+  # Check OBRIGATÓRIO da proteção do master — não renomear.
   build-test-audit:
     runs-on: ubuntu-latest
     env:
-      # Valores só de CI (build/generate/testes não conectam no banco nem assinam
-      # tokens reais). NUNCA usar em produção.
-      DATABASE_URL: "sqlserver://localhost:1433;database=ci;user=sa;password=Ci_Dummy_Pw_1234;encrypt=true;trustServerCertificate=true"
+      # Build/generate/testes unitários não conectam no banco nem assinam tokens reais.
+      # O banco de verdade está no job `banco`. NUNCA usar estes valores em produção.
+      DATABASE_URL: "sqlserver://localhost:1433;database=ci;user=sa;password=nao-usado;encrypt=true;trustServerCertificate=true"
       AUTH_JWT_SECRET: "ci-only-secret-not-used-in-prod-0123456789abcdef0123456789"
       NODE_ENV: "test"
     steps:
@@ -19,7 +30,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version-file: .nvmrc
           cache: "npm"
 
       - name: Instalar dependências
@@ -28,23 +39,44 @@ jobs:
       - name: Gerar Prisma Client
         run: npm run db:generate --workspace @nxt/database
 
+      # A-05/R-03: todos os package.json na mesma versão; .nvmrc, engines e CI na mesma linha de Node.
+      - name: Versão e linha do Node
+        run: npm run check:versao
+
       - name: Verificacao de tipos (type-check)
         run: npm run type-check
 
       - name: Lint (ESLint — erros bloqueiam, warnings informam)
         run: npm run lint
 
-      - name: Testes
-        run: npm test
+      # Q-02: o código segue o Prettier; arquivo fora do padrão reprova (npm run format corrige).
+      - name: Formatação (Prettier)
+        run: npm run format:check
+
+      # T-10: cobertura medida e mostrada no log, sem limite (informativa). Não reprova.
+      - name: Testes (com cobertura informativa)
+        run: npm test -- -- --coverage.enabled --coverage.reporter=text-summary
+
+      - name: Testes das ferramentas (tools/)
+        run: npm run test:tools
 
       - name: Build (api + web + packages)
         run: npm run build
+
+      # A-03/S-40e: nada de Prisma, string de conexão, nome de segredo lido pelo código
+      # ou SQL no que o navegador baixa.
+      - name: Varredura do bundle do web
+        run: node tools/check-bundle-web.mjs
 
       # Os scripts de implantação só rodam na máquina do cliente, onde não há ninguém
       # para depurar: .ps1 sem BOM quebra no PowerShell 5.1 do Windows Server, e .sh
       # com CRLF vira "bad interpreter". Os dois passam despercebidos no desenvolvimento.
       - name: Scripts de implantação (encoding)
         run: node tools/check-deploy-scripts.mjs
+
+      # Sintaxe de todo .ps1 e .sh de deploy/ e os testes das funções dos instaladores (E3).
+      - name: Scripts de implantação (sintaxe e funções)
+        run: node tools/testar-deploy.mjs
 
       # Gate de segurança do RUNTIME (produção; devdeps ficam de fora — CVE de
       # ferramenta de build não chega ao cliente).
@@ -60,3 +92,346 @@ jobs:
       # Visibilidade (não falha): panorama completo, inclui devDependencies.
       - name: Auditoria completa (informativa)
         run: npm audit || true
+
+  # S-40/R-07: busca de segredos no HISTÓRICO inteiro, não só no último commit — um
+  # segredo apagado num commit seguinte continua no Git para quem clonar.
+  segredos:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Binário de versão fixa, conferido pelo SHA-256 publicado na release (a action
+      # oficial pede licença para repositório de organização).
+      - name: Instalar gitleaks 8.30.1
+        run: |
+          curl -sSfL -o gitleaks.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf gitleaks.tar.gz gitleaks
+
+      - name: Buscar segredos no histórico
+        run: ./gitleaks git --redact --no-banner --config .gitleaks.toml -v .
+
+  # B-07/Q-04/T-04: banco criado do zero num SQL Server de verdade, migrações aplicadas
+  # duas vezes (a segunda não pode mudar nada), schema conferido contra as migrações,
+  # seed e os roteiros que rodam sem intervenção.
+  banco:
+    runs-on: ubuntu-latest
+    services:
+      mssql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: Ci-${{ github.run_id }}-${{ github.run_attempt }}-Sa9
+        ports: ["1433:1433"]
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$MSSQL_SA_PASSWORD\" -C -b -Q 'SELECT 1' -o /dev/null"
+          --health-interval 10s --health-timeout 5s --health-retries 20 --health-start-period 20s
+    env:
+      SA_SENHA: Ci-${{ github.run_id }}-${{ github.run_attempt }}-Sa9
+      DATABASE_URL: sqlserver://localhost:1433;database=nxt_ci;user=sa;password=Ci-${{ github.run_id }}-${{ github.run_attempt }}-Sa9;encrypt=true;trustServerCertificate=true
+      NODE_ENV: test
+      SMOKE_API: http://localhost:3001
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: "npm"
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Gerar Prisma Client
+        run: npm run db:generate --workspace @nxt/database
+
+      # Senhas e segredos do job: gerados aqui, mascarados no log, descartados no fim.
+      - name: Segredos do job
+        run: |
+          gerar() { openssl rand -hex 24; }
+          ADMIN="$(gerar)Aa1!"; SMOKE="$(gerar)Bb2!"; JWT="$(gerar)$(gerar)"; MAIL="$(gerar)"
+          for s in "$ADMIN" "$SMOKE" "$JWT" "$MAIL"; do echo "::add-mask::$s"; done
+          { echo "ADMIN_PASSWORD=$ADMIN"; echo "SMOKE_PASS=$SMOKE"; echo "AUTH_JWT_SECRET=$JWT"; echo "MAIL_ENCRYPTION_KEY=$MAIL"; } >> "$GITHUB_ENV"
+
+      - name: Criar o banco vazio
+        run: docker exec ${{ job.services.mssql.id }} /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$SA_SENHA" -C -b -Q "CREATE DATABASE nxt_ci"
+
+      - name: Migrações (1ª vez, banco vazio)
+        run: npx prisma migrate deploy --schema packages/database/prisma/schema.prisma
+
+      - name: Migrações (2ª vez — não pode haver nada pendente)
+        run: |
+          npx prisma migrate deploy --schema packages/database/prisma/schema.prisma | tee segunda.txt
+          grep -q "No pending migrations to apply" segunda.txt
+
+      # Q-04: o schema.prisma tem de descrever exatamente o banco que as migrações
+      # constroem. Mudou o schema sem migração (ou o contrário)? Sai 2 e mostra a diferença.
+      - name: Schema × migrações (migrate diff)
+        run: npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel packages/database/prisma/schema.prisma --exit-code
+
+      - name: Seed (admin com senha do job)
+        run: node packages/database/prisma/seed.mjs
+
+      # A massa fica até o fim: o roteiro de alertas precisa de contrato vigente. A limpeza
+      # pelo registro roda no último passo, e é ela que prova que nada sobra.
+      - name: Massa de demonstração (cria e recria pelo registro)
+        run: |
+          node tools/seed-demo.mjs
+          node tools/seed-demo.mjs
+
+      - name: Build da API
+        run: npx turbo build --filter=@nxt/api
+
+      - name: Subir a API
+        working-directory: apps/api
+        env:
+          PORT: "3001"
+          WEB_URL: http://localhost:3000
+          STORAGE_DRIVER: local
+          STORAGE_DIR: ${{ runner.temp }}/storage
+          # todos os roteiros saem do mesmo IP: sem isto, o limite de login por IP (20/min)
+          # recusaria os roteiros seguintes com 429
+          AUTH_IP_MAX: "1000"
+          # S-08: os roteiros usam o admin do seed, sem aplicativo autenticador. O segundo
+          # fator obrigatório tem API própria abaixo (porta 3002) e roteiro próprio.
+          AUTH_MFA_ADMIN_OBRIGATORIO: "false"
+        run: |
+          nohup node dist/apps/api/src/main > "$RUNNER_TEMP/api.log" 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:3001/api/health && exit 0; sleep 2; done
+          cat "$RUNNER_TEMP/api.log"; exit 1
+
+      # S-08: a mesma API, com o segundo fator obrigatório para admin (o padrão), para o
+      # roteiro do segundo fator.
+      - name: Subir a API com o segundo fator obrigatório (porta 3002)
+        working-directory: apps/api
+        env:
+          PORT: "3002"
+          WEB_URL: http://localhost:3000
+          STORAGE_DRIVER: local
+          STORAGE_DIR: ${{ runner.temp }}/storage
+          AUTH_IP_MAX: "1000"
+        run: |
+          nohup node dist/apps/api/src/main > "$RUNNER_TEMP/api-mfa.log" 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:3002/api/health && exit 0; sleep 2; done
+          cat "$RUNNER_TEMP/api-mfa.log"; exit 1
+
+      - name: Preparar o admin (troca da senha provisória)
+        env:
+          SENHA_INICIAL: ${{ env.ADMIN_PASSWORD }}
+        run: node tools/smoke/preparar-admin.mjs
+
+      # S-25c/S-25b: chamadas diretas sem token, papel errado, outra organização, campo fora da
+      # lista branca — e o banco conferido sem alteração. Depois, a suíte de IDOR do vitest.
+      - name: Prova de segurança (chamada direta ao servidor)
+        run: node tools/smoke/provar-seguranca.mjs
+      - name: Suíte de IDOR contra o banco
+        working-directory: apps/api
+        env:
+          NXT_TESTE_API: http://localhost:3001/api
+        run: npx vitest run src/seguranca
+      - name: Prova de integridade dos dados
+        run: node tools/smoke/provar-integridade-dos-dados.mjs
+      - name: Roteiro — importação
+        run: node tools/smoke/smoke-import.mjs
+      - name: Roteiro — recuperação de senha
+        run: node tools/smoke/smoke-reset-senha.mjs
+      - name: Roteiro — segundo fator (obrigatório para admin)
+        env:
+          SMOKE_API: http://localhost:3002
+        run: node tools/smoke/smoke-segundo-fator.mjs
+      - name: Roteiro — alertas de contrato
+        run: node tools/smoke/smoke-alertas-contrato.mjs
+      - name: Roteiro — escala (300 contratos)
+        run: node tools/smoke/smoke-escala.mjs 300
+      # T-04: falha provocada no meio da gravação; exige importação e ativação em transação.
+      - name: Roteiro — rollback com falha provocada
+        run: node tools/smoke/smoke-rollback.mjs
+      - name: Massa de demonstração (limpa pelo registro)
+        run: node tools/seed-demo.mjs --limpar
+
+      - name: Log da API
+        if: failure()
+        run: cat "$RUNNER_TEMP/api.log" "$RUNNER_TEMP/api-mfa.log" || true
+
+  # D-06/D-12/R-05: pacote de produção (Linux) montado de um clone limpo, provado de
+  # pé contra um SQL Server novo e publicado como artefato com o SHA-256 ao lado.
+  pacote:
+    runs-on: ubuntu-latest
+    needs: build-test-audit
+    services:
+      mssql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: Ci-${{ github.run_id }}-${{ github.run_attempt }}-Sa9
+        ports: ["1433:1433"]
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$MSSQL_SA_PASSWORD\" -C -b -Q 'SELECT 1' -o /dev/null"
+          --health-interval 10s --health-timeout 5s --health-retries 20 --health-start-period 20s
+    env:
+      SA_SENHA: Ci-${{ github.run_id }}-${{ github.run_attempt }}-Sa9
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: "npm"
+
+      - name: Montar o pacote (build limpo, só dependências de produção)
+        run: node tools/montar-pacote.mjs
+
+      - name: Provar que o pacote sobe (do .zip, banco novo)
+        run: |
+          docker exec ${{ job.services.mssql.id }} /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$SA_SENHA" -C -b -Q "CREATE DATABASE nxt_pacote"
+          ZIP=$(ls pacote/*.zip)
+          (cd pacote && sha256sum -c "$(basename "$ZIP").sha256")
+          mkdir -p "$RUNNER_TEMP/prova" && unzip -q "$ZIP" -d "$RUNNER_TEMP/prova"
+          export AUTH_JWT_SECRET="$(openssl rand -hex 48)"; echo "::add-mask::$AUTH_JWT_SECRET"
+          export MAIL_ENCRYPTION_KEY="$(openssl rand -hex 48)"; echo "::add-mask::$MAIL_ENCRYPTION_KEY"
+          # certificado autoassinado do container: em produção a API o recusaria (B-11)
+          export PROVA_NODE_ENV=test
+          export DATABASE_URL="sqlserver://localhost:1433;database=nxt_pacote;user=sa;password=$SA_SENHA;encrypt=true;trustServerCertificate=true"
+          export STORAGE_DIR="$RUNNER_TEMP/storage" WEB_URL=http://localhost:3300
+          node tools/provar-pacote.mjs "$RUNNER_TEMP/prova" 3301 3300
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pacote-linux
+          path: |
+            pacote/*.zip
+            pacote/*.zip.sha256
+          retention-days: 30
+          if-no-files-found: error
+
+  # O instalador principal é o do Windows: engines do Prisma e binários nativos são de
+  # plataforma, então o .zip do Windows é montado num runner Windows. (Runner Windows
+  # não tem contêiner de serviço; a prova de subida fica no job `pacote`.)
+  pacote-windows:
+    runs-on: windows-latest
+    needs: build-test-audit
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: "npm"
+
+      # Os testes das funções dos instaladores do Windows (cmd.exe, Event Log, ACL) só rodam
+      # aqui; o job Linux confere só a sintaxe dos .ps1.
+      - name: Scripts de implantação do Windows (sintaxe e funções)
+        shell: pwsh
+        run: node tools/testar-deploy.mjs
+
+      - name: Montar o pacote (build limpo, só dependências de produção)
+        run: node tools/montar-pacote.mjs
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pacote-windows
+          path: |
+            pacote/*.zip
+            pacote/*.zip.sha256
+          retention-days: 30
+          if-no-files-found: error
+
+  # T-06/T-11/T-12: ponta a ponta com navegador real e axe. Só em push para master e
+  # no disparo manual (decisão do PO); em PR, o job `banco` cobre o servidor.
+  e2e:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    needs: build-test-audit
+    services:
+      mssql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: Ci-${{ github.run_id }}-${{ github.run_attempt }}-Sa9
+        ports: ["1433:1433"]
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$MSSQL_SA_PASSWORD\" -C -b -Q 'SELECT 1' -o /dev/null"
+          --health-interval 10s --health-timeout 5s --health-retries 20 --health-start-period 20s
+    env:
+      SA_SENHA: Ci-${{ github.run_id }}-${{ github.run_attempt }}-Sa9
+      DATABASE_URL: sqlserver://localhost:1433;database=nxt_e2e;user=sa;password=Ci-${{ github.run_id }}-${{ github.run_attempt }}-Sa9;encrypt=true;trustServerCertificate=true
+      # o web fala com a API pelo endereço interno (lido no build e na subida)
+      NXT_API_URL: http://127.0.0.1:3001
+      NEXT_PUBLIC_API_URL: http://127.0.0.1:3001
+      SMOKE_API: http://localhost:3001
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: "npm"
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Gerar Prisma Client
+        run: npm run db:generate --workspace @nxt/database
+
+      - name: Segredos do job
+        run: |
+          gerar() { openssl rand -hex 24; }
+          ADMIN="$(gerar)Aa1!"; SMOKE="$(gerar)Bb2!"; JWT="$(gerar)$(gerar)"; MAIL="$(gerar)"
+          for s in "$ADMIN" "$SMOKE" "$JWT" "$MAIL"; do echo "::add-mask::$s"; done
+          { echo "ADMIN_PASSWORD=$ADMIN"; echo "SMOKE_PASS=$SMOKE"; echo "AUTH_JWT_SECRET=$JWT"; echo "MAIL_ENCRYPTION_KEY=$MAIL"; } >> "$GITHUB_ENV"
+
+      - name: Banco novo, migrações, seed e massa de demonstração
+        run: |
+          docker exec ${{ job.services.mssql.id }} /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$SA_SENHA" -C -b -Q "CREATE DATABASE nxt_e2e"
+          npx prisma migrate deploy --schema packages/database/prisma/schema.prisma
+          node packages/database/prisma/seed.mjs
+          node tools/seed-demo.mjs
+
+      - name: Build
+        run: npm run build
+
+      - name: Subir API e web (produção)
+        env:
+          NODE_ENV: production
+          WEB_URL: http://localhost:3000
+          STORAGE_DRIVER: local
+          STORAGE_DIR: ${{ runner.temp }}/storage
+        # S-08: o E2E entra com o admin do seed, sem aplicativo autenticador. A API não aceita
+        # AUTH_MFA_ADMIN_OBRIGATORIO=false em produção, então ELA roda com NODE_ENV=test; o
+        # web continua em produção. O login em dois passos tem spec próprio
+        # (e2e/segundo-fator.spec.ts) e o obrigatório, roteiro próprio no job banco.
+        run: |
+          (cd apps/api && NODE_ENV=test AUTH_MFA_ADMIN_OBRIGATORIO=false PORT=3001 nohup node dist/apps/api/src/main > "$RUNNER_TEMP/api.log" 2>&1 &)
+          (cd apps/web && PORT=3000 nohup npx next start -p 3000 > "$RUNNER_TEMP/web.log" 2>&1 &)
+          for i in $(seq 1 60); do curl -sf http://localhost:3001/api/health >/dev/null && curl -sf -o /dev/null http://localhost:3000/sign-in && exit 0; sleep 2; done
+          tail -50 "$RUNNER_TEMP/api.log" "$RUNNER_TEMP/web.log"; exit 1
+
+      - name: Preparar o admin (troca da senha provisória)
+        env:
+          SENHA_INICIAL: ${{ env.ADMIN_PASSWORD }}
+        run: node tools/smoke/preparar-admin.mjs
+
+      - name: Instalar o Chromium do Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Ponta a ponta + acessibilidade
+        env:
+          NXT_E2E_URL: http://localhost:3000
+          NXT_E2E_USUARIO: admin@nxt.local
+          NXT_E2E_SENHA: ${{ env.SMOKE_PASS }}
+        run: npm run e2e
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-relatorio
+          path: |
+            e2e/relatorio
+            e2e/resultados
+          retention-days: 14
+
+      - name: Logs da API e do web
+        if: failure()
+        run: tail -200 "$RUNNER_TEMP/api.log" "$RUNNER_TEMP/web.log" || true

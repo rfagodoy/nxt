@@ -65,7 +65,10 @@ export function dayWindows(cal: BusinessCalendar): Array<[number, number]> {
   if (fim <= ini) return []
   // intervalo só conta se estiver DENTRO do expediente e for um trecho real
   if (bi == null || bf == null || bf <= bi || bi <= ini || bf >= fim) return [[ini, fim]]
-  return [[ini, bi], [bf, fim]]
+  return [
+    [ini, bi],
+    [bf, fim],
+  ]
 }
 
 /** Minutos de trabalho de um dia útil (expediente menos o intervalo). É a duração de
@@ -105,14 +108,14 @@ export function addBusinessTime(
       continue
     }
     const [ini, fim] = janela
-    const atual = Math.max(m, ini)   // antes do expediente/no almoço → pula para o início da janela
+    const atual = Math.max(m, ini) // antes do expediente/no almoço → pula para o início da janela
     const disponivel = fim - atual
     if (remaining <= disponivel) {
       cur = atMinuteOfDay(cur, atual + remaining)
       remaining = 0
     } else {
       remaining -= disponivel
-      cur = atMinuteOfDay(cur, fim)  // consome a janela e segue para a próxima (ou para o dia seguinte)
+      cur = atMinuteOfDay(cur, fim) // consome a janela e segue para a próxima (ou para o dia seguinte)
     }
   }
   return cur

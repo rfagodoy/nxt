@@ -50,13 +50,18 @@ export { WORKFLOW_TIPOS } from './notification-rules'
 
 const fmtPrazo = (d: Date | null): string =>
   d
-    ? new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+    ? new Date(d).toLocaleString('pt-BR', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
     : ''
 
 const taskLabel = (t: TaskNotice): string => t.name?.trim() || 'Atividade sem nome'
 
-const processLabel = (p: ProcessNotice): string =>
-  p.numero ? `${p.name} nº ${p.numero}` : p.name
+const processLabel = (p: ProcessNotice): string => (p.numero ? `${p.name} nº ${p.numero}` : p.name)
 
 /** Rótulo do processo de uma tarefa vinda de varredura. */
 const ofTask = (t: TaskNotice): string => processLabel(t.process ?? { name: 'Processo' })
@@ -85,7 +90,13 @@ export class WorkflowNotifierService {
    *  novo para a pessoa, e mandaria e-mail toda varredura. */
   private async push(organizationId: string, rows: Push[]): Promise<number> {
     let ok = 0
-    const novos: Array<{ id: string; userId: string; titulo: string; mensagem: string; severidade: string }> = []
+    const novos: Array<{
+      id: string
+      userId: string
+      titulo: string
+      mensagem: string
+      severidade: string
+    }> = []
 
     for (const r of rows) {
       try {
@@ -104,7 +115,14 @@ export class WorkflowNotifierService {
           select: { id: true },
         })
         ok++
-        if (r.userId) novos.push({ id: criado.id, userId: r.userId, titulo: r.titulo, mensagem: r.mensagem, severidade: r.severidade })
+        if (r.userId)
+          novos.push({
+            id: criado.id,
+            userId: r.userId,
+            titulo: r.titulo,
+            mensagem: r.mensagem,
+            severidade: r.severidade,
+          })
       } catch {
         // já existia (unique de dedupKey): atualiza o texto, sem e-mail
         try {
@@ -128,7 +146,13 @@ export class WorkflowNotifierService {
    *  algo que não é responsabilidade de ninguém em particular. */
   private async emailNow(
     organizationId: string,
-    novos: Array<{ id: string; userId: string; titulo: string; mensagem: string; severidade: string }>,
+    novos: Array<{
+      id: string
+      userId: string
+      titulo: string
+      mensagem: string
+      severidade: string
+    }>,
   ): Promise<void> {
     try {
       if (!(await this.mailer.enabled(organizationId))) return
@@ -150,12 +174,18 @@ export class WorkflowNotifierService {
           to: u.email,
           subject: `[Nxt] ${n.titulo}`,
           text: `${n.titulo}\n\n${n.mensagem}\n\nAbra o Nxt para agir.`,
-          html: layout(n.titulo, `<p>${escapeHtml(n.mensagem)}</p><p style="color:#6b7772">Abra o Nxt para agir.</p>`),
+          html: layout(
+            n.titulo,
+            `<p>${escapeHtml(n.mensagem)}</p><p style="color:#6b7772">Abra o Nxt para agir.</p>`,
+          ),
         })
         if (ok) enviados.push(n.id)
       }
       if (enviados.length > 0) {
-        await this.prisma.notification.updateMany({ where: { id: { in: enviados } }, data: { emailedAt: new Date() } })
+        await this.prisma.notification.updateMany({
+          where: { id: { in: enviados } },
+          data: { emailedAt: new Date() },
+        })
       }
     } catch (e) {
       this.logger.error(`falha no envio imediato de e-mail: ${String(e)}`)
@@ -163,7 +193,11 @@ export class WorkflowNotifierService {
   }
 
   /** Caiu uma tarefa para alguém. */
-  async taskAssigned(organizationId: string, tasks: TaskNotice[], process: ProcessNotice): Promise<number> {
+  async taskAssigned(
+    organizationId: string,
+    tasks: TaskNotice[],
+    process: ProcessNotice,
+  ): Promise<number> {
     const rows = tasks.flatMap((t) =>
       this.fanOut(t, (userId) => ({
         dedupKey: dedupKeyFor('tarefa', t.id, userId),
@@ -223,7 +257,11 @@ export class WorkflowNotifierService {
   /** O prazo estourou. Some o aviso preventivo: ele já não descreve a realidade.
    *  Em `reaviso`, o texto assume que a pessoa já foi avisada — repetir a mesma frase
    *  faria o lembrete parecer defeito do sistema, e não insistência deliberada. */
-  async taskOverdue(organizationId: string, tasks: TaskNotice[], opts: { reaviso?: boolean } = {}): Promise<number> {
+  async taskOverdue(
+    organizationId: string,
+    tasks: TaskNotice[],
+    opts: { reaviso?: boolean } = {},
+  ): Promise<number> {
     const ids = tasks.map((t) => t.id)
     if (ids.length > 0) {
       await this.prisma.notification
@@ -235,7 +273,12 @@ export class WorkflowNotifierService {
         /* O reaviso carrega o DIA na chave: com a chave estável ele apenas atualizaria
            a linha existente — que a pessoa já leu — e o lembrete nasceria "lido", sem
            chamar atenção nenhuma. Um por dia de insistência, visível no histórico. */
-        dedupKey: dedupKeyFor('vencida', t.id, userId, opts.reaviso ? new Date().toISOString().slice(0, 10) : undefined),
+        dedupKey: dedupKeyFor(
+          'vencida',
+          t.id,
+          userId,
+          opts.reaviso ? new Date().toISOString().slice(0, 10) : undefined,
+        ),
         tipo: 'TAREFA_VENCIDA',
         severidade: 'CRITICO',
         titulo: opts.reaviso ? `Ainda vencida: ${taskLabel(t)}` : `Prazo vencido: ${taskLabel(t)}`,
@@ -349,7 +392,10 @@ export class WorkflowNotifierService {
   async clearForInstance(instanceId: string): Promise<void> {
     try {
       await this.prisma.notification.deleteMany({
-        where: { instanceId, tipo: { in: WORKFLOW_TIPOS.filter((t) => t !== 'PROCESSO_CANCELADO') } },
+        where: {
+          instanceId,
+          tipo: { in: WORKFLOW_TIPOS.filter((t) => t !== 'PROCESSO_CANCELADO') },
+        },
       })
     } catch (e) {
       this.logger.error(`falha ao limpar avisos do processo: ${String(e)}`)

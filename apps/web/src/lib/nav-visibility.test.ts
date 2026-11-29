@@ -3,8 +3,15 @@ import { filtrarSecoesPorPapel } from './nav-visibility'
 
 /* Tipo explícito: o literal heterogêneo (uns itens com adminOnly, outros sem) cai na
    checagem de "weak type" do TS contra NavVisibilityItem (só props opcionais). */
-interface ItemTeste { href: string; adminOnly?: boolean }
-interface SecaoTeste { label: string; adminOnly?: boolean; items: ItemTeste[] }
+interface ItemTeste {
+  href: string
+  adminOnly?: boolean
+}
+interface SecaoTeste {
+  label: string
+  adminOnly?: boolean
+  items: ItemTeste[]
+}
 
 const menu: SecaoTeste[] = [
   { label: '', items: [{ href: '/dashboard' }] },

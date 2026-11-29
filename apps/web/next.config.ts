@@ -1,5 +1,6 @@
 import type { NextConfig } from 'next'
 import { execSync } from 'node:child_process'
+import { CSP_SEM_PAGINA } from './csp-sem-pagina'
 
 const isProd = process.env.NODE_ENV === 'production'
 
@@ -9,45 +10,30 @@ const isProd = process.env.NODE_ENV === 'production'
 function versao(): string {
   if (process.env.NXT_VERSAO) return process.env.NXT_VERSAO
   try {
-    return execSync('git describe --tags --always', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()
+    return execSync('git describe --tags --always', { stdio: ['ignore', 'pipe', 'ignore'] })
+      .toString()
+      .trim()
   } catch {
     return process.env.npm_package_version ?? 'desconhecida'
   }
 }
 
-// Content-Security-Policy. Bloqueia as classes que mais doem (clickjacking via
-// frame-ancestors, injeção de <base>, plugins/objetos, form-action externa),
-// mas permite o que o Next e o app realmente usam:
-//  - script/style inline: o Next injeta o bootstrap de hidratação inline (sem nonce);
-//  - blob:/data: em img/frame/worker: preview de documento (PDF/imagem via objectURL)
-//    e exportação Excel geram objectURLs;
-//  - connect-src fica em 'self': com o BFF (app/bff), o browser só fala com a própria
-//    origem (o Next anexa o Bearer no servidor) — a API não é mais chamada direto.
-const csp = [
-  "default-src 'self'",
-  "base-uri 'self'",
-  "object-src 'none'",
-  "frame-ancestors 'none'",
-  "form-action 'self'",
-  "img-src 'self' data: blob:",
-  // fonts.gstatic: a janela de preview de documento carrega Manrope do Google Fonts.
-  "font-src 'self' data: https://fonts.gstatic.com",
-  // fonts.googleapis: folha de estilo da fonte do preview (style-src já tem unsafe-inline).
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "script-src 'self' 'unsafe-inline'",
-  "connect-src 'self'",
-  "frame-src 'self' blob: data:",
-  "worker-src 'self' blob:",
-]
-  .join('; ')
-
+// Content-Security-Policy: das PÁGINAS, com nonce por requisição, vem do middleware.ts
+// (src/lib/csp.ts — S-26). Aqui fica só a das respostas que não são página (/api, /bff:
+// JSON e arquivos), que não precisam rodar nada.
 const securityHeaders = [
-  { key: 'Content-Security-Policy', value: csp },
   { key: 'X-Frame-Options', value: 'DENY' },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), interest-cohort=()' },
+  {
+    key: 'Permissions-Policy',
+    value: 'camera=(), microphone=(), geolocation=(), interest-cohort=()',
+  },
   { key: 'X-DNS-Prefetch-Control', value: 'off' },
+  // S-32: a página não divide contexto com janela de outra origem, e nada daqui é
+  // embutido por outro site.
+  { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
+  { key: 'Cross-Origin-Resource-Policy', value: 'same-origin' },
   // HSTS só em produção (só faz sentido sob HTTPS; on-prem em http interno não deve forçar).
   ...(isProd
     ? [{ key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' }]
@@ -59,13 +45,35 @@ const nextConfig: NextConfig = {
   env: { NEXT_PUBLIC_NXT_VERSAO: versao() },
   // Não anunciar o framework (remove o header X-Powered-By: Next.js).
   poweredByHeader: false,
-  transpilePackages: ['@nxt/types', '@nxt/contracts-core', '@nxt/workflow-core', '@nxt/screens-core'],
+  transpilePackages: [
+    '@nxt/types',
+    '@nxt/contracts-core',
+    '@nxt/workflow-core',
+    '@nxt/screens-core',
+  ],
   webpack: (config) => {
     config.externals = [...(config.externals || []), { canvas: 'canvas' }]
     return config
   },
   async headers() {
-    return [{ source: '/:path*', headers: securityHeaders }]
+    return [
+      { source: '/:path*', headers: securityHeaders },
+      {
+        source: '/api/:path*',
+        headers: [{ key: 'Content-Security-Policy', value: CSP_SEM_PAGINA }],
+      },
+      {
+        source: '/bff/:path*',
+        headers: [{ key: 'Content-Security-Policy', value: CSP_SEM_PAGINA }],
+      },
+      /* Arquivos com extensão na raiz (robots.txt, ícones, um sitemap.xml inexistente):
+         o middleware não passa por caminhos com ponto, e o ZAP de 29/11/2026 os achou sem
+         CSP. Não são página: não rodam nada. */
+      {
+        source: '/:arquivo([^/]+\\.(?:txt|xml|png|ico|svg|json|webmanifest))',
+        headers: [{ key: 'Content-Security-Policy', value: CSP_SEM_PAGINA }],
+      },
+    ]
   },
   /* /processes → /workflows (2026-08-21): a rota em inglês diferia de /processos (a
      LISTA de execuções, pt) por UMA letra — receita de abrir a tela errada. O nome novo

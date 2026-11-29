@@ -14,7 +14,9 @@ export class WorkflowRolesService {
   }
 
   async create(organizationId: string, dto: CreateWorkflowRoleDto) {
-    const dup = await this.prisma.workflowRole.findFirst({ where: { organizationId, name: dto.name } })
+    const dup = await this.prisma.workflowRole.findFirst({
+      where: { organizationId, name: dto.name },
+    })
     if (dup) throw new ConflictException('Já existe um papel com esse nome')
     return this.prisma.workflowRole.create({
       data: {
@@ -30,7 +32,9 @@ export class WorkflowRolesService {
     const role = await this.prisma.workflowRole.findFirst({ where: { id, organizationId } })
     if (!role) throw new NotFoundException('Papel não encontrado')
     if (dto.name && dto.name !== role.name) {
-      const dup = await this.prisma.workflowRole.findFirst({ where: { organizationId, name: dto.name } })
+      const dup = await this.prisma.workflowRole.findFirst({
+        where: { organizationId, name: dto.name },
+      })
       if (dup) throw new ConflictException('Já existe um papel com esse nome')
     }
     return this.prisma.workflowRole.update({

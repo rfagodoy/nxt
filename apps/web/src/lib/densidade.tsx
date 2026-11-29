@@ -16,8 +16,8 @@ export type Densidade = 'compacta' | 'media' | 'alta'
 
 export const DENSIDADES: ReadonlyArray<{ valor: Densidade; rotulo: string; descricao: string }> = [
   { valor: 'compacta', rotulo: 'Compacta', descricao: 'Mais linhas na tela, letra menor' },
-  { valor: 'media',    rotulo: 'Média',    descricao: 'Equilíbrio entre leitura e quantidade' },
-  { valor: 'alta',     rotulo: 'Alta',     descricao: 'Mais espaço, letra maior' },
+  { valor: 'media', rotulo: 'Média', descricao: 'Equilíbrio entre leitura e quantidade' },
+  { valor: 'alta', rotulo: 'Alta', descricao: 'Mais espaço, letra maior' },
 ]
 
 const CHAVE = 'nxt:me:densidade'
@@ -27,7 +27,8 @@ const PADRAO: Densidade = 'compacta'
 const valida = (v: unknown): v is Densidade => v === 'compacta' || v === 'media' || v === 'alta'
 
 const Ctx = createContext<{ densidade: Densidade; setDensidade: (d: Densidade) => void }>({
-  densidade: PADRAO, setDensidade: () => {},
+  densidade: PADRAO,
+  setDensidade: () => {},
 })
 
 export function DensidadeProvider({ children }: { children: React.ReactNode }) {
@@ -41,7 +42,9 @@ export function DensidadeProvider({ children }: { children: React.ReactNode }) {
     const local = cacheRead<unknown>(CHAVE, null)
     setEstado(valida(local) ? local : PADRAO)
     if (!usuario) return
-    void pullSetting<unknown>(CHAVE).then((remoto) => { if (valida(remoto)) setEstado(remoto) })
+    void pullSetting<unknown>(CHAVE).then((remoto) => {
+      if (valida(remoto)) setEstado(remoto)
+    })
   }, [usuario])
 
   useEffect(() => {
@@ -64,12 +67,15 @@ export const DENS_TABELA = 'text-[length:var(--lista-fonte)]'
 export const DENS_CAB = 'px-[var(--lista-px)] h-[var(--lista-cab)]'
 /* `[&>*]:align-middle`: elemento em linha (selo, interruptor, botão) alinhado pela BASE do texto
    soma a descida da letra e estica a linha além da densidade — pelo meio, não estica. */
-export const DENS_CEL = 'px-[var(--lista-px)] py-[var(--lista-py)] h-[var(--lista-linha)] leading-[var(--lista-lh)] [&>*]:align-middle'
+export const DENS_CEL =
+  'px-[var(--lista-px)] py-[var(--lista-py)] h-[var(--lista-linha)] leading-[var(--lista-lh)] [&>*]:align-middle'
 
 /* Listas em GRADE (sem <table>): as mesmas medidas das tabelas (PO, 23/11/2026: a densidade
    vale para toda lista do sistema). A linha cresce se o conteúdo pedir, nunca encolhe abaixo
    da densidade; o cabeçalho tem a altura do cabeçalho das tabelas. */
-export const DENS_LINHA = 'min-h-[var(--lista-linha)] px-[var(--lista-px)] py-[var(--lista-py)] text-[length:var(--lista-fonte)] leading-[var(--lista-lh)]'
-export const DENS_CAB_LINHA = 'min-h-[var(--lista-cab)] px-[var(--lista-px)] text-[length:var(--lista-fonte)]'
+export const DENS_LINHA =
+  'min-h-[var(--lista-linha)] px-[var(--lista-px)] py-[var(--lista-py)] text-[length:var(--lista-fonte)] leading-[var(--lista-lh)]'
+export const DENS_CAB_LINHA =
+  'min-h-[var(--lista-cab)] px-[var(--lista-px)] text-[length:var(--lista-fonte)]'
 /* Campo de digitação ou botão DENTRO de uma linha: a altura do botão de ação da densidade. */
 export const DENS_CAMPO_LINHA = 'h-[var(--lista-acao)] text-[length:var(--lista-fonte)]'

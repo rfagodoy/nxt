@@ -3,7 +3,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { apiJson } from '@/lib/http'
 import {
-  criarCatalogoDeUsuarios, urlDeBusca, urlPorIds, LIMITE_DA_BUSCA, type SelectableUser,
+  criarCatalogoDeUsuarios,
+  urlDeBusca,
+  urlPorIds,
+  LIMITE_DA_BUSCA,
+  type SelectableUser,
 } from '@/lib/usuarios-selecionaveis'
 
 export type { SelectableUser }
@@ -11,7 +15,9 @@ export { LIMITE_DA_BUSCA }
 
 /* Catálogo da sessão: só NOMES de quem já apareceu (ver lib/usuarios-selecionaveis). A
    lista do seletor NÃO vem daqui — vem da API a cada busca (useBuscaDeUsuarios). */
-const catalogo = criarCatalogoDeUsuarios(async (ids) => (await apiJson<SelectableUser[]>(urlPorIds(ids))) ?? [])
+const catalogo = criarCatalogoDeUsuarios(
+  async (ids) => (await apiJson<SelectableUser[]>(urlPorIds(ids))) ?? [],
+)
 
 /** Espera entre teclas antes de perguntar à API. */
 const ESPERA_MS = 250
@@ -27,14 +33,17 @@ export function useBuscaDeUsuarios(termo: string, ativo = true) {
     if (!ativo) return
     const n = ++ultima.current
     setLoading(true)
-    const t = setTimeout(() => {
-      void apiJson<SelectableUser[]>(urlDeBusca(termo.trim())).then((lista) => {
-        if (n !== ultima.current) return // chegou depois de uma busca mais nova
-        catalogo.lembrar(lista ?? [])
-        setUsers(lista ?? [])
-        setLoading(false)
-      })
-    }, termo.trim() ? ESPERA_MS : 0)
+    const t = setTimeout(
+      () => {
+        void apiJson<SelectableUser[]>(urlDeBusca(termo.trim())).then((lista) => {
+          if (n !== ultima.current) return // chegou depois de uma busca mais nova
+          catalogo.lembrar(lista ?? [])
+          setUsers(lista ?? [])
+          setLoading(false)
+        })
+      },
+      termo.trim() ? ESPERA_MS : 0,
+    )
     return () => clearTimeout(t)
   }, [termo, ativo])
 
@@ -51,8 +60,12 @@ export function useUserNames(ids: Array<string | undefined>) {
   useEffect(() => {
     if (!chave) return
     let vivo = true
-    void catalogo.resolver(chave.split(',')).then(() => { if (vivo) setVersao((v) => v + 1) })
-    return () => { vivo = false }
+    void catalogo.resolver(chave.split(',')).then(() => {
+      if (vivo) setVersao((v) => v + 1)
+    })
+    return () => {
+      vivo = false
+    }
   }, [chave])
 
   return { nomeDe: catalogo.nome, usuario: catalogo.usuario, ausente: catalogo.ausente }

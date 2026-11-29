@@ -7,8 +7,13 @@ import { terminoVigente, valorVigente, parcelaVigente, consumo } from '../src/de
 import { aditivoLegado, paridade, reajusteTotalAplicado } from './fixtures'
 import {
   toForm,
-  terminoVigenteFront, valorVigenteFront, parcelaVigenteFront,
-  terminoVigenteBack, valorVigenteBack, parcelaVigenteBack, consumoBack,
+  terminoVigenteFront,
+  valorVigenteFront,
+  parcelaVigenteFront,
+  terminoVigenteBack,
+  valorVigenteBack,
+  parcelaVigenteBack,
+  consumoBack,
 } from './legacy'
 
 describe('paridade core × implementação antiga do BACKEND', () => {

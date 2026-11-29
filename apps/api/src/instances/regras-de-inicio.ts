@@ -16,25 +16,40 @@ export function atendeRegra(
   minhas: readonly Atribuicao[],
   opts: { contrato?: Obj | null; nasceDeContrato?: boolean; rotulo?: (id: string) => string } = {},
 ): boolean {
-  const doPapel = minhas.filter((a) => a.papelId === r.papelId && (a.entityType === r.entityType || r.entityType === 'ORG'))
+  const doPapel = minhas.filter(
+    (a) => a.papelId === r.papelId && (a.entityType === r.entityType || r.entityType === 'ORG'),
+  )
   if (!doPapel.length) return false
   if (r.entityId) return doPapel.some((a) => a.entityId === r.entityId)
   if (!r.stakeholder) return true
   if (!opts.nasceDeContrato || !opts.contrato) return true // contrato novo (ou ainda não escolhido)
-  const { entidades } = entidadesDoStakeholder({ entityType: r.entityType, stakeholder: r.stakeholder }, opts.contrato, opts.rotulo ?? (() => 'parte'))
+  const { entidades } = entidadesDoStakeholder(
+    { entityType: r.entityType, stakeholder: r.stakeholder },
+    opts.contrato,
+    opts.rotulo ?? (() => 'parte'),
+  )
   return entidades.some((e) => doPapel.some((a) => a.entityId === e.id))
 }
 
 /** Restrição da parte no contrato NOVO (PO, 04/10/2026): as entidades em que quem iniciou ocupa
  *  o papel, por stakeholder. `null` = sem restrição (regra sem stakeholder atendida, admin, aberto). */
-export function restricaoDeParte(cfg: QuemInicia | undefined, minhas: readonly Atribuicao[]): Restricao[] | null {
+export function restricaoDeParte(
+  cfg: QuemInicia | undefined,
+  minhas: readonly Atribuicao[],
+): Restricao[] | null {
   if (!cfg || cfg.modo !== 'PAPEIS') return null
   const atendidas = cfg.regras.filter((r) => atendeRegra(r, minhas))
   if (!atendidas.length || atendidas.some((r) => !r.stakeholder)) return null
   return atendidas.map((r) => ({
     papelId: r.papelId,
     stakeholder: r.stakeholder!,
-    ids: [...new Set(minhas.filter((a) => a.papelId === r.papelId && a.entityType === r.entityType && a.entityId).map((a) => a.entityId!))],
+    ids: [
+      ...new Set(
+        minhas
+          .filter((a) => a.papelId === r.papelId && a.entityType === r.entityType && a.entityId)
+          .map((a) => a.entityId!),
+      ),
+    ],
   }))
 }
 
@@ -64,34 +79,75 @@ export class RegrasDeInicio {
     contratoId?: string | null,
   ): Promise<{ pode: boolean; motivo?: string; porContrato: boolean }> {
     const cfg = (proc.formSchema as { quemInicia?: QuemInicia } | null)?.quemInicia
-    const porContrato = nasceDeContrato(proc.kind) && !!cfg && cfg.modo === 'PAPEIS' && cfg.regras.some((r) => r.stakeholder)
-    if (!cfg || cfg.modo !== 'PAPEIS' || actor?.roles?.includes('admin')) return { pode: true, porContrato: false }
-    if (!actor?.sub) return { pode: false, porContrato, motivo: 'Faça login para iniciar o processo.' }
-    const [minhas, rotulos] = await Promise.all([this.atribuicoes(organizationId, actor.sub), this.roleAssignments.papelLabels(organizationId)])
-    const contrato = contratoId ? await this.prisma.contract.findFirst({ where: { id: contratoId, organizationId } }) : null
+    const porContrato =
+      nasceDeContrato(proc.kind) &&
+      !!cfg &&
+      cfg.modo === 'PAPEIS' &&
+      cfg.regras.some((r) => r.stakeholder)
+    if (!cfg || cfg.modo !== 'PAPEIS' || actor?.roles?.includes('admin'))
+      return { pode: true, porContrato: false }
+    if (!actor?.sub)
+      return { pode: false, porContrato, motivo: 'Faça login para iniciar o processo.' }
+    const [minhas, rotulos] = await Promise.all([
+      this.atribuicoes(organizationId, actor.sub),
+      this.roleAssignments.papelLabels(organizationId),
+    ])
+    const contrato = contratoId
+      ? await this.prisma.contract.findFirst({ where: { id: contratoId, organizationId } })
+      : null
     const rotulo = (id: string) => rotulos.get(id) ?? 'parte'
-    const ok = cfg.regras.some((r) => atendeRegra(r, minhas, { contrato: contrato as Obj | null, nasceDeContrato: nasceDeContrato(proc.kind), rotulo }))
+    const ok = cfg.regras.some((r) =>
+      atendeRegra(r, minhas, {
+        contrato: contrato as Obj | null,
+        nasceDeContrato: nasceDeContrato(proc.kind),
+        rotulo,
+      }),
+    )
     if (ok) return { pode: true, porContrato }
-    const quem = cfg.regras.map((r) => `${rotulo(r.papelId)}${r.stakeholder ? ` da ${rotulo(r.stakeholder)}${nasceDeContrato(proc.kind) ? ' do contrato' : ''}` : ''}`)
+    const quem = cfg.regras.map(
+      (r) =>
+        `${rotulo(r.papelId)}${r.stakeholder ? ` da ${rotulo(r.stakeholder)}${nasceDeContrato(proc.kind) ? ' do contrato' : ''}` : ''}`,
+    )
     return {
-      pode: false, porContrato,
+      pode: false,
+      porContrato,
       motivo: `Este workflow só pode ser iniciado por: ${quem.join('; ')}${contratoId ? ' — e você não ocupa esse papel neste contrato' : ''}. Se você deveria poder, peça ao administrador para cadastrá-lo em Responsáveis.`,
     }
   }
 
   /** "Qual contrato?" de quem tem regra por stakeholder: só os contratos em que a pessoa se qualifica. */
-  async contratosPermitidos(organizationId: string, actor: CurrentUserData | undefined, proc: { formSchema: unknown; kind?: string | null }) {
-    const todos = await this.prisma.contract.findMany({ where: { organizationId }, orderBy: { updatedAt: 'desc' } })
+  async contratosPermitidos(
+    organizationId: string,
+    actor: CurrentUserData | undefined,
+    proc: { formSchema: unknown; kind?: string | null },
+  ) {
+    const todos = await this.prisma.contract.findMany({
+      where: { organizationId, arquivadoEm: null },
+      orderBy: { updatedAt: 'desc' },
+    }) // arquivado não inicia processo (L-04)
     const vivos = todos.filter((c) => !isContratoEncerrado(c.situacao))
     const linha = (c: (typeof todos)[number]) => ({
-      id: c.id, numero: c.numero, titulo: c.titulo, situacao: c.situacao,
+      id: c.id,
+      numero: c.numero,
+      titulo: c.titulo,
+      situacao: c.situacao,
       parte_principal: partesVigentes(contractFromApi(c as unknown as Obj))[0]?.nome ?? null,
     })
     const cfg = (proc.formSchema as { quemInicia?: QuemInicia } | null)?.quemInicia
-    if (!cfg || cfg.modo !== 'PAPEIS' || actor?.roles?.includes('admin') || !actor?.sub) return vivos.map(linha)
-    const [minhas, rotulos] = await Promise.all([this.atribuicoes(organizationId, actor.sub), this.roleAssignments.papelLabels(organizationId)])
+    if (!cfg || cfg.modo !== 'PAPEIS' || actor?.roles?.includes('admin') || !actor?.sub)
+      return vivos.map(linha)
+    const [minhas, rotulos] = await Promise.all([
+      this.atribuicoes(organizationId, actor.sub),
+      this.roleAssignments.papelLabels(organizationId),
+    ])
     const rotulo = (id: string) => rotulos.get(id) ?? 'parte'
-    return vivos.filter((c) => cfg.regras.some((r) => atendeRegra(r, minhas, { contrato: c as unknown as Obj, nasceDeContrato: true, rotulo }))).map(linha)
+    return vivos
+      .filter((c) =>
+        cfg.regras.some((r) =>
+          atendeRegra(r, minhas, { contrato: c as unknown as Obj, nasceDeContrato: true, rotulo }),
+        ),
+      )
+      .map(linha)
   }
 }
 
@@ -103,8 +159,14 @@ export function parteForaDaRestricao(
   partes: unknown,
   rotulo: (id: string) => string,
 ): string | null {
-  const lista = (Array.isArray(partes) ? partes : []) as Array<{ papel?: string; ref_id?: string; nome?: string }>
-  const fora = restricoes.map((r) => lista.filter((p) => p.papel === r.stakeholder && p.ref_id && !r.ids.includes(p.ref_id)))
+  const lista = (Array.isArray(partes) ? partes : []) as Array<{
+    papel?: string
+    ref_id?: string
+    nome?: string
+  }>
+  const fora = restricoes.map((r) =>
+    lista.filter((p) => p.papel === r.stakeholder && p.ref_id && !r.ids.includes(p.ref_id)),
+  )
   if (fora.some((f) => !f.length)) return null
   const r = restricoes[0]
   const nomes = fora[0].map((p) => p.nome || 'a entidade escolhida').join(', ')
@@ -120,12 +182,17 @@ export async function restricaoDaInstancia(
   variables: Obj,
 ): Promise<{ restricoes: Restricao[]; rotulo: (id: string) => string } | null> {
   const cfg = formSchema?.quemInicia
-  const iniciador = typeof variables[VAR_INICIADO_POR] === 'string' ? (variables[VAR_INICIADO_POR] as string) : ''
+  const iniciador =
+    typeof variables[VAR_INICIADO_POR] === 'string' ? (variables[VAR_INICIADO_POR] as string) : ''
   if (!cfg || cfg.modo !== 'PAPEIS' || !iniciador) return null
-  const u = await prisma.user.findFirst({ where: { id: iniciador, organizationId }, select: { role: true } })
+  const u = await prisma.user.findFirst({
+    where: { id: iniciador, organizationId },
+    select: { role: true },
+  })
   if (!u || u.role === 'admin') return null
   const minhas = await prisma.roleAssignment.findMany({
-    where: { organizationId, userId: iniciador }, select: { papelId: true, entityType: true, entityId: true },
+    where: { organizationId, userId: iniciador },
+    select: { papelId: true, entityType: true, entityId: true },
   })
   const restricoes = restricaoDeParte(cfg, minhas)
   if (!restricoes) return null

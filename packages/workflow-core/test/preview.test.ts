@@ -6,21 +6,34 @@ import type { WfGraph, WfNode } from '../src/types'
 function grafo(nos: WfNode[], ligacoes: Array<[string, string, string?]>): WfGraph {
   return {
     nodes: Object.fromEntries(nos.map((n) => [n.id, n])),
-    edges: ligacoes.map(([from, to, condition], i) => ({ id: `e${i}`, from, to, ...(condition ? { condition } : {}) })),
+    edges: ligacoes.map(([from, to, condition], i) => ({
+      id: `e${i}`,
+      from,
+      to,
+      ...(condition ? { condition } : {}),
+    })),
     startId: nos.find((n) => n.type === 'start')?.id ?? 'start',
   }
 }
 
 const inicio: WfNode = { id: 'start', type: 'start', name: 'Início' }
 const fim: WfNode = { id: 'fim', type: 'end', name: 'Fim' }
-const tarefa = (id: string, name: string, extra: Partial<WfNode> = {}): WfNode =>
-  ({ id, type: 'userTask', name, ...extra })
+const tarefa = (id: string, name: string, extra: Partial<WfNode> = {}): WfNode => ({
+  id,
+  type: 'userTask',
+  name,
+  ...extra,
+})
 
 describe('resumoDeInicio', () => {
   it('acha a atividade de entrada e o que vem depois dela', () => {
     const g = grafo(
       [inicio, tarefa('a', 'Preencher dados'), tarefa('b', 'Analisar'), fim],
-      [['start', 'a'], ['a', 'b'], ['b', 'fim']],
+      [
+        ['start', 'a'],
+        ['a', 'b'],
+        ['b', 'fim'],
+      ],
     )
     const r = resumoDeInicio(g)
     expect(r.primeira?.nome).toBe('Preencher dados')
@@ -32,9 +45,22 @@ describe('resumoDeInicio', () => {
 
   it('atravessa o losango e diz qual decisão leva a cada etapa', () => {
     const g = grafo(
-      [inicio, tarefa('a', 'Preencher'), { id: 'gw', type: 'exclusiveGateway', name: 'Possui erros?' },
-       tarefa('b', 'Corrigir'), tarefa('c', 'Seguir'), fim],
-      [['start', 'a'], ['a', 'gw'], ['gw', 'b', "x == 'sim'"], ['gw', 'c'], ['b', 'fim'], ['c', 'fim']],
+      [
+        inicio,
+        tarefa('a', 'Preencher'),
+        { id: 'gw', type: 'exclusiveGateway', name: 'Possui erros?' },
+        tarefa('b', 'Corrigir'),
+        tarefa('c', 'Seguir'),
+        fim,
+      ],
+      [
+        ['start', 'a'],
+        ['a', 'gw'],
+        ['gw', 'b', "x == 'sim'"],
+        ['gw', 'c'],
+        ['b', 'fim'],
+        ['c', 'fim'],
+      ],
     )
     const r = resumoDeInicio(g)
     expect(r.primeira?.nome).toBe('Preencher')
@@ -48,9 +74,25 @@ describe('resumoDeInicio', () => {
      tela dizer "pode ir para uma destas" onde o certo é "as três acontecem". */
   it('separa frentes paralelas de próximas etapas', () => {
     const g = grafo(
-      [inicio, tarefa('a', 'Preencher'), { id: 'par', type: 'parallelGateway', name: 'Frentes' },
-       tarefa('x', 'Cadastral'), tarefa('y', 'Financeira'), tarefa('z', 'Patrimônio'), fim],
-      [['start', 'a'], ['a', 'par'], ['par', 'x'], ['par', 'y'], ['par', 'z'], ['x', 'fim'], ['y', 'fim'], ['z', 'fim']],
+      [
+        inicio,
+        tarefa('a', 'Preencher'),
+        { id: 'par', type: 'parallelGateway', name: 'Frentes' },
+        tarefa('x', 'Cadastral'),
+        tarefa('y', 'Financeira'),
+        tarefa('z', 'Patrimônio'),
+        fim,
+      ],
+      [
+        ['start', 'a'],
+        ['a', 'par'],
+        ['par', 'x'],
+        ['par', 'y'],
+        ['par', 'z'],
+        ['x', 'fim'],
+        ['y', 'fim'],
+        ['z', 'fim'],
+      ],
     )
     const r = resumoDeInicio(g)
     expect(r.frentes.map((e) => e.nome)).toEqual(['Cadastral', 'Financeira', 'Patrimônio'])
@@ -61,9 +103,22 @@ describe('resumoDeInicio', () => {
      travessia roda para sempre — este teste é o que impede a regressão. */
   it('não se perde em laço de correção', () => {
     const g = grafo(
-      [inicio, tarefa('a', 'Preencher'), tarefa('b', 'Analisar'),
-       { id: 'gw', type: 'exclusiveGateway', name: 'Possui erros?' }, tarefa('c', 'Corrigir'), fim],
-      [['start', 'a'], ['a', 'b'], ['b', 'gw'], ['gw', 'c', "erro == 'sim'"], ['c', 'b'], ['gw', 'fim']],
+      [
+        inicio,
+        tarefa('a', 'Preencher'),
+        tarefa('b', 'Analisar'),
+        { id: 'gw', type: 'exclusiveGateway', name: 'Possui erros?' },
+        tarefa('c', 'Corrigir'),
+        fim,
+      ],
+      [
+        ['start', 'a'],
+        ['a', 'b'],
+        ['b', 'gw'],
+        ['gw', 'c', "erro == 'sim'"],
+        ['c', 'b'],
+        ['gw', 'fim'],
+      ],
     )
     const r = resumoDeInicio(g)
     expect(r.primeira?.nome).toBe('Preencher')
@@ -72,17 +127,40 @@ describe('resumoDeInicio', () => {
 
   it('avisa quando o processo pode encerrar logo depois da entrada', () => {
     const g = grafo(
-      [inicio, tarefa('a', 'Preencher'), { id: 'gw', type: 'exclusiveGateway', name: 'Precisa de análise?' },
-       tarefa('b', 'Analisar'), fim],
-      [['start', 'a'], ['a', 'gw'], ['gw', 'b', "precisa == 'sim'"], ['gw', 'fim'], ['b', 'fim']],
+      [
+        inicio,
+        tarefa('a', 'Preencher'),
+        { id: 'gw', type: 'exclusiveGateway', name: 'Precisa de análise?' },
+        tarefa('b', 'Analisar'),
+        fim,
+      ],
+      [
+        ['start', 'a'],
+        ['a', 'gw'],
+        ['gw', 'b', "precisa == 'sim'"],
+        ['gw', 'fim'],
+        ['b', 'fim'],
+      ],
     )
     expect(resumoDeInicio(g).podeTerminarCedo).toBe(true)
   })
 
   it('sem uma entrada única, as etapas de início viram frentes', () => {
     const g = grafo(
-      [inicio, { id: 'par', type: 'parallelGateway', name: 'Frentes' }, tarefa('x', 'A'), tarefa('y', 'B'), fim],
-      [['start', 'par'], ['par', 'x'], ['par', 'y'], ['x', 'fim'], ['y', 'fim']],
+      [
+        inicio,
+        { id: 'par', type: 'parallelGateway', name: 'Frentes' },
+        tarefa('x', 'A'),
+        tarefa('y', 'B'),
+        fim,
+      ],
+      [
+        ['start', 'par'],
+        ['par', 'x'],
+        ['par', 'y'],
+        ['x', 'fim'],
+        ['y', 'fim'],
+      ],
     )
     const r = resumoDeInicio(g)
     expect(r.primeira).toBeNull()
@@ -91,11 +169,19 @@ describe('resumoDeInicio', () => {
 
   it('carrega prazo, tela e executor para a tela mostrar', () => {
     const g = grafo(
-      [inicio, tarefa('a', 'Preencher', {
-        slaBusinessDays: 2, formRef: 'tela1',
-        executor: { papelId: 'p1', entityType: 'UNIDADE', mode: 'FIXA', entityId: 'u1' },
-      }), fim],
-      [['start', 'a'], ['a', 'fim']],
+      [
+        inicio,
+        tarefa('a', 'Preencher', {
+          slaBusinessDays: 2,
+          formRef: 'tela1',
+          executor: { papelId: 'p1', entityType: 'UNIDADE', mode: 'FIXA', entityId: 'u1' },
+        }),
+        fim,
+      ],
+      [
+        ['start', 'a'],
+        ['a', 'fim'],
+      ],
     )
     const p = resumoDeInicio(g).primeira
     expect(p?.prazoDiasUteis).toBe(2)

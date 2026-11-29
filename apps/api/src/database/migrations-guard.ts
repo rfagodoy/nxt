@@ -39,7 +39,9 @@ export function compararMigrations(
   disco: string[],
   aplicadas: Array<{ migration_name: string; finished_at: Date | null }>,
 ): { pendentes: string[]; desconhecidas: string[] } {
-  const concluidas = new Set(aplicadas.filter((m) => m.finished_at != null).map((m) => m.migration_name))
+  const concluidas = new Set(
+    aplicadas.filter((m) => m.finished_at != null).map((m) => m.migration_name),
+  )
   const todasNoBanco = new Set(aplicadas.map((m) => m.migration_name))
   return {
     pendentes: disco.filter((m) => !concluidas.has(m)),
@@ -63,15 +65,15 @@ export async function assertMigrations(prisma: PrismaService): Promise<void> {
 
   let aplicadas: Array<{ migration_name: string; finished_at: Date | null }>
   try {
-    aplicadas = await prisma.$queryRawUnsafe<Array<{ migration_name: string; finished_at: Date | null }>>(
-      'SELECT migration_name, finished_at FROM _prisma_migrations',
-    )
+    aplicadas = await prisma.$queryRawUnsafe<
+      Array<{ migration_name: string; finished_at: Date | null }>
+    >('SELECT migration_name, finished_at FROM _prisma_migrations')
   } catch {
     // a tabela só não existe quando o banco nunca passou por `migrate deploy`
     throw new Error(
       'Banco de dados sem controle de migrações. Rode "npm run db:deploy" antes de subir a API.\n' +
-      '(Se este banco vem de uma instalação antiga que usava db push, rode antes:\n' +
-      ' npx prisma migrate resolve --applied 0_init --schema packages/database/prisma/schema.prisma)',
+        '(Se este banco vem de uma instalação antiga que usava db push, rode antes:\n' +
+        ' npx prisma migrate resolve --applied 0_init --schema packages/database/prisma/schema.prisma)',
     )
   }
 
@@ -79,13 +81,15 @@ export async function assertMigrations(prisma: PrismaService): Promise<void> {
 
   if (desconhecidas.length > 0) {
     // banco à frente do código: não impede a subida, mas alguém precisa saber
-    logger.warn(`o banco tem migração que este código não conhece: ${desconhecidas.join(', ')} — versão do app pode estar atrasada`)
+    logger.warn(
+      `o banco tem migração que este código não conhece: ${desconhecidas.join(', ')} — versão do app pode estar atrasada`,
+    )
   }
 
   if (pendentes.length > 0) {
     throw new Error(
       `Migração pendente no banco: ${pendentes.join(', ')}.\n` +
-      'Rode "npm run db:deploy" para aplicar antes de subir a API.',
+        'Rode "npm run db:deploy" para aplicar antes de subir a API.',
     )
   }
 

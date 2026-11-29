@@ -7,8 +7,30 @@ import { diffCustom, valorExibivel, type CampoCustom } from './custom-audit'
    que está tudo registrado. */
 
 const campos = new Map<string, CampoCustom>([
-  ['f1', { id: 'f1', label: 'Classificação de risco', type: 'select', options: [{ value: 'a', label: 'Alto' }, { value: 'b', label: 'Baixo' }] }],
-  ['f2', { id: 'f2', label: 'Segmentos', type: 'multiselect', options: [{ value: 'x', label: 'Varejo' }, { value: 'y', label: 'Indústria' }] }],
+  [
+    'f1',
+    {
+      id: 'f1',
+      label: 'Classificação de risco',
+      type: 'select',
+      options: [
+        { value: 'a', label: 'Alto' },
+        { value: 'b', label: 'Baixo' },
+      ],
+    },
+  ],
+  [
+    'f2',
+    {
+      id: 'f2',
+      label: 'Segmentos',
+      type: 'multiselect',
+      options: [
+        { value: 'x', label: 'Varejo' },
+        { value: 'y', label: 'Indústria' },
+      ],
+    },
+  ],
   ['f3', { id: 'f3', label: 'Observação', type: 'text' }],
   ['f4', { id: 'f4', label: 'Homologado', type: 'checkbox' }],
 ])
@@ -48,7 +70,9 @@ describe('valorExibivel', () => {
 describe('diffCustom', () => {
   it('registra a mudança com os RÓTULOS, não com os códigos', () => {
     const d = diffCustom(new Map([['f1', 'a']]), new Map([['f1', 'b']]), campos)
-    expect(d).toEqual([{ field: 'custom.f1', label: 'Classificação de risco', before: 'Alto', after: 'Baixo' }])
+    expect(d).toEqual([
+      { field: 'custom.f1', label: 'Classificação de risco', before: 'Alto', after: 'Baixo' },
+    ])
   })
 
   it('não registra o que não mudou', () => {
@@ -68,22 +92,44 @@ describe('diffCustom', () => {
   it('campo AUSENTE na gravação não vira apagamento', () => {
     // a tela pode estar salvando só parte dos campos — tratar ausência como remoção
     // registraria apagamentos que nunca aconteceram
-    expect(diffCustom(new Map([['f1', 'a'], ['f3', 'x']]), new Map([['f1', 'a']]), campos)).toEqual([])
+    expect(
+      diffCustom(
+        new Map([
+          ['f1', 'a'],
+          ['f3', 'x'],
+        ]),
+        new Map([['f1', 'a']]),
+        campos,
+      ),
+    ).toEqual([])
   })
 
   it('campo sem definição conhecida ainda é registrado, com rótulo genérico', () => {
     const d = diffCustom(new Map(), new Map([['desconhecido', 'v']]), campos)
-    expect(d[0]).toMatchObject({ field: 'custom.desconhecido', label: 'Campo personalizado', after: 'v' })
+    expect(d[0]).toMatchObject({
+      field: 'custom.desconhecido',
+      label: 'Campo personalizado',
+      after: 'v',
+    })
   })
 
   it('ignora diferença que é só espaço em volta', () => {
-    expect(diffCustom(new Map([['f3', 'texto']]), new Map([['f3', '  texto  ']]), campos)).toEqual([])
+    expect(diffCustom(new Map([['f3', 'texto']]), new Map([['f3', '  texto  ']]), campos)).toEqual(
+      [],
+    )
   })
 
   it('junta várias mudanças numa passada', () => {
     const d = diffCustom(
-      new Map([['f1', 'a'], ['f3', 'velho']]),
-      new Map([['f1', 'b'], ['f3', 'novo'], ['f4', 'true']]),
+      new Map([
+        ['f1', 'a'],
+        ['f3', 'velho'],
+      ]),
+      new Map([
+        ['f1', 'b'],
+        ['f3', 'novo'],
+        ['f4', 'true'],
+      ]),
       campos,
     )
     expect(d.length).toBe(3)

@@ -1,7 +1,6 @@
 import 'server-only'
 import { SESSION_COOKIE, REFRESH_COOKIE } from './session'
-
-const API = process.env.NEXT_PUBLIC_API_URL ?? ''
+import { urlDaApi } from './api-interna'
 
 // Tipo mínimo do cookie store (await cookies()) que usamos nos route handlers.
 type CookieStore = {
@@ -24,7 +23,11 @@ function cookieOptions() {
   }
 }
 
-export function setAuthCookies(store: CookieStore, accessToken: string, refreshToken: string): void {
+export function setAuthCookies(
+  store: CookieStore,
+  accessToken: string,
+  refreshToken: string,
+): void {
   store.set(SESSION_COOKIE, accessToken, cookieOptions())
   store.set(REFRESH_COOKIE, refreshToken, cookieOptions())
 }
@@ -32,6 +35,32 @@ export function setAuthCookies(store: CookieStore, accessToken: string, refreshT
 export function clearAuthCookies(store: CookieStore): void {
   store.delete(SESSION_COOKIE)
   store.delete(REFRESH_COOKIE)
+}
+
+/** Desafio do login em dois passos (S-08). Fica num cookie httpOnly próprio, como os
+ *  tokens (decisão 001): o JavaScript da página nunca o vê e só envia o código. Vale o
+ *  mesmo que o desafio na API e só viaja para as rotas de login. */
+export const DESAFIO_COOKIE = 'nxt_desafio'
+const CAMINHO_DO_DESAFIO = '/api/auth/login'
+
+export function setDesafioCookie(store: CookieStore, desafio: string, minutos: number): void {
+  store.set(DESAFIO_COOKIE, desafio, {
+    httpOnly: true,
+    sameSite: 'strict' as const,
+    secure: process.env.NODE_ENV === 'production',
+    path: CAMINHO_DO_DESAFIO,
+    maxAge: Math.max(1, Math.round(minutos * 60)),
+  })
+}
+
+export function clearDesafioCookie(store: CookieStore): void {
+  store.set(DESAFIO_COOKIE, '', {
+    httpOnly: true,
+    sameSite: 'strict' as const,
+    secure: process.env.NODE_ENV === 'production',
+    path: CAMINHO_DO_DESAFIO,
+    maxAge: 0,
+  })
 }
 
 type RefreshResult = { accessToken: string; refreshToken: string; user: unknown }
@@ -48,9 +77,12 @@ const inflight = new Map<string, Promise<RefreshResult | null>>()
 
 async function callRefresh(oldToken: string, clientIp?: string): Promise<RefreshResult | null> {
   try {
-    const res = await fetch(`${API}/api/auth/refresh`, {
+    const res = await fetch(`${urlDaApi()}/api/auth/refresh`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(clientIp ? { 'x-forwarded-for': clientIp } : {}) },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(clientIp ? { 'x-forwarded-for': clientIp } : {}),
+      },
       body: JSON.stringify({ refreshToken: oldToken }),
     })
     if (!res.ok) return null

@@ -1,13 +1,21 @@
 import { describe, it, expect } from 'vitest'
 import {
-  type CustomFieldMeta, isNegateOp, optionValuesMatching,
-  customValueWhere, displayCustomValue, customSearchOr,
+  type CustomFieldMeta,
+  isNegateOp,
+  optionValuesMatching,
+  customValueWhere,
+  displayCustomValue,
+  customSearchOr,
 } from './custom-field-query'
 
 const text: CustomFieldMeta = { type: 'text', options: [] }
-const sel: CustomFieldMeta = { type: 'select', options: [
-  { value: 'adm', label: 'Administrativo' }, { value: 'ope', label: 'Operacional' },
-] }
+const sel: CustomFieldMeta = {
+  type: 'select',
+  options: [
+    { value: 'adm', label: 'Administrativo' },
+    { value: 'ope', label: 'Operacional' },
+  ],
+}
 const multi: CustomFieldMeta = { type: 'multiselect', options: sel.options }
 
 describe('isNegateOp', () => {
@@ -66,7 +74,7 @@ describe('optionValuesMatching', () => {
   })
   it('acento-insensível (alinha com a collation do SQL Server)', () => {
     const seg: CustomFieldMeta = { type: 'select', options: [{ value: 'ind', label: 'Indústria' }] }
-    expect(optionValuesMatching('indus', seg)).toEqual(['ind'])   // sem acento casa acentuado
+    expect(optionValuesMatching('indus', seg)).toEqual(['ind']) // sem acento casa acentuado
     expect(optionValuesMatching('INDÚS', seg)).toEqual(['ind'])
   })
 })
@@ -77,7 +85,9 @@ describe('displayCustomValue', () => {
     expect(displayCustomValue('xxx', sel)).toBe('xxx')
   })
   it('multiselect (JSON) → rótulos juntos', () => {
-    expect(displayCustomValue(JSON.stringify(['adm', 'ope']), multi)).toBe('Administrativo, Operacional')
+    expect(displayCustomValue(JSON.stringify(['adm', 'ope']), multi)).toBe(
+      'Administrativo, Operacional',
+    )
   })
   it('texto passa direto; vazio → vazio', () => {
     expect(displayCustomValue('livre', text)).toBe('livre')
@@ -87,7 +97,10 @@ describe('displayCustomValue', () => {
 
 describe('customSearchOr', () => {
   it('inclui match cru + labels de select/multiselect', () => {
-    const fields = new Map<string, CustomFieldMeta>([['f1', sel], ['f2', text]])
+    const fields = new Map<string, CustomFieldMeta>([
+      ['f1', sel],
+      ['f2', text],
+    ])
     const or = customSearchOr('operacional', fields)
     expect(or[0]).toEqual({ value: { contains: 'operacional' } })
     expect(or).toContainEqual({ fieldId: 'f1', value: { equals: 'ope' } })

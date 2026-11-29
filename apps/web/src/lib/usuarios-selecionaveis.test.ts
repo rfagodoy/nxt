@@ -1,12 +1,19 @@
 import { describe, it, expect, vi } from 'vitest'
-import { criarCatalogoDeUsuarios, urlDeBusca, LIMITE_DA_BUSCA, type SelectableUser } from './usuarios-selecionaveis'
+import {
+  criarCatalogoDeUsuarios,
+  urlDeBusca,
+  LIMITE_DA_BUSCA,
+  type SelectableUser,
+} from './usuarios-selecionaveis'
 
 const ana: SelectableUser = { id: 'u1', name: 'Ana', email: 'ana@x.com' }
 const bia: SelectableUser = { id: 'u2', name: 'Bia', email: 'bia@x.com' }
 
 describe('urlDeBusca', () => {
   it('codifica o termo e manda o limite', () => {
-    expect(urlDeBusca('ana maria&co')).toBe(`/api/users/selectable?q=ana%20maria%26co&limit=${LIMITE_DA_BUSCA}`)
+    expect(urlDeBusca('ana maria&co')).toBe(
+      `/api/users/selectable?q=ana%20maria%26co&limit=${LIMITE_DA_BUSCA}`,
+    )
     expect(urlDeBusca('')).toBe(`/api/users/selectable?q=&limit=${LIMITE_DA_BUSCA}`)
   })
 })

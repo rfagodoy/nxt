@@ -6,9 +6,11 @@ import { UpdateOrgUnitDto } from './dto/update-org-unit.dto'
 import { CurrentOrg } from '../auth/current-org.decorator'
 import { Roles } from '../auth/roles.decorator'
 import { RolesGuard } from '../auth/roles.guard'
+import { Autenticado } from '../auth/acesso.decorators'
 
 @ApiTags('org-units')
 @ApiBearerAuth()
+@Autenticado()
 @Controller('org-units')
 export class OrgUnitsController {
   constructor(private readonly service: OrgUnitsService) {}
@@ -38,7 +40,8 @@ export class OrgUnitsController {
     // O tenant vem sempre do token. O modo é definido pela presença de groupCompanyId:
     // sem empresa => busca org-wide; com empresa => busca/navegação dentro dela.
     if (!groupCompanyId) return this.service.searchForOrg(organizationId, search ?? '')
-    if (search && search.trim()) return this.service.search(groupCompanyId, search.trim(), organizationId)
+    if (search && search.trim())
+      return this.service.search(groupCompanyId, search.trim(), organizationId)
     return this.service.findChildren(groupCompanyId, parentId, organizationId)
   }
 
@@ -58,7 +61,11 @@ export class OrgUnitsController {
   @ApiOperation({ summary: 'Atualiza unidade organizacional' })
   @UseGuards(RolesGuard)
   @Roles('admin')
-  update(@Param('id') id: string, @Body() dto: UpdateOrgUnitDto, @CurrentOrg() organizationId: string) {
+  update(
+    @Param('id') id: string,
+    @Body() dto: UpdateOrgUnitDto,
+    @CurrentOrg() organizationId: string,
+  ) {
     return this.service.update(id, dto, organizationId)
   }
 

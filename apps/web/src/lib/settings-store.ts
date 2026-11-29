@@ -21,10 +21,13 @@ if (typeof window !== 'undefined') {
     for (const k of Object.keys(localStorage)) {
       if (k.startsWith('primeapps:')) {
         const nk = 'nxt:' + k.slice(10)
-        if (localStorage.getItem(nk) === null) localStorage.setItem(nk, localStorage.getItem(k) as string)
+        if (localStorage.getItem(nk) === null)
+          localStorage.setItem(nk, localStorage.getItem(k) as string)
       }
     }
-  } catch { /* quota/SSR */ }
+  } catch {
+    /* quota/SSR */
+  }
 }
 
 /** Vazio por enquanto (sem login). No futuro, retorna o id do usuário logado. */
@@ -44,7 +47,11 @@ export function cacheRead<T>(key: string, fallback: T): T {
 
 /** Escrita síncrona no cache local. */
 export function cacheWrite(key: string, value: unknown): void {
-  try { localStorage.setItem(key, JSON.stringify(value)) } catch { /* quota/SSR */ }
+  try {
+    localStorage.setItem(key, JSON.stringify(value))
+  } catch {
+    /* quota/SSR */
+  }
 }
 
 /** Grava no cache local e espelha no backend via BFF (fire-and-forget). */
@@ -52,8 +59,10 @@ export function pushSetting(key: string, value: unknown): void {
   cacheWrite(key, value)
   void apiFetch(`/api/settings/${encodeURIComponent(key)}`, {
     method: 'PUT',
-    body:   JSON.stringify({ value }),
-  }).catch(() => { /* offline: o cache já guardou */ })
+    body: JSON.stringify({ value }),
+  }).catch(() => {
+    /* offline: o cache já guardou */
+  })
 }
 
 /** Leitura do backend que distingue "respondeu vazio" (ok, valor null) de "falhou"
@@ -68,7 +77,7 @@ export async function lerSetting<T = unknown>(key: string): Promise<LeituraSetti
   try {
     const res = await apiFetch(`/api/settings/${encodeURIComponent(key)}`)
     if (!res.ok) return { ok: false }
-    const data = await res.json() as { value: T | null }
+    const data = (await res.json()) as { value: T | null }
     if (data.value !== null && data.value !== undefined) {
       cacheWrite(key, data.value)
       return { ok: true, valor: data.value }
@@ -100,7 +109,11 @@ export async function hydrateSetting(
 ): Promise<void> {
   const remote = await pullSetting(key)
   if (remote !== null) {
-    try { window.dispatchEvent(new Event(changeEvent)) } catch { /* SSR */ }
+    try {
+      window.dispatchEvent(new Event(changeEvent))
+    } catch {
+      /* SSR */
+    }
   } else if (seedIfEmpty) {
     pushSetting(key, seedIfEmpty())
   }

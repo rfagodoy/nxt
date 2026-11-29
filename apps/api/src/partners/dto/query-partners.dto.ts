@@ -1,4 +1,12 @@
-import { IsOptional, IsString, IsNumber, IsArray, ValidateNested, IsIn } from 'class-validator'
+import {
+  IsOptional,
+  IsString,
+  IsNumber,
+  IsArray,
+  ValidateNested,
+  IsIn,
+  IsBoolean,
+} from 'class-validator'
 import { Type } from 'class-transformer'
 
 export class SortDto {
@@ -64,4 +72,9 @@ export class QueryPartnersDto {
   @ValidateNested({ each: true })
   @Type(() => FilterItemDto)
   columnFilters?: FilterItemDto[]
+
+  /** "Mostrar arquivados" (L-04): sem isto, a lista esconde os arquivados. */
+  @IsOptional()
+  @IsBoolean()
+  mostrarArquivados?: boolean
 }

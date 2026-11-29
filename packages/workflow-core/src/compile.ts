@@ -86,15 +86,27 @@ export function compileBpmn(xml: string): WfGraph {
   // em silêncio, que foi o pecado do BPMN cosmético anterior). O inclusivo É suportado
   // desde 04/10/2026 — na forma que o editor em blocos gera (saída + reencontro com o
   // mesmo id e o sufixo de reencontro; ver interpreter.ts).
-  for (const local of ['eventBasedGateway', 'complexGateway', 'subProcess', 'intermediateCatchEvent', 'intermediateThrowEvent', 'boundaryEvent']) {
+  for (const local of [
+    'eventBasedGateway',
+    'complexGateway',
+    'subProcess',
+    'intermediateCatchEvent',
+    'intermediateThrowEvent',
+    'boundaryEvent',
+  ]) {
     const found = findByLocal(process, local)
     if (found.length > 0) {
-      throw new CompileError(`Construção BPMN ainda não suportada: <${found[0].name}> (id ${found[0].attrs.id}). Suportados: start/end, task/userTask/manualTask, serviceTask/scriptTask, gateway exclusivo, paralelo e inclusivo.`)
+      throw new CompileError(
+        `Construção BPMN ainda não suportada: <${found[0].name}> (id ${found[0].attrs.id}). Suportados: start/end, task/userTask/manualTask, serviceTask/scriptTask, gateway exclusivo, paralelo e inclusivo.`,
+      )
     }
   }
 
   if (starts.length === 0) throw new CompileError('BPMN sem evento de início (startEvent)')
-  if (starts.length > 1) throw new CompileError(`BPMN com ${starts.length} eventos de início — o motor suporta apenas um`)
+  if (starts.length > 1)
+    throw new CompileError(
+      `BPMN com ${starts.length} eventos de início — o motor suporta apenas um`,
+    )
 
   // ── raias (lanes) → executor por papel ──────────────────────────────────────
   // Cada <bpmn:lane name="Gestor"> lista os nós que pertencem àquele papel via
@@ -116,8 +128,10 @@ export function compileBpmn(xml: string): WfGraph {
     const id = el.attrs.id
     const from = el.attrs.sourceRef
     const to = el.attrs.targetRef
-    if (!id || !from || !to) throw new CompileError(`sequenceFlow "${id ?? '?'}" sem id/sourceRef/targetRef`)
-    if (!nodes[from]) throw new CompileError(`sequenceFlow "${id}" parte de nó inexistente "${from}"`)
+    if (!id || !from || !to)
+      throw new CompileError(`sequenceFlow "${id ?? '?'}" sem id/sourceRef/targetRef`)
+    if (!nodes[from])
+      throw new CompileError(`sequenceFlow "${id}" parte de nó inexistente "${from}"`)
     if (!nodes[to]) throw new CompileError(`sequenceFlow "${id}" chega em nó inexistente "${to}"`)
 
     const condEl = firstByLocal(el, 'conditionExpression')
@@ -160,12 +174,17 @@ export function compileBpmn(xml: string): WfGraph {
     const outs = edges.filter((e) => e.from === id)
     if (node.type === 'end') {
       if (outs.length > 0) throw new CompileError(`Evento de fim "${id}" não pode ter saída`)
-    } else if (node.type === 'exclusiveGateway' || node.type === 'parallelGateway' || node.type === 'inclusiveGateway') {
+    } else if (
+      node.type === 'exclusiveGateway' ||
+      node.type === 'parallelGateway' ||
+      node.type === 'inclusiveGateway'
+    ) {
       // Gateway sem saída continua sendo erro: ele existe para abrir caminhos, e sem
       // nenhum o token morre dentro da própria decisão/divisão.
       if (outs.length === 0) throw new CompileError(`Gateway "${id}" sem saída`)
     } else if (node.type === 'start') {
-      if (outs.length === 0) throw new CompileError(`Evento de início "${id}" não tem saída — o processo não começaria`)
+      if (outs.length === 0)
+        throw new CompileError(`Evento de início "${id}" não tem saída — o processo não começaria`)
     }
     // userTask / serviceTask PODEM não ter saída (beco sem saída): a atividade é
     // executada e o ramo termina ali. O processo não conclui por ela — quem conclui

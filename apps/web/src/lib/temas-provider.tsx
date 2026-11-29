@@ -8,12 +8,24 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { useTheme } from 'next-themes'
 import { cacheRead, pullSetting, pushSetting } from '@/lib/settings-store'
 import { useSession } from '@/lib/session-context'
-import { CHAVE_TEMA, TEMA_PADRAO, baseDoTema, temaDoLegado, temaValido, type IdTema } from '@/lib/temas'
+import {
+  CHAVE_TEMA,
+  TEMA_PADRAO,
+  baseDoTema,
+  temaDoLegado,
+  temaValido,
+  type IdTema,
+} from '@/lib/temas'
 
 /** Põe o tema no <html> JÁ (antes de renderizar quem lê as cores resolvidas, como o desenho). */
-const aplicar = (t: IdTema) => { document.documentElement.dataset.tema = t }
+const aplicar = (t: IdTema) => {
+  document.documentElement.dataset.tema = t
+}
 
-const Ctx = createContext<{ tema: IdTema; setTema: (t: IdTema) => void }>({ tema: TEMA_PADRAO, setTema: () => {} })
+const Ctx = createContext<{ tema: IdTema; setTema: (t: IdTema) => void }>({
+  tema: TEMA_PADRAO,
+  setTema: () => {},
+})
 
 export function TemaProvider({ children }: { children: React.ReactNode }) {
   const { setTheme } = useTheme()
@@ -25,12 +37,21 @@ export function TemaProvider({ children }: { children: React.ReactNode }) {
     const local = cacheRead<unknown>(CHAVE_TEMA, null)
     // sem tema salvo: quem já usava claro/escuro (chave "theme" do next-themes) continua nele
     let legado: string | undefined
-    try { legado = localStorage.getItem('theme') ?? undefined } catch { /* sem storage */ }
+    try {
+      legado = localStorage.getItem('theme') ?? undefined
+    } catch {
+      /* sem storage */
+    }
     const inicial = temaValido(local) ? local : temaDoLegado(legado)
     aplicar(inicial)
     setEstado(inicial)
     if (!usuario) return
-    void pullSetting<unknown>(CHAVE_TEMA).then((remoto) => { if (temaValido(remoto)) { aplicar(remoto); setEstado(remoto) } })
+    void pullSetting<unknown>(CHAVE_TEMA).then((remoto) => {
+      if (temaValido(remoto)) {
+        aplicar(remoto)
+        setEstado(remoto)
+      }
+    })
   }, [usuario])
 
   /* Outra aba trocou o tema: esta adota o novo. Sem isso, cada aba reaplicava o SEU tema ao
@@ -39,7 +60,15 @@ export function TemaProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const ouvir = (e: StorageEvent) => {
       if (e.key !== CHAVE_TEMA || !e.newValue) return
-      try { const t: unknown = JSON.parse(e.newValue); if (temaValido(t)) { aplicar(t); setEstado(t) } } catch { /* valor estranho */ }
+      try {
+        const t: unknown = JSON.parse(e.newValue)
+        if (temaValido(t)) {
+          aplicar(t)
+          setEstado(t)
+        }
+      } catch {
+        /* valor estranho */
+      }
     }
     window.addEventListener('storage', ouvir)
     return () => window.removeEventListener('storage', ouvir)

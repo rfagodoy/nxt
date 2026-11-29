@@ -4,6 +4,63 @@ As mudanças do Nxt para quem usa o sistema. Formato [Keep a Changelog](https://
 
 ## [Não lançado]
 
+## [3.0.0] — Codd — 2026-11-29
+
+A 3.0 leva o Nxt ao padrão de qualidade e segurança do sistema de referência da casa (análise em `docs/ANALISE-DE-ADERENCIA.md`). Muda a forma de instalar e atualizar, e muda o comportamento de excluir, de entrar e de ver dados pessoais; por isso é uma versão MAJOR.
+
+**Codd.** Edgar F. Codd (1923–2003) criou o modelo relacional de banco de dados, a base de quase todo sistema que guarda e consulta informação, inclusive este. A versão que o homenageia é a que põe a integridade dos dados — valores exatos, histórico que não se apaga, restrições no próprio banco — no centro.
+
+### Alterado
+
+- **"Excluir" virou "Arquivar"** em contratos, parceiros e workflows. O administrador arquiva e pode restaurar; nada é apagado. As listas ganharam a chave "Mostrar arquivados". Um workflow ativo precisa ser inativado antes de arquivar e volta inativo ao ser restaurado.
+- **Senha nova para todos na primeira entrada** depois da atualização. Senha criada ou redefinida pelo administrador vale só para o primeiro acesso. Senhas comuns ou óbvias são recusadas.
+- **Dados pessoais de parceiros** (CPF, RG, nascimento, contatos, endereços, dados bancários e sócios) só aparecem para quem tem a permissão "ver dados pessoais"; para os demais aparecem como "(oculto)" na tela, na lista, nos filtros, no histórico e no Excel. O administrador vê sempre. **Quem já usava o sistema começa sem a permissão**: o administrador libera em Configurações › Usuários.
+- **Administradores passam a confirmar a entrada com um código do aplicativo autenticador** no celular (Google Authenticator, Microsoft Authenticator ou outro), além da senha. No primeiro acesso, o sistema mostra o QR Code para cadastrar o aplicativo e 10 códigos de recuperação, para guardar fora do celular. Quem perdeu o celular pede a outro administrador para "Redefinir segundo fator" em Configurações › Usuários.
+- **Sessão:** inativar uma pessoa, trocar o papel dela ou redefinir a senha encerra na hora as sessões abertas; a sessão dura no máximo 12 horas desde a entrada.
+- **Arquivar contrato ou parceiro e definir os Responsáveis de empresa, unidade e globais** passam a ser só do administrador. Os Responsáveis de contrato e de parceiro continuam com quem edita o cadastro.
+- **Importação:** a planilha confere os campos obrigatórios da tela padrão. A planilha de parceiros ganhou colunas de endereço (CEP, logradouro, número, complemento, bairro, cidade e UF; para estrangeiro, linhas 1 e 2 e país) e de país de origem: parceiro ativo precisa do endereço, como na tela; CEP e UF escritos errado são recusados, e reimportar sem endereço mantém o já cadastrado. Planilha acima de 10 MB é recusada antes de abrir.
+- **E-mail (SMTP):** trocar o servidor, a porta ou o usuário apaga a senha guardada; só as portas 25, 465, 587 e 2525 são aceitas.
+- **Anexos** são conferidos pelo conteúdo; SVG, HTML e XML não são mais aceitos, mesmo renomeados.
+- **Mesmo e-mail em duas organizações** não é mais aceito.
+- **Lista de Processos** mostra as 1.000 instâncias mais recentes; a lista de contratos abre mais rápido com muitos registros e não repete nem pula linhas entre páginas.
+- O texto secundário, o vermelho de excluir e o verde dos botões (tema Nxt-Claro) ficaram um pouco mais escuros, para leitura melhor.
+- **Configurações das listas** de Contratos e Parceiros (campos e seções, que valem para todos) passam a ser só do administrador.
+
+### Adicionado
+
+- **Segurança da conta** (menu do usuário): qualquer pessoa pode ativar o segundo fator — o código do aplicativo autenticador na entrada — e desativá-lo com a senha e um código.
+
+- **Edição simultânea:** se duas pessoas salvam o mesmo contrato ou parceiro, a segunda é avisada de quem alterou e quando; nada se perde em silêncio.
+- **Importações feitas:** cada importação fica registrada (quem, quando, arquivo, quantos) e o administrador pode **desfazê-la**.
+- **Sistema › Erros:** quando algo falha no servidor, a tela mostra uma frase clara com um **código de referência**, que o administrador encontra nesta tela.
+- **Sistema › Privacidade (LGPD):** prazos de retenção (em branco até o encarregado de dados decidir) e o registro de todas as operações de LGPD. No parceiro, o botão **"Dados do titular"** (administrador) exporta os dados, registra pedido de correção e elimina os dados pessoais.
+- **Aviso de privacidade** com link na tela de entrada.
+- Ao salvar com campo obrigatório faltando, o cursor vai direto para o primeiro campo; leitores de tela anunciam os botões de ícone e o nome de cada campo.
+
+### Corrigido
+
+- Valores em dinheiro são calculados sem erro de centavos.
+- Falha ao carregar as empresas do grupo ou o histórico do parceiro aparece como erro, com "Tentar de novo", em vez de lista vazia.
+- Mensagens de validação e de erro chegam em português e sem termo técnico.
+
+### Segurança
+
+- Depois de entrar, o sistema só volta para páginas dele mesmo.
+- Entrar, sair e trocar de senha recusam pedidos vindos de outros sites; a política de segurança das páginas (CSP) não permite mais script embutido.
+- O histórico (trilha de auditoria) não pode mais ser alterado nem apagado, nem pelo sistema, e sobrevive ao arquivamento.
+- O bloqueio por tentativas de login vale também para e-mail que não existe, com a mesma mensagem de qualquer falha.
+- Usuários comuns deixam de ver configurações sensíveis, como a do servidor de e-mail.
+
+### Para quem instala (detalhes em `docs/versoes/3.0.0.md`)
+
+- **Atenção:** o servidor passa a publicar **só o sistema web**; a API fica dentro da máquina. A atualização exige criar o login de manutenção do banco (`nxt_migrate`) e informar a cópia do backup fora do servidor.
+- A entrega é um pacote **.zip com soma SHA-256**, só com o necessário para rodar.
+- A atualização faz backup antes de mexer no banco, guarda a versão anterior e oferece voltar se algo der errado; recusa instalar uma versão mais antiga por cima.
+- No Windows, os serviços deixam de rodar como SYSTEM e a pasta do sistema só pode ser alterada por administradores. O backup sai cifrado, e a falha de backup aparece no Visualizador de Eventos.
+- Novo comando `deploy/verificar-instalacao` responde "tudo certo" ou lista o que falhou.
+- Na primeira instalação, a senha do administrador é gerada e mostrada uma única vez.
+- A atualização **para** se houver contratos com o mesmo número ou parceiros com o mesmo CNPJ/CPF, e diz quais corrigir.
+
 ## [2.3.0] — Boole — 2026-11-23
 
 ### Adicionado

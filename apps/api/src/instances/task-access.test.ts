@@ -31,7 +31,9 @@ describe('canActOnTask', () => {
 
   it('assignee tem precedência sobre papel', () => {
     // atribuída a u2 → u1 (mesmo no papel) NÃO pode
-    expect(canActOnTask({ assignee: 'u2', role: 'Gestor' }, 'u1', keys('Gestor'), false)).toBe(false)
+    expect(canActOnTask({ assignee: 'u2', role: 'Gestor' }, 'u1', keys('Gestor'), false)).toBe(
+      false,
+    )
   })
 
   it('pool de responsáveis (executor papel+entidade): só quem está no pool', () => {
@@ -41,7 +43,14 @@ describe('canActOnTask', () => {
 
   it('pool tem precedência sobre assignee/papel', () => {
     // resolvido para u2 → u1 (assignee legado e no papel) NÃO pode
-    expect(canActOnTask({ assignees: ['u2'], assignee: 'u1', role: 'Gestor' }, 'u1', keys('Gestor'), false)).toBe(false)
+    expect(
+      canActOnTask(
+        { assignees: ['u2'], assignee: 'u1', role: 'Gestor' },
+        'u1',
+        keys('Gestor'),
+        false,
+      ),
+    ).toBe(false)
   })
 
   it('pool vazio cai na lógica legada (papel/assignee/aberta)', () => {
@@ -50,6 +59,8 @@ describe('canActOnTask', () => {
   })
 
   it('assignees como string crua (JSON não desserializado) → pool vazio, não quebra', () => {
-    expect(canActOnTask({ assignees: '["u1"]', role: 'Gestor' }, 'u1', keys('Gestor'), false)).toBe(true)
+    expect(canActOnTask({ assignees: '["u1"]', role: 'Gestor' }, 'u1', keys('Gestor'), false)).toBe(
+      true,
+    )
   })
 })

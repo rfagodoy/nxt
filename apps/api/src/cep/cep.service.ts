@@ -37,16 +37,20 @@ export class CepService {
     if (!res.ok) throw new HttpException('Serviço de CEP indisponível', 502)
 
     const data = (await res.json()) as {
-      erro?: boolean; logradouro?: string; bairro?: string; localidade?: string; uf?: string
+      erro?: boolean
+      logradouro?: string
+      bairro?: string
+      localidade?: string
+      uf?: string
     }
     if (data.erro) throw new NotFoundException('CEP não encontrado')
 
     return {
       cep,
       logradouro: data.logradouro ?? '',
-      bairro:     data.bairro ?? '',
-      cidade:     data.localidade ?? '',
-      estado:     data.uf ?? '',
+      bairro: data.bairro ?? '',
+      cidade: data.localidade ?? '',
+      estado: data.uf ?? '',
     }
   }
 }

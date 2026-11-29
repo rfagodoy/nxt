@@ -2,7 +2,12 @@
 
 import { Network } from 'lucide-react'
 import { LookupTablePage } from '@/components/settings/lookup-table'
-import { INIT_TIPOS_UNIDADE, TIPOS_UNIDADE_KEY, CLASSIFICACAO_OPTIONS, CLASSIFICACAO } from '@/lib/unit-types'
+import {
+  INIT_TIPOS_UNIDADE,
+  TIPOS_UNIDADE_KEY,
+  CLASSIFICACAO_OPTIONS,
+  CLASSIFICACAO,
+} from '@/lib/unit-types'
 
 export default function TiposUnidadePage() {
   return (
@@ -15,7 +20,12 @@ export default function TiposUnidadePage() {
       withCode
       codeLabel="Código"
       codePlaceholder="Ex: CC"
-      selectField={{ field: 'classificacao', label: 'Classificação', options: CLASSIFICACAO_OPTIONS, default: CLASSIFICACAO.NEUTRO }}
+      selectField={{
+        field: 'classificacao',
+        label: 'Classificação',
+        options: CLASSIFICACAO_OPTIONS,
+        default: CLASSIFICACAO.NEUTRO,
+      }}
     />
   )
 }

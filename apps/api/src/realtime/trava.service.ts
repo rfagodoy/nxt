@@ -43,7 +43,9 @@ export class TravaService {
     })
     if (r.count > 0) return true
     try {
-      await this.prisma.schedulerLock.create({ data: { name: nome, holder: this.dono, lockedUntil: ate } })
+      await this.prisma.schedulerLock.create({
+        data: { name: nome, holder: this.dono, lockedUntil: ate },
+      })
       return true
     } catch (e) {
       // a linha já existe e está válida, ou outra instância a criou neste instante
@@ -73,12 +75,19 @@ export class TravaService {
    * Com erro, a trava é sempre liberada: uma falha não pode bloquear a rotina até o
    * fim do prazo; a próxima tentativa (desta ou de outra instância) pode rodar.
    */
-  async executar<T>(nome: string, duracaoMs: number, fn: () => Promise<T>, liberarAoFim = true): Promise<ResultadoTrava<T>> {
+  async executar<T>(
+    nome: string,
+    duracaoMs: number,
+    fn: () => Promise<T>,
+    liberarAoFim = true,
+  ): Promise<ResultadoTrava<T>> {
     let pegou = false
     try {
       pegou = await this.adquirir(nome, duracaoMs)
     } catch (e) {
-      this.logger.warn(`não foi possível obter a trava "${nome}" — rotina não executada: ${String(e)}`)
+      this.logger.warn(
+        `não foi possível obter a trava "${nome}" — rotina não executada: ${String(e)}`,
+      )
       return { executou: false }
     }
     if (!pegou) return { executou: false }

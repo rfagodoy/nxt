@@ -9,16 +9,18 @@ export interface CustomSection {
   name: string
 }
 
-const STORAGE_KEY      = 'nxt:sections:parceiros'
-const ORDER_KEY        = 'nxt:sections:parceiros:order'
+const STORAGE_KEY = 'nxt:sections:parceiros'
+const ORDER_KEY = 'nxt:sections:parceiros:order'
 const DEFAULT_OPEN_KEY = 'nxt:sections:parceiros:defaultOpen'
-const CHANGE_EVENT     = 'nxt:sections:parceiros:change'
+const CHANGE_EVENT = 'nxt:sections:parceiros:change'
 
 function readStorage(): CustomSection[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     return raw ? (JSON.parse(raw) as CustomSection[]) : []
-  } catch { return [] }
+  } catch {
+    return []
+  }
 }
 
 function writeStorage(sections: CustomSection[]) {
@@ -29,7 +31,9 @@ function readOrder(): string[] {
   try {
     const raw = localStorage.getItem(ORDER_KEY)
     return raw ? (JSON.parse(raw) as string[]) : []
-  } catch { return [] }
+  } catch {
+    return []
+  }
 }
 
 function writeOrder(order: string[]) {
@@ -40,7 +44,9 @@ function readDefaultOpen(): Record<string, boolean> {
   try {
     const raw = localStorage.getItem(DEFAULT_OPEN_KEY)
     return raw ? (JSON.parse(raw) as Record<string, boolean>) : {}
-  } catch { return {} }
+  } catch {
+    return {}
+  }
 }
 
 function writeDefaultOpen(map: Record<string, boolean>) {
@@ -48,12 +54,12 @@ function writeDefaultOpen(map: Record<string, boolean>) {
 }
 
 export function usePartnerSections() {
-  const ref      = useRef<CustomSection[]>([])
+  const ref = useRef<CustomSection[]>([])
   const orderRef = useRef<string[]>([])
-  const [sections,           setSectionsState]          = useState<CustomSection[]>([])
-  const [sectionOrder,       setSectionOrder]           = useState<string[]>([])
+  const [sections, setSectionsState] = useState<CustomSection[]>([])
+  const [sectionOrder, setSectionOrder] = useState<string[]>([])
   const [sectionDefaultOpen, setSectionDefaultOpenState] = useState<Record<string, boolean>>({})
-  const [loaded,             setLoaded]                 = useState(false)
+  const [loaded, setLoaded] = useState(false)
 
   const commit = useCallback((next: CustomSection[]) => {
     ref.current = next
@@ -70,10 +76,10 @@ export function usePartnerSections() {
   }, [])
 
   useEffect(() => {
-    const initial        = readStorage()
-    const initialOrder   = readOrder()
+    const initial = readStorage()
+    const initialOrder = readOrder()
     const initialDefOpen = readDefaultOpen()
-    ref.current      = initial
+    ref.current = initial
     orderRef.current = initialOrder
     setSectionsState(initial)
     setSectionOrder(initialOrder)
@@ -84,10 +90,10 @@ export function usePartnerSections() {
     void hydrateSetting(DEFAULT_OPEN_KEY, CHANGE_EVENT)
 
     const handler = () => {
-      const fresh        = readStorage()
-      const freshOrder   = readOrder()
+      const fresh = readStorage()
+      const freshOrder = readOrder()
       const freshDefOpen = readDefaultOpen()
-      ref.current      = fresh
+      ref.current = fresh
       orderRef.current = freshOrder
       setSectionsState(fresh)
       setSectionOrder(freshOrder)
@@ -97,22 +103,34 @@ export function usePartnerSections() {
     return () => window.removeEventListener(CHANGE_EVENT, handler)
   }, [])
 
-  const addSection = useCallback((s: CustomSection) => {
-    commit([...ref.current, s])
-    commitOrder([...orderRef.current, s.id])
-  }, [commit, commitOrder])
+  const addSection = useCallback(
+    (s: CustomSection) => {
+      commit([...ref.current, s])
+      commitOrder([...orderRef.current, s.id])
+    },
+    [commit, commitOrder],
+  )
 
-  const removeSection = useCallback((id: string) => {
-    commit(ref.current.filter(s => s.id !== id))
-    commitOrder(orderRef.current.filter(oid => oid !== id))
-  }, [commit, commitOrder])
+  const removeSection = useCallback(
+    (id: string) => {
+      commit(ref.current.filter((s) => s.id !== id))
+      commitOrder(orderRef.current.filter((oid) => oid !== id))
+    },
+    [commit, commitOrder],
+  )
 
-  const updateSection = useCallback((id: string, updated: CustomSection) =>
-    commit(ref.current.map(s => s.id === id ? updated : s)), [commit])
+  const updateSection = useCallback(
+    (id: string, updated: CustomSection) =>
+      commit(ref.current.map((s) => (s.id === id ? updated : s))),
+    [commit],
+  )
 
-  const reorderSections = useCallback((order: string[]) => {
-    commitOrder(order)
-  }, [commitOrder])
+  const reorderSections = useCallback(
+    (order: string[]) => {
+      commitOrder(order)
+    },
+    [commitOrder],
+  )
 
   const setSectionDefaultOpen = useCallback((id: string, isOpen: boolean) => {
     const next = { ...readDefaultOpen(), [id]: isOpen }
@@ -122,7 +140,14 @@ export function usePartnerSections() {
   }, [])
 
   return {
-    sections, sectionOrder, sectionDefaultOpen, loaded,
-    addSection, removeSection, updateSection, reorderSections, setSectionDefaultOpen,
+    sections,
+    sectionOrder,
+    sectionDefaultOpen,
+    loaded,
+    addSection,
+    removeSection,
+    updateSection,
+    reorderSections,
+    setSectionDefaultOpen,
   }
 }

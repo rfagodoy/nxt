@@ -45,13 +45,22 @@ export interface EffectPlanItem {
  *   O processo interno ter sido cancelado não desfaz um acordo assinado, e quem
  *   cancela pode não saber que o contrato andou.
  */
-export function planContractCreate(snap: ContractSnapshot): { requerConfirmacao: boolean; aviso?: string } {
+export function planContractCreate(snap: ContractSnapshot): {
+  requerConfirmacao: boolean
+  aviso?: string
+} {
   const situacao = normalizeSituacao(snap.situacao)
   if (RASCUNHO_DE_CONTRATO.has(situacao) && !snap.temMovimento) return { requerConfirmacao: false }
   if (snap.temMovimento) {
-    return { requerConfirmacao: true, aviso: 'O contrato já tem aditivo, lançamento ou documento registrado.' }
+    return {
+      requerConfirmacao: true,
+      aviso: 'O contrato já tem aditivo, lançamento ou documento registrado.',
+    }
   }
-  return { requerConfirmacao: true, aviso: `O contrato está ${situacao === 'VIGENTE' ? 'VIGENTE' : `com situação ${situacao}`} e pode ter efeito para terceiros.` }
+  return {
+    requerConfirmacao: true,
+    aviso: `O contrato está ${situacao === 'VIGENTE' ? 'VIGENTE' : `com situação ${situacao}`} e pode ter efeito para terceiros.`,
+  }
 }
 
 /** Descrição humana do que a reversão fará — é o texto que a pessoa lê antes de
@@ -62,9 +71,12 @@ export function describeRevert(kind: EffectKind, entityType: EntityType, rotulo:
       return entityType === 'CONTRACT'
         ? `Contrato ${rotulo} passa a Cancelado`
         : `Parceiro ${rotulo} permanece como está (criação de parceiro não é revertida)`
-    case 'ADITIVO':   return `Aditivo lançado no contrato ${rotulo} volta para Rascunho (deixa de valer)`
-    case 'DISTRATO':  return `Encerramento do contrato ${rotulo} é revertido (volta à situação anterior)`
-    case 'ACTIVATE':  return `Parceiro ${rotulo} volta ao status anterior à ativação`
+    case 'ADITIVO':
+      return `Aditivo lançado no contrato ${rotulo} volta para Rascunho (deixa de valer)`
+    case 'DISTRATO':
+      return `Encerramento do contrato ${rotulo} é revertido (volta à situação anterior)`
+    case 'ACTIVATE':
+      return `Parceiro ${rotulo} volta ao status anterior à ativação`
   }
 }
 
@@ -72,10 +84,15 @@ export function describeRevert(kind: EffectKind, entityType: EntityType, rotulo:
 export function describeRestore(kind: EffectKind, entityType: EntityType, rotulo: string): string {
   switch (kind) {
     case 'CREATE':
-      return entityType === 'CONTRACT' ? `Contrato ${rotulo} volta à situação anterior ao cancelamento` : `Parceiro ${rotulo} permanece como está`
-    case 'ADITIVO':   return `Aditivo do contrato ${rotulo} volta a valer (Ativo)`
-    case 'DISTRATO':  return `Encerramento do contrato ${rotulo} volta a valer`
-    case 'ACTIVATE':  return `Parceiro ${rotulo} volta a Ativo`
+      return entityType === 'CONTRACT'
+        ? `Contrato ${rotulo} volta à situação anterior ao cancelamento`
+        : `Parceiro ${rotulo} permanece como está`
+    case 'ADITIVO':
+      return `Aditivo do contrato ${rotulo} volta a valer (Ativo)`
+    case 'DISTRATO':
+      return `Encerramento do contrato ${rotulo} volta a valer`
+    case 'ACTIVATE':
+      return `Parceiro ${rotulo} volta a Ativo`
   }
 }
 
@@ -87,7 +104,10 @@ export function describeRestore(kind: EffectKind, entityType: EntityType, rotulo
  * decisão mais recente e legítima, e ninguém saberia. Quando diverge, a reabertura
  * recusa e diz o que mudou.
  */
-export function isUntouched(estadoAtual: string | undefined, estadoDeixado: string | undefined): boolean {
+export function isUntouched(
+  estadoAtual: string | undefined,
+  estadoDeixado: string | undefined,
+): boolean {
   if (!estadoDeixado) return true // cancelamento antigo, sem foto: nada a conferir
   return estadoAtual === estadoDeixado
 }

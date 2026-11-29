@@ -8,7 +8,11 @@
  */
 export type AoSair = 'gravar' | 'perguntar' | 'nada'
 
-export function aoSairDoEditor(s: { somenteLeitura: boolean; ativo: boolean; sujo: boolean }): AoSair {
+export function aoSairDoEditor(s: {
+  somenteLeitura: boolean
+  ativo: boolean
+  sujo: boolean
+}): AoSair {
   if (s.somenteLeitura || !s.sujo) return 'nada'
   return s.ativo ? 'perguntar' : 'gravar'
 }
@@ -17,7 +21,10 @@ export function aoSairDoEditor(s: { somenteLeitura: boolean; ativo: boolean; suj
  *  na mesma aba (o único caso em que o editor sai de tela e pode perguntar antes). */
 export type CliqueEmLink = {
   button: number
-  ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; altKey: boolean
+  ctrlKey: boolean
+  metaKey: boolean
+  shiftKey: boolean
+  altKey: boolean
   defaultPrevented: boolean
   href: string
   target: string
@@ -27,12 +34,22 @@ export type CliqueEmLink = {
 /** Caminho interno (com busca e âncora) para onde o clique levaria, ou null quando o
  *  clique não tira a pessoa do editor nesta aba: outro site, nova aba, download, âncora
  *  na mesma página ou clique que outro código já tratou. */
-export function destinoInterno(c: CliqueEmLink, origem: string, caminhoAtual?: string): string | null {
-  if (c.defaultPrevented || c.button !== 0 || c.ctrlKey || c.metaKey || c.shiftKey || c.altKey) return null
+export function destinoInterno(
+  c: CliqueEmLink,
+  origem: string,
+  caminhoAtual?: string,
+): string | null {
+  if (c.defaultPrevented || c.button !== 0 || c.ctrlKey || c.metaKey || c.shiftKey || c.altKey)
+    return null
   if (c.download || (c.target && c.target !== '_self')) return null
   let url: URL
-  try { url = new URL(c.href, origem) } catch { return null }
+  try {
+    url = new URL(c.href, origem)
+  } catch {
+    return null
+  }
   if (url.origin !== origem) return null
-  if (caminhoAtual !== undefined && url.pathname === caminhoAtual && url.search === '' && url.hash) return null
+  if (caminhoAtual !== undefined && url.pathname === caminhoAtual && url.search === '' && url.hash)
+    return null
   return url.pathname + url.search + url.hash
 }

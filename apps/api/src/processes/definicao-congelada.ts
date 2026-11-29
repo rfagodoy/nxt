@@ -14,13 +14,20 @@ type FormSchema = { steps?: StepFormSchema[] } | null
  */
 export async function formSchemaDaInstancia(
   prisma: PrismaService,
-  inst: { definitionVersion: number | null; processDefinition: { id: string; formSchema: unknown } },
+  inst: {
+    definitionVersion: number | null
+    processDefinition: { id: string; formSchema: unknown }
+  },
 ): Promise<FormSchema> {
   if (inst.definitionVersion != null) {
     const retrato = await prisma.processDefinitionVersion.findFirst({
-      where:   { processId: inst.processDefinition.id, version: inst.definitionVersion, reason: 'ATIVACAO' },
+      where: {
+        processId: inst.processDefinition.id,
+        version: inst.definitionVersion,
+        reason: 'ATIVACAO',
+      },
       orderBy: { createdAt: 'desc' },
-      select:  { formSchema: true },
+      select: { formSchema: true },
     })
     if (retrato?.formSchema) return retrato.formSchema as unknown as FormSchema
   }

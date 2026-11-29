@@ -19,7 +19,11 @@ export interface TarefasParams {
   reavisoDias: number
 }
 
-export const DEFAULT_TAREFAS: TarefasParams = { enabled: true, antecedenciaHoras: 24, reavisoDias: 1 }
+export const DEFAULT_TAREFAS: TarefasParams = {
+  enabled: true,
+  antecedenciaHoras: 24,
+  reavisoDias: 1,
+}
 
 /** Envio por e-mail dos avisos. O canal só existe se o servidor tiver SMTP
  *  configurado (MAIL_HOST); estes campos dizem COMO usá-lo quando existe. */
@@ -54,7 +58,9 @@ export function contratosEmailParams(value: unknown): ContratosEmailParams {
   if (!v || typeof v !== 'object') return DEFAULT_CONTRATOS_EMAIL
   return {
     enabled: v.enabled ?? DEFAULT_CONTRATOS_EMAIL.enabled,
-    destinatarios: Array.isArray(v.destinatarios) ? [...new Set(v.destinatarios.filter((s) => typeof s === 'string' && s))] : [],
+    destinatarios: Array.isArray(v.destinatarios)
+      ? [...new Set(v.destinatarios.filter((s) => typeof s === 'string' && s))]
+      : [],
   }
 }
 
@@ -83,7 +89,8 @@ export function tarefasParams(value: unknown): TarefasParams {
   const reaviso = Number(v.reavisoDias)
   return {
     enabled: v.enabled ?? DEFAULT_TAREFAS.enabled,
-    antecedenciaHoras: Number.isFinite(horas) && horas > 0 ? horas : DEFAULT_TAREFAS.antecedenciaHoras,
+    antecedenciaHoras:
+      Number.isFinite(horas) && horas > 0 ? horas : DEFAULT_TAREFAS.antecedenciaHoras,
     // 0 é válido aqui (desliga o reaviso); só negativo/lixo cai no padrão
     reavisoDias: Number.isFinite(reaviso) && reaviso >= 0 ? reaviso : DEFAULT_TAREFAS.reavisoDias,
   }

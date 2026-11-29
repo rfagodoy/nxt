@@ -8,8 +8,14 @@ import { CATALOGO, type GrupoPaleta, type ItemCatalogo } from './catalogo'
 import { caixaDaForma } from './formas-do-canvas'
 import { posicaoDoProximo, type Caixa } from './geometria'
 
-const doCatalogo = (grupo: GrupoPaleta, tipo: TipoForma, variante?: VarianteForma): ItemCatalogo => {
-  const item = CATALOGO[grupo].find((i) => i.tipo === tipo && (variante === undefined || i.variante === variante))
+const doCatalogo = (
+  grupo: GrupoPaleta,
+  tipo: TipoForma,
+  variante?: VarianteForma,
+): ItemCatalogo => {
+  const item = CATALOGO[grupo].find(
+    (i) => i.tipo === tipo && (variante === undefined || i.variante === variante),
+  )
   if (!item) throw new Error(`Item do catálogo ausente: ${grupo}/${tipo}/${variante ?? ''}`)
   return item
 }
@@ -17,7 +23,11 @@ const doCatalogo = (grupo: GrupoPaleta, tipo: TipoForma, variante?: VarianteForm
 /** Os grupos da coluna (um separador entre eles): Tarefa de usuário, Escolha, Ao mesmo
  *  tempo │ Fim. */
 export const PROXIMOS: ReadonlyArray<ReadonlyArray<ItemCatalogo>> = [
-  [doCatalogo('tarefa', 'userTask', 'usuario'), doCatalogo('escolha', 'exclusiveGateway'), doCatalogo('paralelo', 'parallelGateway')],
+  [
+    doCatalogo('tarefa', 'userTask', 'usuario'),
+    doCatalogo('escolha', 'exclusiveGateway'),
+    doCatalogo('paralelo', 'parallelGateway'),
+  ],
   [doCatalogo('fim', 'end', 'simples')],
 ]
 
@@ -25,8 +35,17 @@ type NoDoDesenho = { id: string; type: string; name?: string }
 
 /** A caixa de uma forma como o canvas a desenha: o tamanho gravado (tarefa/subprocesso
  *  redimensionado) ou o que o layout reserva. */
-export function caixaReal(n: NoDoDesenho, pos: { x: number; y: number }, tamanhos: LayoutDesenho['tamanhos']): Caixa {
-  const { w, h } = caixaDaForma(n.id, n.type, nodeSize({ id: n.id, type: n.type as FlowNodeType, name: n.name }, 0, 0), tamanhos)
+export function caixaReal(
+  n: NoDoDesenho,
+  pos: { x: number; y: number },
+  tamanhos: LayoutDesenho['tamanhos'],
+): Caixa {
+  const { w, h } = caixaDaForma(
+    n.id,
+    n.type,
+    nodeSize({ id: n.id, type: n.type as FlowNodeType, name: n.name }, 0, 0),
+    tamanhos,
+  )
   return { id: n.id, x: pos.x, y: pos.y, largura: w, altura: h }
 }
 
@@ -39,7 +58,9 @@ export function lugarDoProximo(
   posicoes: Record<string, { x: number; y: number }>,
   tamanhos: LayoutDesenho['tamanhos'],
 ): { x: number; y: number } | null {
-  const ocupadas = nos.filter((n) => posicoes[n.id]).map((n) => caixaReal(n, posicoes[n.id], tamanhos))
+  const ocupadas = nos
+    .filter((n) => posicoes[n.id])
+    .map((n) => caixaReal(n, posicoes[n.id], tamanhos))
   const base = ocupadas.find((c) => c.id === baseId)
   if (!base) return null
   const { w, h } = nodeSize({ id: 'nova', type: nova.tipo as FlowNodeType, name: nova.nome }, 0, 0)

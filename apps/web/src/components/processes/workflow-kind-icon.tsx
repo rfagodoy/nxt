@@ -1,4 +1,11 @@
-import { FileSignature, FilePlus2, FileX2, Handshake, Workflow, type LucideIcon } from 'lucide-react'
+import {
+  FileSignature,
+  FilePlus2,
+  FileX2,
+  Handshake,
+  Workflow,
+  type LucideIcon,
+} from 'lucide-react'
 
 /* ─── Ícone por TIPO de workflow ──────────────────────────────────────────────
    Uma decisão só, num lugar só. Antes cada tela escolhia um glifo por conta e o
@@ -30,7 +37,13 @@ export function workflowKindIcon(kind?: string | null): LucideIcon {
   return (kind && POR_TIPO[kind]) || Workflow
 }
 
-export function WorkflowKindIcon({ kind, className }: { kind?: string | null; className?: string }) {
+export function WorkflowKindIcon({
+  kind,
+  className,
+}: {
+  kind?: string | null
+  className?: string
+}) {
   const Icon = workflowKindIcon(kind)
   return <Icon className={className} />
 }

@@ -15,15 +15,7 @@
      CONCLUSÃO (status `incomplete`). É o que permite desenhar atividade fora do
      caminho do fim — ela executa, mas não é ela que termina o processo. */
 
-import type {
-  WfEdge,
-  WfEffect,
-  WfGraph,
-  WfNode,
-  WfRunResult,
-  WfRuntime,
-  WfState,
-} from './types'
+import type { WfEdge, WfEffect, WfGraph, WfNode, WfRunResult, WfRuntime, WfState } from './types'
 import { evalCondition } from './conditions'
 import { SUFIXO_REENCONTRO } from './blocos'
 
@@ -33,8 +25,13 @@ export class WfError extends Error {}
  *  foi excluído a pedido do PO, 04/10/2026): o processo PARA. Erro próprio para o backend
  *  recusar a conclusão da tarefa com uma mensagem humana — e não confundir com defeito. */
 export class WfSemCaminho extends WfError {
-  constructor(readonly gatewayId: string, readonly pergunta?: string) {
-    super(`Nenhum caminho da escolha ${pergunta?.trim() ? `“${pergunta.trim()}”` : 'deste processo'} serviu para os dados atuais, e ela não tem como seguir. Procure um administrador do sistema para revisar as condições do workflow.`)
+  constructor(
+    readonly gatewayId: string,
+    readonly pergunta?: string,
+  ) {
+    super(
+      `Nenhum caminho da escolha ${pergunta?.trim() ? `“${pergunta.trim()}”` : 'deste processo'} serviu para os dados atuais, e ela não tem como seguir. Procure um administrador do sistema para revisar as condições do workflow.`,
+    )
     this.name = 'WfSemCaminho'
   }
 }
@@ -144,7 +141,9 @@ function propagate(
       }
 
       case 'exclusiveGateway': {
-        const chosen = saidasDaEscolha(graph, nodeId, () => pickExclusive(node, outgoing(graph, nodeId), state.variables))
+        const chosen = saidasDaEscolha(graph, nodeId, () =>
+          pickExclusive(node, outgoing(graph, nodeId), state.variables),
+        )
         if (chosen) queue.push(chosen.to)
         break
       }
@@ -164,7 +163,9 @@ function propagate(
           break
         }
         // SAÍDA: ativa todo caminho que serve e diz ao reencontro quantos esperar
-        const ativas = saidasDaEscolha(graph, nodeId, () => pickInclusive(node, outgoing(graph, nodeId), state.variables))
+        const ativas = saidasDaEscolha(graph, nodeId, () =>
+          pickInclusive(node, outgoing(graph, nodeId), state.variables),
+        )
         if (!ativas) break
         const reencontro = nodeId + SUFIXO_REENCONTRO
         if (graph.nodes[reencontro]) {
@@ -274,7 +275,13 @@ export function completeToken(
   // remove o token que descansava e propaga a partir das saídas do nó
   state.tokens.splice(idx, 1)
   const effects: WfEffect[] = []
-  propagate(graph, state, outgoing(graph, token.nodeId).map((e) => e.to), rt, effects)
+  propagate(
+    graph,
+    state,
+    outgoing(graph, token.nodeId).map((e) => e.to),
+    rt,
+    effects,
+  )
   return { state, effects }
 }
 
@@ -325,7 +332,9 @@ export function returnTargets(graph: WfGraph, state: WfState, tokenId: string): 
   const clean = new Set<string>()
   const blocked = new Map<string, string>()
   const seen = new Set<string>()
-  const queue: Array<{ id: string; crossed: boolean; blocker?: string }> = [{ id: token.nodeId, crossed: false }]
+  const queue: Array<{ id: string; crossed: boolean; blocker?: string }> = [
+    { id: token.nodeId, crossed: false },
+  ]
 
   while (queue.length > 0) {
     const cur = queue.shift() as { id: string; crossed: boolean; blocker?: string }
@@ -340,20 +349,26 @@ export function returnTargets(graph: WfGraph, state: WfState, tokenId: string): 
       const crossed = cur.crossed || crossingBlocked(p)
       const blocker = crossingBlocked(p) ? (p.name ?? p.id) : cur.blocker
       if (p.type === 'userTask' && p.id !== token.nodeId) {
-        if (crossed) { if (!blocked.has(p.id)) blocked.set(p.id, blocker as string) }
-        else clean.add(p.id)
+        if (crossed) {
+          if (!blocked.has(p.id)) blocked.set(p.id, blocker as string)
+        } else clean.add(p.id)
       }
       queue.push({ id: p.id, crossed, blocker })
     }
   }
 
   const out: WfReturnTarget[] = []
-  for (const id of clean) if (!blocked.has(id)) out.push({ nodeId: id, name: graph.nodes[id]?.name })
-  for (const [id, blocker] of blocked) out.push({ nodeId: id, name: graph.nodes[id]?.name, blockedBy: blocker })
+  for (const id of clean)
+    if (!blocked.has(id)) out.push({ nodeId: id, name: graph.nodes[id]?.name })
+  for (const [id, blocker] of blocked)
+    out.push({ nodeId: id, name: graph.nodes[id]?.name, blockedBy: blocker })
   /* Linha paralela só devolve dentro dela (PO, 08/11/2026): devolver para o que leva ao Fim
      cancelaria a linha principal. */
   const naLinha = !alcancaFim(graph, token.nodeId)
-  return aplicarPolitica(naLinha ? out.filter((t) => !alcancaFim(graph, t.nodeId)) : out, graph.nodes[token.nodeId])
+  return aplicarPolitica(
+    naLinha ? out.filter((t) => !alcancaFim(graph, t.nodeId)) : out,
+    graph.nodes[token.nodeId],
+  )
 }
 
 /** Aplica a política de devolução configurada na atividade de ORIGEM (de onde se volta).
@@ -408,13 +423,16 @@ export function returnToken(
 
   const target = graph.nodes[targetNodeId]
   if (!target) throw new WfError(`Etapa "${targetNodeId}" não existe no grafo`)
-  if (target.type !== 'userTask') throw new WfError('Só é possível devolver para uma atividade humana')
+  if (target.type !== 'userTask')
+    throw new WfError('Só é possível devolver para uma atividade humana')
 
   const allowed = returnTargets(graph, prev, tokenId)
   const chosen = allowed.find((t) => t.nodeId === targetNodeId)
   if (!chosen) throw new WfError('Etapa não é anterior a esta no fluxo')
   if (chosen.blockedBy) {
-    throw new WfError(`Não é possível devolver: a ação automática "${chosen.blockedBy}" já foi executada e seria refeita`)
+    throw new WfError(
+      `Não é possível devolver: a ação automática "${chosen.blockedBy}" já foi executada e seria refeita`,
+    )
   }
 
   const state: WfState = structuredClone(prev)

@@ -18,7 +18,7 @@ describe('evalCondition', () => {
 
   it('número↔string permissivo (valor vem do form como texto)', () => {
     expect(evalCondition('valor > 100000', { valor: '150000' })).toBe(true)
-    expect(evalCondition("valor == 100", { valor: '100' })).toBe(true)
+    expect(evalCondition('valor == 100', { valor: '100' })).toBe(true)
   })
 
   it('igualdade de string', () => {
@@ -34,8 +34,12 @@ describe('evalCondition', () => {
   })
 
   it('&& || com precedência e curto-circuito', () => {
-    expect(evalCondition("valor > 100000 && tipo == 'aditivo'", { valor: 150000, tipo: 'aditivo' })).toBe(true)
-    expect(evalCondition("valor > 100000 && tipo == 'aditivo'", { valor: 150000, tipo: 'x' })).toBe(false)
+    expect(
+      evalCondition("valor > 100000 && tipo == 'aditivo'", { valor: 150000, tipo: 'aditivo' }),
+    ).toBe(true)
+    expect(evalCondition("valor > 100000 && tipo == 'aditivo'", { valor: 150000, tipo: 'x' })).toBe(
+      false,
+    )
     expect(evalCondition('a || b', { a: false, b: true })).toBe(true)
     // curto-circuito: b indefinido não quebra
     expect(evalCondition('a || b > 5', { a: true })).toBe(true)

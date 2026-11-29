@@ -3,15 +3,36 @@ import type { DesenhoV2, FormaDesenho } from '@nxt/types'
 import { LAYOUT_PADRAO } from '@nxt/workflow-core'
 import { RAIA_ROTULO_W, apagarForma } from '@/lib/desenho-bpmn'
 import {
-  adicionarFase, adicionarPiscinaExterna, apagarMensagem, atualizarPiscinaExterna, larguraDaPiscina, layoutDe, ligarMensagem,
-  mudarOrientacao, podeLigarMensagem, prazoDaFase, redimensionarFase, redimensionarForma, removerFase, removerPiscinaExterna,
-  renomearFase, rotularMensagem, pontasDaMensagem, religarMensagem,
+  adicionarFase,
+  adicionarPiscinaExterna,
+  apagarMensagem,
+  atualizarPiscinaExterna,
+  larguraDaPiscina,
+  layoutDe,
+  ligarMensagem,
+  mudarOrientacao,
+  podeLigarMensagem,
+  prazoDaFase,
+  redimensionarFase,
+  redimensionarForma,
+  removerFase,
+  removerPiscinaExterna,
+  renomearFase,
+  rotularMensagem,
+  pontasDaMensagem,
+  religarMensagem,
 } from './layout'
 
-const forma = (id: string, tipo: string): FormaDesenho => ({ id, tipo } as FormaDesenho)
+const forma = (id: string, tipo: string): FormaDesenho => ({ id, tipo }) as FormaDesenho
 const doc = (): DesenhoV2 => ({
   versao: 2,
-  formas: [forma('ini', 'start'), forma('a1', 'userTask'), forma('a2', 'serviceTask'), forma('g', 'exclusive'), forma('fim', 'end')],
+  formas: [
+    forma('ini', 'start'),
+    forma('a1', 'userTask'),
+    forma('a2', 'serviceTask'),
+    forma('g', 'exclusive'),
+    forma('fim', 'end'),
+  ],
   setas: [{ id: 's1', de: 'ini', para: 'a1' }],
   posicoes: {},
   raias: [],
@@ -48,7 +69,10 @@ describe('layoutDe e orientação', () => {
 describe('fases', () => {
   it('sem fases cria "Fase 1" ocupando a área das formas (raia menos o rótulo) e a "Nova fase"', () => {
     const d = adicionarFase(doc(), { gerarId: ids })
-    expect(layoutDe(d).fases.map((f) => [f.nome, f.largura])).toEqual([['Fase 1', 1280 - RAIA_ROTULO_W], ['Nova fase', 320]])
+    expect(layoutDe(d).fases.map((f) => [f.nome, f.largura])).toEqual([
+      ['Fase 1', 1280 - RAIA_ROTULO_W],
+      ['Nova fase', 320],
+    ])
     expect(layoutDe(d).larguraPiscina).toBeUndefined()
     const l = larguraDaPiscina(doc(), 1600)
     expect(layoutDe(adicionarFase(l, { gerarId: ids })).fases[0].largura).toBe(1600 - RAIA_ROTULO_W)
@@ -92,13 +116,18 @@ describe('fases', () => {
 
 describe('piscinas externas', () => {
   it('adicionar usa os valores padrão', () => {
-    expect(layoutDe(comExterna()).piscinasExternas).toEqual([{ id: 'ext1', nome: 'Participante externo', altura: 96, quem: 'contratada', canal: 'portal' }])
+    expect(layoutDe(comExterna()).piscinasExternas).toEqual([
+      { id: 'ext1', nome: 'Participante externo', altura: 96, quem: 'contratada', canal: 'portal' },
+    ])
   })
   it('atualizar muda campos; sem mudança devolve o mesmo d', () => {
     const d = comExterna()
     expect(atualizarPiscinaExterna(d, 'ext1', { canal: 'portal' })).toBe(d)
     expect(atualizarPiscinaExterna(d, 'x', { canal: 'email' })).toBe(d)
-    expect(layoutDe(atualizarPiscinaExterna(d, 'ext1', { canal: 'email', nome: 'Órgão' })).piscinasExternas[0]).toMatchObject({ canal: 'email', nome: 'Órgão' })
+    expect(
+      layoutDe(atualizarPiscinaExterna(d, 'ext1', { canal: 'email', nome: 'Órgão' }))
+        .piscinasExternas[0],
+    ).toMatchObject({ canal: 'email', nome: 'Órgão' })
   })
   it('removerPiscinaExterna leva os fluxos dela', () => {
     let d = ligarMensagem(comExterna(), 'a1', 'ext1', () => 'm1')
@@ -115,10 +144,13 @@ describe('piscinas externas', () => {
 describe('fluxos de mensagem', () => {
   it('podeLigarMensagem recusa com as frases exatas', () => {
     const d = ligarMensagem(comExterna(), 'a1', 'ext1', () => 'm1')
-    const piscinas = 'Fluxo de mensagem liga piscinas diferentes. Dentro da mesma piscina, use Sequência.'
+    const piscinas =
+      'Fluxo de mensagem liga piscinas diferentes. Dentro da mesma piscina, use Sequência.'
     expect(podeLigarMensagem(d, 'a1', 'a1')).toBe(piscinas)
     expect(podeLigarMensagem(d, 'a1', 'a2')).toBe(piscinas)
-    expect(podeLigarMensagem(d, 'a1', 'ext1')).toBe('Já existe um fluxo de mensagem entre esses dois.')
+    expect(podeLigarMensagem(d, 'a1', 'ext1')).toBe(
+      'Já existe um fluxo de mensagem entre esses dois.',
+    )
     expect(podeLigarMensagem(d, 'ext1', 'a1')).toBeNull()
     expect(podeLigarMensagem(d, 'a2', 'ext1')).toBeNull()
   })
@@ -144,8 +176,13 @@ describe('fluxos de mensagem', () => {
 describe('tamanhos', () => {
   it('redimensionarForma: mínimo 128x64, na grade, só tipos que aceitam', () => {
     const d = doc()
-    expect(layoutDe(redimensionarForma(d, 'a1', { largura: 10, altura: 10 })).tamanhos.a1).toEqual({ largura: 128, altura: 64 })
-    expect(layoutDe(redimensionarForma(d, 'a2', { largura: 205, altura: 100 })).tamanhos.a2).toEqual({ largura: 208, altura: 96 })
+    expect(layoutDe(redimensionarForma(d, 'a1', { largura: 10, altura: 10 })).tamanhos.a1).toEqual({
+      largura: 128,
+      altura: 64,
+    })
+    expect(
+      layoutDe(redimensionarForma(d, 'a2', { largura: 205, altura: 100 })).tamanhos.a2,
+    ).toEqual({ largura: 208, altura: 96 })
     expect(redimensionarForma(d, 'g', { largura: 300, altura: 300 })).toBe(d)
     expect(redimensionarForma(d, 'nada', { largura: 300, altura: 300 })).toBe(d)
     const r = redimensionarForma(d, 'a1', { largura: 192, altura: 96 })
@@ -153,7 +190,9 @@ describe('tamanhos', () => {
   })
   it('subProcess é redimensionável', () => {
     const d = { ...doc(), formas: [forma('sp', 'subProcess')] }
-    expect(layoutDe(redimensionarForma(d, 'sp', { largura: 400, altura: 200 })).tamanhos.sp).toEqual({ largura: 400, altura: 208 })
+    expect(
+      layoutDe(redimensionarForma(d, 'sp', { largura: 400, altura: 200 })).tamanhos.sp,
+    ).toEqual({ largura: 400, altura: 208 })
   })
   it('larguraDaPiscina: mínimo 640, na grade', () => {
     const d = doc()
@@ -181,7 +220,11 @@ describe('apagarForma com o layout', () => {
     expect(apagarForma(d, 'fim2').formas.map((f) => f.id)).not.toContain('fim2')
   })
   it('apagarForma apaga um Início quando há outro (a seta dele vai junto)', () => {
-    const d = { ...doc(), formas: [...doc().formas, forma('ini2', 'start')], setas: [...doc().setas, { id: 'sx', de: 'ini2', para: 'a1' }] }
+    const d = {
+      ...doc(),
+      formas: [...doc().formas, forma('ini2', 'start')],
+      setas: [...doc().setas, { id: 'sx', de: 'ini2', para: 'a1' }],
+    }
     const r = apagarForma(d, 'ini2')
     expect(r.formas.map((f) => f.id)).not.toContain('ini2')
     expect(r.setas.map((s) => s.id)).not.toContain('sx')
@@ -198,7 +241,12 @@ describe('pontas livres do fluxo de mensagem', () => {
   const d = ligarMensagem(comExterna(), 'a1', 'ext1', () => 'm1')
   it('grava e tira a ponta; sem mudança devolve o mesmo d', () => {
     const r = pontasDaMensagem(d, 'm1', { saida: { lado: 'direita', t: 0.25 } })
-    expect(layoutDe(r).fluxosMensagem[0]).toEqual({ id: 'm1', de: 'a1', para: 'ext1', saida: { lado: 'direita', t: 0.25 } })
+    expect(layoutDe(r).fluxosMensagem[0]).toEqual({
+      id: 'm1',
+      de: 'a1',
+      para: 'ext1',
+      saida: { lado: 'direita', t: 0.25 },
+    })
     expect(pontasDaMensagem(r, 'm1', { saida: { lado: 'direita', t: 0.25 } })).toBe(r)
     const s = pontasDaMensagem(r, 'm1', { saida: null, entrada: null })
     expect(layoutDe(s).fluxosMensagem[0]).toEqual({ id: 'm1', de: 'a1', para: 'ext1' })
@@ -206,7 +254,12 @@ describe('pontas livres do fluxo de mensagem', () => {
   })
   it('religar uma ponta para outra forma, com a ponta solta; recusa o que não pode', () => {
     const r = religarMensagem(d, 'm1', 'de', 'a2', { lado: 'baixo', t: 0.5 })
-    expect(layoutDe(r).fluxosMensagem[0]).toEqual({ id: 'm1', de: 'a2', para: 'ext1', saida: { lado: 'baixo', t: 0.5 } })
+    expect(layoutDe(r).fluxosMensagem[0]).toEqual({
+      id: 'm1',
+      de: 'a2',
+      para: 'ext1',
+      saida: { lado: 'baixo', t: 0.5 },
+    })
     expect(religarMensagem(d, 'm1', 'para', 'a2')).toBe(d) // forma com forma: só sequência
     expect(religarMensagem(d, 'm1', 'de', 'a1')).toBe(d) // a mesma
   })

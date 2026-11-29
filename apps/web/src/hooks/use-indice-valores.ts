@@ -11,18 +11,31 @@ export type IndiceValores = Record<string, Record<string, number>>
 
 export function useIndiceValores() {
   const [valores, setValores] = useState<IndiceValores>({})
-  const ref    = useRef<IndiceValores>({})
+  const ref = useRef<IndiceValores>({})
   const loaded = useRef(false)
   const changeEvent = `${INDICE_VALORES_KEY}:change`
 
-  const apply = useCallback((next: IndiceValores) => { ref.current = next; setValores(next) }, [])
-  const persist = useCallback((next: IndiceValores) => {
-    apply(next); pushSetting(INDICE_VALORES_KEY, next); window.dispatchEvent(new Event(changeEvent))
-  }, [apply, changeEvent])
+  const apply = useCallback((next: IndiceValores) => {
+    ref.current = next
+    setValores(next)
+  }, [])
+  const persist = useCallback(
+    (next: IndiceValores) => {
+      apply(next)
+      pushSetting(INDICE_VALORES_KEY, next)
+      window.dispatchEvent(new Event(changeEvent))
+    },
+    [apply, changeEvent],
+  )
 
   useEffect(() => {
-    if (!loaded.current) { loaded.current = true; apply(cacheRead<IndiceValores>(INDICE_VALORES_KEY, {})) }
-    void pullSetting<IndiceValores>(INDICE_VALORES_KEY).then(r => { if (r) apply(r) })
+    if (!loaded.current) {
+      loaded.current = true
+      apply(cacheRead<IndiceValores>(INDICE_VALORES_KEY, {}))
+    }
+    void pullSetting<IndiceValores>(INDICE_VALORES_KEY).then((r) => {
+      if (r) apply(r)
+    })
     const handler = () => apply(cacheRead<IndiceValores>(INDICE_VALORES_KEY, {}))
     window.addEventListener(changeEvent, handler)
     return () => window.removeEventListener(changeEvent, handler)
@@ -34,16 +47,29 @@ export function useIndiceValores() {
     return typeof val === 'number' && Number.isFinite(val) ? val : null
   }, [])
   /** Série mensal completa de um índice — o formato que @nxt/contracts-core consome. */
-  const serieDe = useCallback((indiceId: string): Record<string, number> => ref.current[indiceId] ?? {}, [])
-  const setValor = useCallback((indiceId: string, yyyymm: string, pct: number) =>
-    persist({ ...ref.current, [indiceId]: { ...(ref.current[indiceId] ?? {}), [yyyymm]: pct } }), [persist])
-  const removeValor = useCallback((indiceId: string, yyyymm: string) => {
-    const cur = { ...(ref.current[indiceId] ?? {}) }; delete cur[yyyymm]
-    persist({ ...ref.current, [indiceId]: cur })
-  }, [persist])
+  const serieDe = useCallback(
+    (indiceId: string): Record<string, number> => ref.current[indiceId] ?? {},
+    [],
+  )
+  const setValor = useCallback(
+    (indiceId: string, yyyymm: string, pct: number) =>
+      persist({ ...ref.current, [indiceId]: { ...(ref.current[indiceId] ?? {}), [yyyymm]: pct } }),
+    [persist],
+  )
+  const removeValor = useCallback(
+    (indiceId: string, yyyymm: string) => {
+      const cur = { ...(ref.current[indiceId] ?? {}) }
+      delete cur[yyyymm]
+      persist({ ...ref.current, [indiceId]: cur })
+    },
+    [persist],
+  )
   /** Mescla vários valores de uma vez (ex.: import do Banco Central). */
-  const mergeMany = useCallback((indiceId: string, map: Record<string, number>) =>
-    persist({ ...ref.current, [indiceId]: { ...(ref.current[indiceId] ?? {}), ...map } }), [persist])
+  const mergeMany = useCallback(
+    (indiceId: string, map: Record<string, number>) =>
+      persist({ ...ref.current, [indiceId]: { ...(ref.current[indiceId] ?? {}), ...map } }),
+    [persist],
+  )
 
   return { valores, get, serieDe, setValor, removeValor, mergeMany }
 }

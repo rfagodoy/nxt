@@ -16,7 +16,9 @@ const ENV_FILE = process.env.NXT_ENV_FILE || join(RAIZ, 'apps', 'api', '.env')
 
 let doArquivo
 if (existsSync(ENV_FILE)) {
-  const line = readFileSync(ENV_FILE, 'utf8').split(/\r?\n/).find((l) => l.startsWith('DATABASE_URL='))
+  const line = readFileSync(ENV_FILE, 'utf8')
+    .split(/\r?\n/)
+    .find((l) => l.startsWith('DATABASE_URL='))
   if (line) doArquivo = line.slice('DATABASE_URL='.length).replace(/^"|"$/g, '')
 }
 
@@ -34,5 +36,7 @@ if (!target) throw new Error('informe o script a rodar')
 /* o alvo é resolvido contra o cwd de QUEM chamou (é o que a pessoa digitou), mas roda
    ancorado na raiz — é de lá que os smokes esperam enxergar o repositório. */
 execFileSync(process.execPath, [resolve(process.cwd(), target), ...process.argv.slice(3)], {
-  stdio: 'inherit', env, cwd: RAIZ,
+  stdio: 'inherit',
+  env,
+  cwd: RAIZ,
 })

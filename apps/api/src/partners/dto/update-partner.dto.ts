@@ -1,4 +1,4 @@
-import { IsOptional, IsString, IsArray, IsObject } from 'class-validator'
+import { IsOptional, IsString, IsArray, IsObject, IsDateString } from 'class-validator'
 import { ApiPropertyOptional } from '@nestjs/swagger'
 
 export class UpdatePartnerDto {
@@ -97,7 +97,10 @@ export class UpdatePartnerDto {
   @IsArray()
   socios?: object[]
 
-  @ApiPropertyOptional({ description: 'Campos personalizados da tela (chave do campo → valor). Gravados JUNTO com o registro e conferidos com as mesmas travas e obrigatórios.' })
+  @ApiPropertyOptional({
+    description:
+      'Campos personalizados da tela (chave do campo → valor). Gravados JUNTO com o registro e conferidos com as mesmas travas e obrigatórios.',
+  })
   @IsOptional()
   @IsObject()
   valoresPersonalizados?: Record<string, string>
@@ -111,4 +114,10 @@ export class UpdatePartnerDto {
   @IsOptional()
   @IsString()
   motivo?: string
+
+  /** Versão que a tela leu (o `updatedAt` do GET). Presente, a gravação só passa se o
+   *  registro ainda estiver nela; senão 409 dizendo quem alterou (B-16). */
+  @IsOptional()
+  @IsDateString()
+  versao?: string
 }

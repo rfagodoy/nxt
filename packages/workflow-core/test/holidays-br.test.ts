@@ -5,7 +5,8 @@ import { easterSunday, nationalHolidaysBR } from '../src/holidays-br'
    consultar ninguém), ele precisa estar certo por conta própria — datas conferidas
    contra o calendário oficial. */
 
-const dia = (h: { date: string; name: string }[], nome: string) => h.find((x) => x.name.startsWith(nome))?.date
+const dia = (h: { date: string; name: string }[], nome: string) =>
+  h.find((x) => x.name.startsWith(nome))?.date
 
 describe('easterSunday', () => {
   it('acerta a Páscoa de anos conhecidos', () => {

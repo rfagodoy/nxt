@@ -1,7 +1,22 @@
 /* Codinomes por MAJOR (docs/versionamento.md): a tag traz em minúsculas, o menu mostra assim. */
 const CODINOMES = [
-  'Ada', 'Boole', 'Codd', 'Dijkstra', 'Engelbart', 'Hopper', 'Jacquard', 'Kilby', 'Leibniz',
-  'McCarthy', 'Neumann', 'Pascal', 'Ritchie', 'Shannon', 'Turing', 'Wirth', 'Zuse',
+  'Ada',
+  'Boole',
+  'Codd',
+  'Dijkstra',
+  'Engelbart',
+  'Hopper',
+  'Jacquard',
+  'Kilby',
+  'Leibniz',
+  'McCarthy',
+  'Neumann',
+  'Pascal',
+  'Ritchie',
+  'Shannon',
+  'Turing',
+  'Wirth',
+  'Zuse',
 ]
 
 const TAG = /^v(\d+\.\d+\.\d+)-([a-z]+)(?:-(\d+)-g([0-9a-f]+))?$/
@@ -12,6 +27,8 @@ export function formatarVersao(bruta: string): string {
   const m = TAG.exec(bruta)
   if (!m) return bruta
   const [, numero, codinome, depois, hash] = m
-  const nome = CODINOMES.find((c) => c.toLowerCase() === codinome) ?? codinome[0].toUpperCase() + codinome.slice(1)
+  const nome =
+    CODINOMES.find((c) => c.toLowerCase() === codinome) ??
+    codinome[0].toUpperCase() + codinome.slice(1)
   return `${numero} — ${nome}` + (depois ? ` (+${depois}, ${hash})` : '')
 }

@@ -27,8 +27,24 @@ export default function EditProcessPage() {
   useEffect(() => {
     void (async () => {
       const p = await apiJson<Proc>(`/api/processes/${id}`)
-      if (!p) { setInitial(null); return }
-      setInitial({ id: p.id, name: p.name, description: p.description, kind: p.kind, status: p.status, bpmnXml: p.bpmnXml, steps: p.formSchema?.steps ?? [], laneOrder: p.formSchema?.laneOrder, graph: p.formSchema?.graph, blocos: p.formSchema?.blocos as FluxoBlocos | undefined, quemInicia: p.formSchema?.quemInicia, desenho: p.formSchema?.desenho })
+      if (!p) {
+        setInitial(null)
+        return
+      }
+      setInitial({
+        id: p.id,
+        name: p.name,
+        description: p.description,
+        kind: p.kind,
+        status: p.status,
+        bpmnXml: p.bpmnXml,
+        steps: p.formSchema?.steps ?? [],
+        laneOrder: p.formSchema?.laneOrder,
+        graph: p.formSchema?.graph,
+        blocos: p.formSchema?.blocos as FluxoBlocos | undefined,
+        quemInicia: p.formSchema?.quemInicia,
+        desenho: p.formSchema?.desenho,
+      })
     })()
   }, [id])
 
@@ -42,7 +58,10 @@ export default function EditProcessPage() {
   if (initial === null) {
     return (
       <div className="space-y-3">
-        <Link href="/workflows" className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
+        <Link
+          href="/workflows"
+          className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+        >
           <ArrowLeft className="h-3.5 w-3.5" /> Workflows
         </Link>
         <p className="text-sm">Processo não encontrado.</p>

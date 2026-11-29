@@ -73,11 +73,11 @@ export interface WfNode {
    *  de texto livre. Mesclado ao grafo na ativação. (Papéis/Responsáveis) */
   executor?: {
     papelId: string
-    entityType: string          // EMPRESA | PARCEIRO | UNIDADE | CONTRATO | ORG
-    mode: 'FIXA' | 'VARIAVEL'    // ignorado quando entityType === ORG
-    entityId?: string           // quando FIXA
-    entityVar?: string          // nome da variável quando VARIAVEL (técnica, legado)
-    stakeholder?: string        // VARIAVEL pelo contrato do processo: papel de stakeholder (ou '@contrato')
+    entityType: string // EMPRESA | PARCEIRO | UNIDADE | CONTRATO | ORG
+    mode: 'FIXA' | 'VARIAVEL' // ignorado quando entityType === ORG
+    entityId?: string // quando FIXA
+    entityVar?: string // nome da variável quando VARIAVEL (técnica, legado)
+    stakeholder?: string // VARIAVEL pelo contrato do processo: papel de stakeholder (ou '@contrato')
   }
 
   /** PARA ONDE esta atividade pode DEVOLVER o processo. Sem isto (padrão), o motor

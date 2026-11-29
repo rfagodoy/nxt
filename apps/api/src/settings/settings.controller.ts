@@ -4,12 +4,12 @@ import { SettingsService } from './settings.service'
 import { PutSettingDto } from './dto/put-setting.dto'
 import { CurrentOrg } from '../auth/current-org.decorator'
 import { CurrentUser, CurrentUserData } from '../auth/current-user.decorator'
+import { pode, regraDaChave } from './regras-das-chaves'
+import { Autenticado } from '../auth/acesso.decorators'
 
-// Chaves de CONFIGURAÇÃO da organização (numeração, motor de notificações/reajuste,
-// tabelas auxiliares, índices) vivem sob este prefixo e só admin pode gravar. As
-// preferências de UI (nxt:columns:/nxt:sections:/nxt:fields:/nxt:views:) ficam de fora
-// — qualquer usuário salva o próprio layout.
-const ORG_CONFIG_PREFIX = 'nxt:settings:'
+// Quem lê e quem grava cada chave: ver `regras-das-chaves.ts` (lista branca).
+const SEM_LEITURA = 'Esta configuração não pode ser lida por aqui.'
+const SEM_GRAVACAO = 'Esta configuração não pode ser alterada por aqui.'
 
 /** Preferências PESSOAIS (ex.: densidade da tela) vivem sob este prefixo e são gravadas
  *  com o id do usuário do TOKEN — nunca de um parâmetro do cliente. Cada um vê só a sua. */
@@ -23,6 +23,7 @@ export function escopoDaChave(key: string, userId: string): string {
 
 @ApiTags('settings')
 @ApiBearerAuth()
+@Autenticado()
 @Controller('settings')
 export class SettingsController {
   constructor(private readonly service: SettingsService) {}
@@ -36,14 +37,20 @@ export class SettingsController {
     @CurrentUser() user: CurrentUserData,
   ) {
     // Organização ('') para as chaves comuns; o usuário do TOKEN para `nxt:me:`.
+    // Chave sem permissão de leitura volta `null` (não 403): a leitura em lote não
+    // pode cair inteira por causa de uma chave.
     const todas = (keys ?? '').split(',').filter(Boolean)
-    const daOrg = todas.filter((k) => !k.startsWith(USER_PREF_PREFIX))
-    const minhas = todas.filter((k) => k.startsWith(USER_PREF_PREFIX))
+    const legiveis = todas.filter((k) => pode(regraDaChave(k).leitura, user.roles))
+    const vazias = Object.fromEntries(todas.map((k) => [k, null]))
+    const daOrg = legiveis.filter((k) => !k.startsWith(USER_PREF_PREFIX))
+    const minhas = legiveis.filter((k) => k.startsWith(USER_PREF_PREFIX))
     const [org, pessoais] = await Promise.all([
       daOrg.length ? this.service.getMany(organizationId, daOrg, '') : {},
-      minhas.length ? this.service.getMany(organizationId, minhas, escopoDaChave(minhas[0], user.sub)) : {},
+      minhas.length
+        ? this.service.getMany(organizationId, minhas, escopoDaChave(minhas[0], user.sub))
+        : {},
     ])
-    return { ...org, ...pessoais }
+    return { ...vazias, ...org, ...pessoais }
   }
 
   @Get(':key')
@@ -53,6 +60,7 @@ export class SettingsController {
     @CurrentOrg() organizationId: string,
     @CurrentUser() user: CurrentUserData,
   ) {
+    if (!pode(regraDaChave(key).leitura, user.roles)) throw new ForbiddenException(SEM_LEITURA)
     return this.service.get(organizationId, key, escopoDaChave(key, user.sub))
   }
 
@@ -64,9 +72,7 @@ export class SettingsController {
     @CurrentOrg() organizationId: string,
     @CurrentUser() user: CurrentUserData,
   ) {
-    if (key.startsWith(ORG_CONFIG_PREFIX) && !user.roles.includes('admin')) {
-      throw new ForbiddenException('Configuração da organização — restrita a administradores')
-    }
+    if (!pode(regraDaChave(key).gravacao, user.roles)) throw new ForbiddenException(SEM_GRAVACAO)
     return this.service.put(organizationId, key, dto.value, escopoDaChave(key, user.sub))
   }
 }

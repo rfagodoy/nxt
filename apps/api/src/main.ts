@@ -5,17 +5,29 @@ import helmet from 'helmet'
 import { json, urlencoded } from 'express'
 import { AppModule } from './app.module'
 import { assertJwtSecret } from './auth/secret'
+import { conferirAmbiente } from './config/ambiente'
 import { PrismaService } from './prisma.service'
 import { assertMigrations } from './database/migrations-guard'
 import { StructuredLogger } from './observability/structured-logger'
+import { semCache } from './observability/sem-cache'
+import { excecaoDeValidacao } from './erros/mensagens-de-validacao'
+import { tokenAntesDoCorpo } from './http/token-antes-do-corpo'
 
 async function bootstrap() {
+  /* Fail-fast de AMBIENTE: todas as variáveis conferidas de uma vez, antes de qualquer
+     módulo tentar usá-las (A-05, D-04). O .env já foi lido pelo ConfigModule.forRoot(),
+     que roda quando o AppModule é importado. */
+  conferirAmbiente()
+
   /* Logger próprio desde o create(): assim TODA linha — inclusive as que o Nest emite
      sozinho no boot e nos erros — sai no mesmo formato. Em produção, JSON de uma linha
      por evento, porque log de produção é lido por ferramenta, não por gente. */
   /* bodyParser: false para configurar os limites à mão logo abaixo — o padrão do
      Express (100 kB) inviabiliza o import de planilha. */
-  const app = await NestFactory.create(AppModule, { logger: new StructuredLogger(), bodyParser: false })
+  const app = await NestFactory.create(AppModule, {
+    logger: new StructuredLogger(),
+    bodyParser: false,
+  })
 
   /* Limite de corpo POR ROTA.
    *
@@ -29,8 +41,11 @@ async function bootstrap() {
    * é esperado; as outras não têm por que receber megabytes.
    *
    * Ordem importa: o parser específico entra ANTES do geral, senão o geral consome o
-   * corpo primeiro e o específico nunca é aplicado. */
-  app.use('/api/import', json({ limit: '12mb' }))
+   * corpo primeiro e o específico nunca é aplicado.
+   *
+   * S-35: no /api/import a assinatura do token é conferida ANTES do parser grande — sem
+   * login, a requisição recebe 401 sem que os 12 MB sejam lidos. */
+  app.use('/api/import', tokenAntesDoCorpo, json({ limit: '12mb' }))
   app.use(json({ limit: '1mb' }))
   app.use(urlencoded({ extended: true, limit: '1mb' }))
 
@@ -54,6 +69,9 @@ async function bootstrap() {
     }),
   )
 
+  // Dado de organização não fica em cache de navegador nem de proxy (E-03).
+  app.use(semCache)
+
   app.setGlobalPrefix('api')
 
   app.useGlobalPipes(
@@ -61,13 +79,13 @@ async function bootstrap() {
       whitelist: true,
       transform: true,
       forbidNonWhitelisted: true,
+      // Frases em português, sem o "must be a string" da biblioteca (F-01).
+      exceptionFactory: excecaoDeValidacao,
     }),
   )
 
-  app.enableCors({
-    origin: process.env.WEB_URL || 'http://localhost:3000',
-    credentials: true,
-  })
+  // Sem CORS: o navegador nunca chama a API (só o servidor do Next, pelo BFF), então
+  // nenhuma origem de navegador precisa de permissão para ler as respostas.
 
   // Swagger só fora de produção: em produção o mapa da API não deve ficar exposto.
   if (docsEnabled) {
@@ -82,10 +100,13 @@ async function bootstrap() {
     SwaggerModule.setup('api/docs', app, document)
   }
 
+  // Só na própria máquina por padrão: a API não é publicada (o nginx publica só o
+  // web) e o IP do cliente só é aceito vindo de loopback. HOST muda isso de propósito.
   const port = process.env.PORT || 3001
-  await app.listen(port)
-  console.log(`Nxt API rodando em http://localhost:${port}`)
-  if (docsEnabled) console.log(`Swagger docs em http://localhost:${port}/api/docs`)
+  const host = process.env.HOST || '127.0.0.1'
+  await app.listen(port, host)
+  console.log(`Nxt API rodando em http://${host}:${port}`)
+  if (docsEnabled) console.log(`Swagger docs em http://${host}:${port}/api/docs`)
 }
 
 bootstrap()

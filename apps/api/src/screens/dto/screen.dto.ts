@@ -1,6 +1,12 @@
 import { Type } from 'class-transformer'
 import {
-  IsArray, IsBoolean, IsInt, IsOptional, IsString, ValidateNested,
+  IsArray,
+  IsBoolean,
+  IsInt,
+  IsOptional,
+  IsString,
+  MaxLength,
+  ValidateNested,
 } from 'class-validator'
 
 /* ─── Definição da Tela (Screen) ─────────────────────────────────────────── */
@@ -26,20 +32,29 @@ export class ScreenFieldDto {
   @IsString() name!: string
   @IsString() label!: string
   @IsString() type!: string
-  @IsString() source!: string            // NATIVE | CUSTOM
+  @IsString() source!: string // NATIVE | CUSTOM
   @IsOptional() @IsString() nativeKey?: string
-  @IsString() mode!: string              // [LEGADO] VIEW | EDIT — não é trava (ver `locked`)
-  @IsOptional() @IsBoolean() locked?: boolean    // campo TRAVADO: mostra o valor, não aceita alteração
-  @IsOptional() @IsBoolean() visible?: boolean   // nativo: liga/desliga no cadastro
+  @IsString() mode!: string // [LEGADO] VIEW | EDIT — não é trava (ver `locked`)
+  @IsOptional() @IsBoolean() locked?: boolean // campo TRAVADO: mostra o valor, não aceita alteração
+  @IsOptional() @IsBoolean() visible?: boolean // nativo: liga/desliga no cadastro
   @IsBoolean() required!: boolean
   @IsOptional() @IsString() placeholder?: string
-  @IsOptional() @IsArray() @ValidateNested({ each: true }) @Type(() => ScreenFieldOptionDto)
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ScreenFieldOptionDto)
   options?: ScreenFieldOptionDto[]
-  @IsOptional() @ValidateNested() @Type(() => ScreenFieldValidationDto)
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ScreenFieldValidationDto)
   validation?: ScreenFieldValidationDto
-  @IsOptional() @IsArray() @IsString({ each: true })
-  hiddenCategories?: string[]   // tipos de parceiro onde o campo é oculto (visibilidade por tipo)
-  @IsOptional() @IsArray() @IsString({ each: true })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  hiddenCategories?: string[] // tipos de parceiro onde o campo é oculto (visibilidade por tipo)
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
   requiredCategories?: string[] // tipos de parceiro onde o campo é obrigatório (por tipo; ausente = required global)
   @IsInt() order!: number
 }
@@ -53,7 +68,7 @@ export class ScreenSectionDto {
   @IsOptional() @IsString() sectionKey?: string
   @IsString() label!: string
   @IsString() name!: string
-  @IsOptional() @IsString() source?: string      // NATIVE | CUSTOM
+  @IsOptional() @IsString() source?: string // NATIVE | CUSTOM
   @IsOptional() @IsString() nativeKey?: string
   @IsOptional() @IsBoolean() visible?: boolean
   /** Seção SOMENTE CONSULTA: nenhum campo dela é editável. */
@@ -65,15 +80,19 @@ export class ScreenSectionDto {
 export class SaveScreenDto {
   @IsString() name!: string
   @IsOptional() @IsString() description?: string
-  @IsString() subjectType!: string       // FORNECEDOR | CONTRATO | GENERICA
+  @IsString() subjectType!: string // FORNECEDOR | CONTRATO | GENERICA
   @IsOptional() @IsString() status?: string
   @IsOptional() @IsBoolean() isDefault?: boolean
   @IsOptional() @IsBoolean() isSystem?: boolean
   /** Tela SOMENTE CONSULTA: nenhum campo é editável, independente do `mode` de cada campo. */
   @IsOptional() @IsBoolean() readOnly?: boolean
-  @IsArray() @ValidateNested({ each: true }) @Type(() => ScreenSectionDto)
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ScreenSectionDto)
   sections!: ScreenSectionDto[]
-  @IsArray() @ValidateNested({ each: true }) @Type(() => ScreenFieldDto)
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ScreenFieldDto)
   fields!: ScreenFieldDto[]
   /**
    * CHAVES de campos personalizados que o usuário mandou excluir do TIPO.
@@ -84,7 +103,9 @@ export class SaveScreenDto {
    * aberta antes de um colega criar o campo em outra tela. Qualquer um deles apagava o
    * campo de todas as telas e órfanava os valores já preenchidos.
    */
-  @IsOptional() @IsArray() @IsString({ each: true })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
   removedFieldKeys?: string[]
 }
 
@@ -97,15 +118,26 @@ export class ScreenValueDto {
 }
 
 export class PutValuesDto {
-  @IsString() subjectType!: string        // PARTNER | CONTRACT | PROCESS_INSTANCE
+  @IsString() subjectType!: string // PARTNER | CONTRACT | PROCESS_INSTANCE
   @IsString() subjectId!: string
-  @IsArray() @ValidateNested({ each: true }) @Type(() => ScreenValueDto)
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ScreenValueDto)
   values!: ScreenValueDto[]
 }
 
 /** Leitura em lote: valores de VÁRIOS subjects de uma vez (listagem/exportação). */
 export class BatchValuesDto {
-  @IsString() subjectType!: string        // PARTNER | CONTRACT | PROCESS_INSTANCE
-  @IsArray() @IsString({ each: true })
+  @IsString() subjectType!: string // PARTNER | CONTRACT | PROCESS_INSTANCE
+  @IsArray()
+  @IsString({ each: true })
   subjectIds!: string[]
+}
+
+/** Corpo do "Duplicar tela" (S-21): só o nome opcional da cópia. */
+export class DuplicarTelaDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  name?: string
 }

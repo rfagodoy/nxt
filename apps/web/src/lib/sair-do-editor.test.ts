@@ -21,15 +21,25 @@ describe('aoSairDoEditor', () => {
 describe('destinoInterno', () => {
   const origem = 'http://localhost:3000'
   const clique = (over: Partial<Parameters<typeof destinoInterno>[0]> = {}) => ({
-    button: 0, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, defaultPrevented: false,
-    href: 'http://localhost:3000/dashboard', target: '', download: false, ...over,
+    button: 0,
+    ctrlKey: false,
+    metaKey: false,
+    shiftKey: false,
+    altKey: false,
+    defaultPrevented: false,
+    href: 'http://localhost:3000/dashboard',
+    target: '',
+    download: false,
+    ...over,
   })
 
   it('clique simples num link da própria aplicação devolve o caminho', () => {
     expect(destinoInterno(clique(), origem)).toBe('/dashboard')
   })
   it('mantém busca e âncora do destino', () => {
-    expect(destinoInterno(clique({ href: 'http://localhost:3000/modules/contratos?f=1#x' }), origem)).toBe('/modules/contratos?f=1#x')
+    expect(
+      destinoInterno(clique({ href: 'http://localhost:3000/modules/contratos?f=1#x' }), origem),
+    ).toBe('/modules/contratos?f=1#x')
   })
   it('ignora link para outro site', () => {
     expect(destinoInterno(clique({ href: 'https://exemplo.com/' }), origem)).toBeNull()
@@ -46,6 +56,12 @@ describe('destinoInterno', () => {
     expect(destinoInterno(clique({ defaultPrevented: true }), origem)).toBeNull()
   })
   it('ignora âncora na mesma página', () => {
-    expect(destinoInterno(clique({ href: 'http://localhost:3000/workflows/1/edit#raia' }), origem, '/workflows/1/edit')).toBeNull()
+    expect(
+      destinoInterno(
+        clique({ href: 'http://localhost:3000/workflows/1/edit#raia' }),
+        origem,
+        '/workflows/1/edit',
+      ),
+    ).toBeNull()
   })
 })

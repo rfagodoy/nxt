@@ -31,7 +31,17 @@ import { cn } from '@/lib/utils'
 const LIMITE_CURTO = 150
 
 export function ActivityHeader({
-  icone, processo, processoHref, numero, papel, titulo, instrucoes, direita, className, executorNota, semExecutor,
+  icone,
+  processo,
+  processoHref,
+  numero,
+  papel,
+  titulo,
+  instrucoes,
+  direita,
+  className,
+  executorNota,
+  semExecutor,
 }: {
   /** Marca visual da atividade (ícone já estilizado pelo chamador). */
   icone?: React.ReactNode
@@ -68,36 +78,61 @@ export function ActivityHeader({
       <div className="flex-1 min-w-0">
         {(processo || numero != null || papel) && (
           <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.13em] text-primary/90 mb-1">
-            {processo && (
-              processoHref
-                ? <Link href={processoHref} className="truncate hover:underline underline-offset-2">{processo}</Link>
-                : <span className="truncate">{processo}</span>
+            {processo &&
+              (processoHref ? (
+                <Link href={processoHref} className="truncate hover:underline underline-offset-2">
+                  {processo}
+                </Link>
+              ) : (
+                <span className="truncate">{processo}</span>
+              ))}
+            {processo && numero != null && (
+              <span aria-hidden className="text-primary/40">
+                ·
+              </span>
             )}
-            {processo && numero != null && <span aria-hidden className="text-primary/40">·</span>}
             {numero != null && <span className="font-mono shrink-0">#{numero}</span>}
-            {papel && <span aria-hidden className="text-primary/40">·</span>}
-            {papel && <span className="truncate font-normal text-muted-foreground normal-case tracking-normal">{papel}</span>}
+            {papel && (
+              <span aria-hidden className="text-primary/40">
+                ·
+              </span>
+            )}
+            {papel && (
+              <span className="truncate font-normal text-muted-foreground normal-case tracking-normal">
+                {papel}
+              </span>
+            )}
           </p>
         )}
 
         <h2 className="text-base font-semibold tracking-tight leading-snug">{titulo}</h2>
 
         {executorNota && (
-          <p className={cn('mt-1 flex items-start gap-1.5 text-[11.5px] leading-snug',
-            semExecutor ? 'font-medium text-amber-800 dark:text-amber-300' : 'text-muted-foreground')}>
-            {semExecutor
-              ? <AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden />
-              : <UserRound className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden />}
+          <p
+            className={cn(
+              'mt-1 flex items-start gap-1.5 text-[11.5px] leading-snug',
+              semExecutor
+                ? 'font-medium text-amber-800 dark:text-amber-300'
+                : 'text-muted-foreground',
+            )}
+          >
+            {semExecutor ? (
+              <AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden />
+            ) : (
+              <UserRound className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden />
+            )}
             <span>{semExecutor ? executorNota : <>Para: {executorNota}</>}</span>
           </p>
         )}
 
         {texto && (
           <div className="mt-1.5">
-            <p className={cn(
-              'text-xs leading-relaxed text-muted-foreground whitespace-pre-line',
-              longo && !aberto && 'line-clamp-2',
-            )}>
+            <p
+              className={cn(
+                'text-xs leading-relaxed text-muted-foreground whitespace-pre-line',
+                longo && !aberto && 'line-clamp-2',
+              )}
+            >
               {texto}
             </p>
             {/* Instrução longa não pode empurrar os campos para fora da tela: o texto

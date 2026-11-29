@@ -13,19 +13,19 @@ export class GroupCompaniesService {
 
   async findAll(organizationId: string) {
     const rows = await this.prisma.groupCompany.findMany({
-      where:   { organizationId },
+      where: { organizationId },
       orderBy: { razaoSocial: 'asc' },
       include: { _count: { select: { orgUnits: true } } },
     })
     return {
-      rows: rows.map(c => ({
-        id:           c.id,
-        codigo:       c.codigo,
-        razaoSocial:  c.razaoSocial,
+      rows: rows.map((c) => ({
+        id: c.id,
+        codigo: c.codigo,
+        razaoSocial: c.razaoSocial,
         nomeFantasia: c.nomeFantasia,
-        cnpj:         c.cnpj,
-        status:       c.status,
-        unidades:     c._count.orgUnits,
+        cnpj: c.cnpj,
+        status: c.status,
+        unidades: c._count.orgUnits,
       })),
     }
   }

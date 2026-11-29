@@ -5,19 +5,35 @@
  */
 
 export type ScreenSubject = 'FORNECEDOR' | 'CONTRATO' | 'GENERICA'
-export type ScreenStatus  = 'DRAFT' | 'ACTIVE' | 'ARCHIVED'
+export type ScreenStatus = 'DRAFT' | 'ACTIVE' | 'ARCHIVED'
 
 export type ScreenFieldType =
-  | 'text' | 'textarea' | 'number' | 'currency'
-  | 'date' | 'time' | 'datetime'
-  | 'select' | 'multiselect' | 'checkbox'
-  | 'email' | 'phone'
+  | 'text'
+  | 'textarea'
+  | 'number'
+  | 'currency'
+  | 'date'
+  | 'time'
+  | 'datetime'
+  | 'select'
+  | 'multiselect'
+  | 'checkbox'
+  | 'email'
+  | 'phone'
 
 export type FieldSource = 'NATIVE' | 'CUSTOM'
-export type FieldMode   = 'VIEW' | 'EDIT'
+export type FieldMode = 'VIEW' | 'EDIT'
 
-export interface ScreenFieldOption { value: string; label: string }
-export interface ScreenFieldValidation { maxLength?: number; min?: number; max?: number; pattern?: string }
+export interface ScreenFieldOption {
+  value: string
+  label: string
+}
+export interface ScreenFieldValidation {
+  maxLength?: number
+  min?: number
+  max?: number
+  pattern?: string
+}
 
 export interface ScreenField {
   /** Identidade da LINHA: este campo NESTA tela. É por ela que a tela é salva. */
@@ -40,7 +56,7 @@ export interface ScreenField {
   mode: FieldMode
   /** Campo TRAVADO: aparece e mostra o valor, mas não aceita alteração. */
   locked?: boolean
-  visible?: boolean        // nativo: liga/desliga no cadastro (custom sempre visível)
+  visible?: boolean // nativo: liga/desliga no cadastro (custom sempre visível)
   required: boolean
   placeholder?: string
   options?: ScreenFieldOption[]
@@ -63,9 +79,9 @@ export const fieldValueKey = (f: Pick<ScreenField, 'id' | 'fieldKey'>): string =
 export type PartnerCategory = 'PJ_BR' | 'PJ_EST' | 'PF_BR' | 'PF_EST'
 
 export const PARTNER_CATEGORIES: { value: PartnerCategory; label: string; short: string }[] = [
-  { value: 'PJ_BR',  label: 'PJ Brasileira',  short: 'PJ BR'  },
+  { value: 'PJ_BR', label: 'PJ Brasileira', short: 'PJ BR' },
   { value: 'PJ_EST', label: 'PJ Estrangeira', short: 'PJ Est' },
-  { value: 'PF_BR',  label: 'PF Brasileira',  short: 'PF BR'  },
+  { value: 'PF_BR', label: 'PF Brasileira', short: 'PF BR' },
   { value: 'PF_EST', label: 'PF Estrangeira', short: 'PF Est' },
 ]
 
@@ -77,8 +93,8 @@ export interface ScreenSection {
   sectionKey?: string
   label: string
   name: string
-  source?: FieldSource     // NATIVE (seção nativa da entidade) | CUSTOM
-  nativeKey?: string       // seção nativa: ex. 'identificacao'
+  source?: FieldSource // NATIVE (seção nativa da entidade) | CUSTOM
+  nativeKey?: string // seção nativa: ex. 'identificacao'
   visible?: boolean
   /** Seção SOMENTE CONSULTA: piso dos campos dela — nenhum campo seu é editável. */
   locked?: boolean

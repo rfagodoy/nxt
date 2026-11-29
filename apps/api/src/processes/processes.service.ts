@@ -1,15 +1,67 @@
-import { Injectable, NotFoundException, BadRequestException, ConflictException } from '@nestjs/common'
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+  ConflictException,
+} from '@nestjs/common'
 import { PrismaService } from '../prisma.service'
+import {
+  conferirNaoArquivado,
+  dadosDeArquivar,
+  dadosDeRestaurar,
+  exigir,
+  motivoParaNaoArquivar,
+  motivoParaNaoRestaurar,
+  mudancasDoArquivamento,
+  statusAoRestaurarWorkflow,
+  filtroDeArquivados,
+} from '../database/arquivamento'
 import { CreateProcessDto } from './dto/create-process.dto'
 import { UpdateProcessDto } from './dto/update-process.dto'
-import { ProcessFormSchema, isCompensable, findConnector, nasceDeContrato, tipoDeWorkflowValido, EXECUTOR_QUEM_INICIOU } from '@nxt/types'
 import {
-  compileBpmn, CompileError, type WfGraph, validarDesenho, validarDecisoes, validarAtividades, validarTelasDasAtividades, validarExecutores, validarExecutoresFixos, validarQuemInicia, formatarProblemas, bloqueantes,
-  type ProblemaAtivacao, resumoDeInicio, type EtapaPrevia,
-  lerFluxoBlocos, blocosParaGrafo, grafoParaBlocos, grafoParaMotor, generateBpmn, pendenciasDosBlocos, SUFIXO_REENCONTRO,
-  CHAVES_SO_VISUAIS, canonico, fluxoQueExecuta, assinaturaDoQueExecuta, validarCamposDosFiltros,
+  ProcessFormSchema,
+  isCompensable,
+  findConnector,
+  nasceDeContrato,
+  tipoDeWorkflowValido,
+  EXECUTOR_QUEM_INICIOU,
+} from '@nxt/types'
+import {
+  compileBpmn,
+  CompileError,
+  type WfGraph,
+  validarDesenho,
+  validarDecisoes,
+  validarAtividades,
+  validarTelasDasAtividades,
+  validarExecutores,
+  validarExecutoresFixos,
+  validarQuemInicia,
+  formatarProblemas,
+  bloqueantes,
+  type ProblemaAtivacao,
+  resumoDeInicio,
+  type EtapaPrevia,
+  lerFluxoBlocos,
+  blocosParaGrafo,
+  grafoParaBlocos,
+  grafoParaMotor,
+  generateBpmn,
+  pendenciasDosBlocos,
+  SUFIXO_REENCONTRO,
+  CHAVES_SO_VISUAIS,
+  canonico,
+  fluxoQueExecuta,
+  assinaturaDoQueExecuta,
+  validarCamposDosFiltros,
 } from '@nxt/workflow-core'
-import { campoDoFiltroExigivel, camposCobradosAoConcluir, reconcileNative, rotulosDosCamposDoFiltro, type Screen } from '@nxt/screens-core'
+import {
+  campoDoFiltroExigivel,
+  camposCobradosAoConcluir,
+  reconcileNative,
+  rotulosDosCamposDoFiltro,
+  type Screen,
+} from '@nxt/screens-core'
 
 /** Desenho livre do editor antigo que não cabe em blocos: pode conter as formas que
  *  travam o motor (junção esperando caminho de decisão, volta entrando num paralelo…). */
@@ -22,10 +74,19 @@ import { RegrasDeInicio } from '../instances/regras-de-inicio'
 import type { CurrentUserData } from '../auth/current-user.decorator'
 
 /** Autor da ação, vindo do JWT (nunca do corpo da requisição). */
-export interface Autor { name: string; sub?: string }
+export interface Autor {
+  name: string
+  sub?: string
+}
 const AUTOR_SISTEMA = 'Usuário do sistema'
 
-type DefinicaoSalva = { bpmnXml: string; formSchema: unknown; compiledGraph: unknown; status: string; version: number }
+type DefinicaoSalva = {
+  bpmnXml: string
+  formSchema: unknown
+  compiledGraph: unknown
+  status: string
+  version: number
+}
 
 /** Nº de ATIVIDADES de um formSchema — a medida que interessa para saber se uma
  *  gravação está destruindo o desenho. Gateways e eventos não contam: um fluxo pode
@@ -34,7 +95,9 @@ export function contarAtividades(formSchema: unknown): number {
   const fs = formSchema as ProcessFormSchema | null | undefined
   if (!fs) return 0
   const porSteps = (fs.steps ?? []).length
-  const porGrafo = (fs.graph?.nodes ?? []).filter((n) => n.type === 'userTask' || n.type === 'serviceTask').length
+  const porGrafo = (fs.graph?.nodes ?? []).filter(
+    (n) => n.type === 'userTask' || n.type === 'serviceTask',
+  ).length
   // o grafo é a fonte de verdade da autoria; steps pode ficar para trás em rascunho
   return Math.max(porSteps, porGrafo)
 }
@@ -45,7 +108,10 @@ export function contarAtividades(formSchema: unknown): number {
  *  Zerar as atividades sempre pede confirmação. Fora isso, pede quando a gravação
  *  remove METADE OU MAIS — e só a partir de 2 atividades, senão editar um fluxo de
  *  uma atividade só viraria um interrogatório. */
-export function checarReducao(antes: number, depois: number): { removidas: number; restantes: number } | null {
+export function checarReducao(
+  antes: number,
+  depois: number,
+): { removidas: number; restantes: number } | null {
   if (antes > 0 && depois === 0) return { removidas: antes, restantes: 0 }
   if (antes >= 2 && depois * 2 < antes) return { removidas: antes - depois, restantes: depois }
   return null
@@ -66,7 +132,8 @@ export function mudaOFluxo(
      os dois, compara-se ISSO — e não o desenho/blocos/grafo gravados: o 1º salvamento de um
      workflow em blocos que o editor abriu como desenho v2 traz outro grafo (o losango que
      junta) e outro id no "senão" vazio, sem mudar nada da execução (revisão, 30/10/2026). */
-  const fa = fluxoQueExecuta(antes.formSchema), fb = fluxoQueExecuta(novo)
+  const fa = fluxoQueExecuta(antes.formSchema),
+    fb = fluxoQueExecuta(novo)
   if (fa === 'invalido' || fb === 'invalido') return true
   // a mesma conta do aviso "volta a rascunho" do editor (`assinaturaDoQueExecuta`)
   if (fa && fb) return assinaturaDoQueExecuta(antes.formSchema) !== assinaturaDoQueExecuta(novo)
@@ -121,44 +188,51 @@ export class ProcessesService {
   /* ─── Camada 1: histórico ────────────────────────────────────────────────────
      Retrato da definição, para poder voltar atrás. Gravado ANTES de cada sobrescrita
      (o que estava lá) e DEPOIS de cada ativação (o estado publicado, já compilado).
-     Nunca deixa a operação principal falhar: perder o retrato é ruim, impedir o
-     usuário de salvar por causa dele seria pior. */
-  private async retratar(processId: string, def: DefinicaoSalva, reason: 'SOBRESCRITA' | 'ATIVACAO' | 'RESTAURACAO', autor?: Autor) {
-    try {
-      await this.prisma.processDefinitionVersion.create({
-        data: {
-          processId,
-          version: def.version,
-          bpmnXml: def.bpmnXml,
-          formSchema: def.formSchema as never,
-          compiledGraph: (def.compiledGraph ?? null) as never,
-          status: def.status,
-          reason,
-          atividades: contarAtividades(def.formSchema),
-          user: autor?.name ?? AUTOR_SISTEMA,
-          userId: autor?.sub ?? null,
-        },
-      })
-    } catch (e) {
-      console.error('[processes] falha ao gravar versão', { processId, reason, e })
-    }
+     Gravado na MESMA transação da alteração (B-10/L-05): antes o erro era engolido, e um
+     workflow podia ficar ATIVO sem o retrato do que foi publicado. Agora, sem retrato,
+     a alteração volta junto. */
+  private async retratar(
+    processId: string,
+    def: DefinicaoSalva,
+    reason: 'SOBRESCRITA' | 'ATIVACAO' | 'RESTAURACAO',
+    autor: Autor | undefined,
+    db: Pick<PrismaService, 'processDefinitionVersion'>,
+  ) {
+    await db.processDefinitionVersion.create({
+      data: {
+        processId,
+        version: def.version,
+        bpmnXml: def.bpmnXml,
+        formSchema: def.formSchema as never,
+        compiledGraph: (def.compiledGraph ?? null) as never,
+        status: def.status,
+        reason,
+        atividades: contarAtividades(def.formSchema),
+        user: autor?.name ?? AUTOR_SISTEMA,
+        userId: autor?.sub ?? null,
+      },
+    })
   }
 
-  /* ─── Camada 2: auditoria ──────────────────────────────────────────────────── */
-  private async auditar(processId: string, event: string, changes: { field: string; label: string; before: string; after: string }[], autor?: Autor) {
-    try {
-      await this.prisma.processAuditLog.create({
-        data: {
-          processId,
-          user: autor?.name ?? AUTOR_SISTEMA,
-          userId: autor?.sub ?? null,
-          event,
-          changes: changes as never,
-        },
-      })
-    } catch (e) {
-      console.error('[processes] falha ao gravar auditoria', { processId, event, e })
-    }
+  /* ─── Camada 2: auditoria ────────────────────────────────────────────────────
+     Gravada na MESMA transação da alteração (B-10/L-05): se a trilha falhar, a alteração
+     volta junto — não existe mudança no workflow sem rastro. Antes a falha era engolida. */
+  private async auditar(
+    processId: string,
+    event: string,
+    changes: { field: string; label: string; before: string; after: string }[],
+    autor: Autor | undefined,
+    db: Pick<PrismaService, 'processAuditLog'>,
+  ) {
+    await db.processAuditLog.create({
+      data: {
+        processId,
+        user: autor?.name ?? AUTOR_SISTEMA,
+        userId: autor?.sub ?? null,
+        event,
+        changes: changes as never,
+      },
+    })
   }
 
   /** Versões de uma definição, da mais recente para a mais antiga (sem o conteúdo
@@ -168,7 +242,16 @@ export class ProcessesService {
     return this.prisma.processDefinitionVersion.findMany({
       where: { processId: id },
       orderBy: { createdAt: 'desc' },
-      select: { id: true, version: true, status: true, reason: true, atividades: true, user: true, userId: true, createdAt: true },
+      select: {
+        id: true,
+        version: true,
+        status: true,
+        reason: true,
+        atividades: true,
+        user: true,
+        userId: true,
+        createdAt: true,
+      },
       take: 50,
     })
   }
@@ -188,24 +271,45 @@ export class ProcessesService {
    *  ser reativado (recompilado) para valer em produção. */
   async restoreVersion(id: string, versionId: string, organizationId: string, autor?: Autor) {
     const process = await this.findOne(id, organizationId)
-    const alvo = await this.prisma.processDefinitionVersion.findFirst({ where: { id: versionId, processId: id } })
+    const alvo = await this.prisma.processDefinitionVersion.findFirst({
+      where: { id: versionId, processId: id },
+    })
     if (!alvo) throw new NotFoundException('Versão não encontrada para este workflow')
 
-    await this.retratar(id, process as DefinicaoSalva, 'RESTAURACAO', autor)
-    const restaurado = await this.prisma.processDefinition.update({
-      where: { id },
-      data: { bpmnXml: alvo.bpmnXml, formSchema: alvo.formSchema as never, status: 'DRAFT' },
+    return this.prisma.$transaction(async (tx) => {
+      await this.retratar(id, process as DefinicaoSalva, 'RESTAURACAO', autor, tx)
+      const restaurado = await tx.processDefinition.update({
+        where: { id },
+        data: { bpmnXml: alvo.bpmnXml, formSchema: alvo.formSchema as never, status: 'DRAFT' },
+      })
+      await this.auditar(
+        id,
+        'RESTAURADO',
+        [
+          {
+            field: 'atividades',
+            label: 'Atividades',
+            before: String(contarAtividades(process.formSchema)),
+            after: String(alvo.atividades),
+          },
+          {
+            field: 'versao',
+            label: 'Versão reposta',
+            before: '—',
+            after: `v${alvo.version} de ${alvo.createdAt.toLocaleString('pt-BR')}`,
+          },
+        ],
+        autor,
+        tx,
+      )
+      return restaurado
     })
-    await this.auditar(id, 'RESTAURADO', [
-      { field: 'atividades', label: 'Atividades', before: String(contarAtividades(process.formSchema)), after: String(alvo.atividades) },
-      { field: 'versao', label: 'Versão reposta', before: '—', after: `v${alvo.version} de ${alvo.createdAt.toLocaleString('pt-BR')}` },
-    ], autor)
-    return restaurado
   }
 
-  async findAll(organizationId: string) {
+  /** Lista dos workflows. Arquivado fica de fora, a menos que peçam ("Mostrar arquivados"). */
+  async findAll(organizationId: string, mostrarArquivados?: boolean) {
     return this.prisma.processDefinition.findMany({
-      where: { organizationId },
+      where: { organizationId, ...filtroDeArquivados(mostrarArquivados) },
       orderBy: { createdAt: 'desc' },
     })
   }
@@ -230,10 +334,14 @@ export class ProcessesService {
   async resumoInicio(id: string, organizationId: string) {
     const proc = await this.findOne(id, organizationId)
     if (proc.status !== 'ACTIVE') {
-      throw new BadRequestException('Este workflow não está ativo — só workflows ativos podem ser iniciados.')
+      throw new BadRequestException(
+        'Este workflow não está ativo — só workflows ativos podem ser iniciados.',
+      )
     }
     if (!proc.compiledGraph) {
-      throw new BadRequestException('Este workflow não tem desenho compilado. Ative-o novamente para gerar o fluxo.')
+      throw new BadRequestException(
+        'Este workflow não tem desenho compilado. Ative-o novamente para gerar o fluxo.',
+      )
     }
 
     // O PrismaService desserializa as colunas JSON declaradas (ProcessDefinition.
@@ -272,13 +380,27 @@ export class ProcessesService {
     etapa: EtapaPrevia,
     papeis: Map<string, string>,
     organizationId: string,
-  ): Promise<{ papel: string | null; entidade: string | null; pessoas: string[]; aberta: boolean; dependeDoProcesso: boolean; quemIniciou?: boolean }> {
+  ): Promise<{
+    papel: string | null
+    entidade: string | null
+    pessoas: string[]
+    aberta: boolean
+    dependeDoProcesso: boolean
+    quemIniciou?: boolean
+  }> {
     const ex = etapa.executor
     if (!ex?.papelId) {
       return { papel: null, entidade: null, pessoas: [], aberta: true, dependeDoProcesso: false }
     }
     if (ex.papelId === EXECUTOR_QUEM_INICIOU) {
-      return { papel: 'Quem iniciou o processo', entidade: null, pessoas: [], aberta: false, dependeDoProcesso: false, quemIniciou: true }
+      return {
+        papel: 'Quem iniciou o processo',
+        entidade: null,
+        pessoas: [],
+        aberta: false,
+        dependeDoProcesso: false,
+        quemIniciou: true,
+      }
     }
     const papel = papeis.get(ex.papelId) ?? null
 
@@ -298,28 +420,49 @@ export class ProcessesService {
       this.roleAssignments.resolveUsers(organizationId, ex.papelId, ex.entityType, entityId),
     ])
     const pessoas = ids.length
-      ? (await this.prisma.user.findMany({ where: { organizationId, id: { in: ids } }, select: { name: true } })).map((u) => u.name)
+      ? (
+          await this.prisma.user.findMany({
+            where: { organizationId, id: { in: ids } },
+            select: { name: true },
+          })
+        ).map((u) => u.name)
       : []
     return { papel, entidade, pessoas, aberta: pessoas.length === 0, dependeDoProcesso: false }
   }
 
   /** Nome legível da entidade-anfitriã do papel (a "unidade" do executor). */
-  private async nomeDaEntidade(tipo: string, id: string | undefined, organizationId: string): Promise<string | null> {
+  private async nomeDaEntidade(
+    tipo: string,
+    id: string | undefined,
+    organizationId: string,
+  ): Promise<string | null> {
     if (!id) return null
     if (tipo === 'UNIDADE') {
-      const u = await this.prisma.orgUnit.findFirst({ where: { id, organizationId }, select: { nome: true } })
+      const u = await this.prisma.orgUnit.findFirst({
+        where: { id, organizationId },
+        select: { nome: true },
+      })
       return u?.nome ?? null
     }
     if (tipo === 'EMPRESA') {
-      const c = await this.prisma.groupCompany.findFirst({ where: { id, organizationId }, select: { razaoSocial: true, nomeFantasia: true } })
+      const c = await this.prisma.groupCompany.findFirst({
+        where: { id, organizationId },
+        select: { razaoSocial: true, nomeFantasia: true },
+      })
       return c ? c.nomeFantasia || c.razaoSocial : null
     }
     if (tipo === 'PARCEIRO') {
-      const pa = await this.prisma.partner.findFirst({ where: { id, organizationId }, select: { razaoSocial: true, nomeFantasia: true } })
+      const pa = await this.prisma.partner.findFirst({
+        where: { id, organizationId },
+        select: { razaoSocial: true, nomeFantasia: true },
+      })
       return pa ? pa.nomeFantasia || pa.razaoSocial : null
     }
     if (tipo === 'CONTRATO') {
-      const ct = await this.prisma.contract.findFirst({ where: { id, organizationId }, select: { numero: true } })
+      const ct = await this.prisma.contract.findFirst({
+        where: { id, organizationId },
+        select: { numero: true },
+      })
       return ct?.numero ?? null
     }
     return null
@@ -329,55 +472,96 @@ export class ProcessesService {
    *  ativação recusar papel vago. Usuário desativado não conta: tarefa para ele ninguém faz. */
   private async ocupacaoDosExecutores(
     organizationId: string,
-    steps: Array<{ stepId?: string; executor?: { papelId?: string; entityType?: string; mode?: string; entityId?: string } | null }>,
+    steps: Array<{
+      stepId?: string
+      executor?: { papelId?: string; entityType?: string; mode?: string; entityId?: string } | null
+    }>,
   ): Promise<Map<string, { pessoas: number; onde: string }>> {
     const ocupacao = new Map<string, { pessoas: number; onde: string }>()
     for (const s of steps) {
       const ex = s.executor
-      if (!s.stepId || !ex?.papelId || ex.papelId.startsWith('@') || ex.mode === 'VARIAVEL') continue
+      if (!s.stepId || !ex?.papelId || ex.papelId.startsWith('@') || ex.mode === 'VARIAVEL')
+        continue
       const org = ex.entityType === 'ORG'
       if (!org && !ex.entityId) continue
-      const ids = await this.roleAssignments.resolveUsers(organizationId, ex.papelId, ex.entityType ?? 'ORG', org ? undefined : ex.entityId)
-      const pessoas = ids.length ? await this.prisma.user.count({ where: { organizationId, id: { in: ids }, status: 'ATIVO' } }) : 0
-      const onde = org ? 'toda a organização' : (await this.nomeDaEntidade(ex.entityType ?? '', ex.entityId, organizationId)) ?? 'a entidade escolhida'
+      const ids = await this.roleAssignments.resolveUsers(
+        organizationId,
+        ex.papelId,
+        ex.entityType ?? 'ORG',
+        org ? undefined : ex.entityId,
+      )
+      const pessoas = ids.length
+        ? await this.prisma.user.count({
+            where: { organizationId, id: { in: ids }, status: 'ATIVO' },
+          })
+        : 0
+      const onde = org
+        ? 'toda a organização'
+        : ((await this.nomeDaEntidade(ex.entityType ?? '', ex.entityId, organizationId)) ??
+          'a entidade escolhida')
       ocupacao.set(s.stepId, { pessoas, onde })
     }
     return ocupacao
   }
 
   /** Nome da tela que a pessoa preenche na atividade (o id sozinho não diz nada). */
-  private async nomeDaTela(formRef: string | undefined, organizationId: string): Promise<string | null> {
+  private async nomeDaTela(
+    formRef: string | undefined,
+    organizationId: string,
+  ): Promise<string | null> {
     if (!formRef) return null
-    const t = await this.prisma.screen.findFirst({ where: { id: formRef, organizationId }, select: { name: true } })
+    const t = await this.prisma.screen.findFirst({
+      where: { id: formRef, organizationId },
+      select: { name: true },
+    })
     return t?.name ?? null
   }
 
   async create(dto: CreateProcessDto, organizationId: string, autor?: Autor) {
-    const criado = await this.prisma.processDefinition.create({
-      data: {
-        name: dto.name,
-        description: dto.description,
-        bpmnXml: dto.bpmnXml,
-        formSchema: dto.formSchema as never,
-        kind: dto.kind,
-        organizationId,
-        status: 'DRAFT',
-      },
+    return this.prisma.$transaction(async (tx) => {
+      const criado = await tx.processDefinition.create({
+        data: {
+          name: dto.name,
+          description: dto.description,
+          bpmnXml: dto.bpmnXml,
+          formSchema: dto.formSchema as never,
+          kind: dto.kind,
+          organizationId,
+          status: 'DRAFT',
+        },
+      })
+      /* criação com o "depois" (L-04): nome, tipo e tamanho do desenho */
+      await this.auditar(
+        criado.id,
+        'CRIADO',
+        [
+          { field: 'nome', label: 'Nome', before: '—', after: criado.name },
+          { field: 'tipo', label: 'Tipo', before: '—', after: criado.kind },
+          {
+            field: 'atividades',
+            label: 'Atividades',
+            before: '—',
+            after: String(contarAtividades(criado.formSchema)),
+          },
+        ],
+        autor,
+        tx,
+      )
+      return criado
     })
-    await this.auditar(criado.id, 'CRIADO', [
-      { field: 'atividades', label: 'Atividades', before: '—', after: String(contarAtividades(criado.formSchema)) },
-    ], autor)
-    return criado
   }
 
   async activate(id: string, organizationId: string, autor?: Autor) {
     const process = await this.findOne(id, organizationId)
+    conferirNaoArquivado('workflow', process)
 
     // TIPO válido para ativar: é ele que decide onde o workflow aparece no "Novo
     // processo" e se pede o contrato ao iniciar. Todo workflow tem tipo (PO, 07/11/2026);
     // esta guarda pega o legado PARCEIRO, que não é mais aceito.
     if (!tipoDeWorkflowValido(process.kind)) {
-      throw new BadRequestException('Informe o tipo do workflow (contrato, aditivo ou encerramento) antes de ativar.')
+      throw new BadRequestException(
+        'Informe o tipo do workflow (contrato, aditivo ou encerramento) antes de ativar.',
+      )
     }
 
     const formSchema = process.formSchema as unknown as ProcessFormSchema
@@ -388,7 +572,9 @@ export class ProcessesService {
     // rede de segurança: com os guardas na frente, o usuário não deve ver id interno.
     const problemas: ProblemaAtivacao[] = []
     let editorGraph = formSchema.graph
-    const nomeDoStep = new Map((formSchema.steps ?? []).map((s) => [s.stepId, s.stepName?.trim() || '']))
+    const nomeDoStep = new Map(
+      (formSchema.steps ?? []).map((s) => [s.stepId, s.stepName?.trim() || '']),
+    )
     /* FLUXO EM BLOCOS (editor desde 09/2026): o grafo executável é GERADO aqui, a partir
        dos blocos — o grafo e o BPMN enviados pelo cliente não são aceitos prontos. É o que
        garante, no servidor, que só formas executáveis sejam ativadas. */
@@ -397,7 +583,12 @@ export class ProcessesService {
     const doDesenho = blocosDaAtivacao(formSchema)
     // `message` com as frases (como as outras recusas) e `problemas` com os culpados de cada uma
     if (doDesenho && 'erro' in doDesenho) {
-      throw new BadRequestException({ statusCode: 400, error: 'Bad Request', message: doDesenho.erro, problemas: doDesenho.problemas })
+      throw new BadRequestException({
+        statusCode: 400,
+        error: 'Bad Request',
+        message: doDesenho.erro,
+        problemas: doDesenho.problemas,
+      })
     }
     if (doDesenho) formSchema.blocos = doDesenho.fluxo
     if (formSchema.blocos !== undefined) {
@@ -408,15 +599,26 @@ export class ProcessesService {
       const gerado = blocosParaGrafo(blocos)
       const nodes = gerado.nodes.map((n) => ({ ...n, name: nomeDoStep.get(n.id) || n.name }))
       editorGraph = { nodes, edges: gerado.edges } as ProcessFormSchema['graph']
-      bpmnFonte = generateBpmn(grafoParaMotor({
-        nodes: nodes.map((n) => (n.type === 'userTask' || n.type === 'serviceTask') && !n.name ? { ...n, name: 'Etapa' } : n),
-        edges: gerado.edges,
-      }))
+      bpmnFonte = generateBpmn(
+        grafoParaMotor({
+          nodes: nodes.map((n) =>
+            (n.type === 'userTask' || n.type === 'serviceTask') && !n.name
+              ? { ...n, name: 'Etapa' }
+              : n,
+          ),
+          edges: gerado.edges,
+        }),
+      )
       problemas.push(...pendenciasDosBlocos(blocos))
       // pontos de reencontro são gerados: nunca culpados de algo que a pessoa conserte
-      problemas.push(...validarDesenho(nodes, gerado.edges).filter((p) => !p.nodeId?.endsWith(SUFIXO_REENCONTRO)))
+      problemas.push(
+        ...validarDesenho(nodes, gerado.edges).filter(
+          (p) => !p.nodeId?.endsWith(SUFIXO_REENCONTRO),
+        ),
+      )
     } else if (editorGraph) {
-      if (!grafoParaBlocos(editorGraph.nodes, editorGraph.edges)) throw new BadRequestException(DESENHO_LIVRE_NAO_ATIVA)
+      if (!grafoParaBlocos(editorGraph.nodes, editorGraph.edges))
+        throw new BadRequestException(DESENHO_LIVRE_NAO_ATIVA)
       const vnodes = editorGraph.nodes.map((n) => ({ ...n, name: nomeDoStep.get(n.id) || n.name }))
       problemas.push(...validarDesenho(vnodes, editorGraph.edges))
       problemas.push(...validarDecisoes(vnodes, editorGraph.edges))
@@ -432,9 +634,13 @@ export class ProcessesService {
       problemas.push(...validarAtividades(stepsDeUsuario))
       // A tela precisa servir ao que a atividade faz: criar/editar numa tela em
       // SOMENTE CONSULTA é beco sem saída (a mesma regra roda no editor).
-      const telasUsadas = [...new Set(stepsDeUsuario
-        .flatMap((s) => [s.screenRef, ...(s.extraScreens ?? []).map((e) => e.screenRef)])
-        .filter(Boolean) as string[])]
+      const telasUsadas = [
+        ...new Set(
+          stepsDeUsuario
+            .flatMap((s) => [s.screenRef, ...(s.extraScreens ?? []).map((e) => e.screenRef)])
+            .filter(Boolean) as string[],
+        ),
+      ]
       if (telasUsadas.length) {
         const telas = await this.prisma.screen.findMany({
           where: { organizationId, id: { in: telasUsadas } },
@@ -445,51 +651,79 @@ export class ProcessesService {
       /* Campo testado no filtro de uma escolha precisa ser cobrado antes dela (PO, 22/11/2026):
          em branco, a escolha seguiria pelo caso contrário sem avisar. Mesma regra do editor. */
       if ((editorGraph.edges ?? []).some((e) => e.conditionSpec?.rules?.length)) {
-        const telasDeContrato = ((await this.prisma.screen.findMany({
-          where:   { organizationId, subjectType: 'CONTRATO' },
-          include: { sections: { orderBy: { order: 'asc' } }, fields: { orderBy: { order: 'asc' } } },
-        })) as unknown as Screen[]).map(reconcileNative)
+        const telasDeContrato = (
+          (await this.prisma.screen.findMany({
+            where: { organizationId, subjectType: 'CONTRATO' },
+            include: {
+              sections: { orderBy: { order: 'asc' } },
+              fields: { orderBy: { order: 'asc' } },
+            },
+          })) as unknown as Screen[]
+        ).map(reconcileNative)
         const rotulos = rotulosDosCamposDoFiltro(telasDeContrato)
-        problemas.push(...validarCamposDosFiltros({
-          nodes: nosDoEditor.map((n) => ({ ...n, name: nomeDoStep.get(n.id) || n.name })),
-          edges: editorGraph.edges,
-          cobrados: new Map(stepsDeUsuario.map((s) => [s.stepId, camposCobradosAoConcluir(s, telasDeContrato)])),
-          exigivel: campoDoFiltroExigivel,
-          rotuloDoCampo: (c) => rotulos.get(c),
-        }))
+        problemas.push(
+          ...validarCamposDosFiltros({
+            nodes: nosDoEditor.map((n) => ({ ...n, name: nomeDoStep.get(n.id) || n.name })),
+            edges: editorGraph.edges,
+            cobrados: new Map(
+              stepsDeUsuario.map((s) => [s.stepId, camposCobradosAoConcluir(s, telasDeContrato)]),
+            ),
+            exigivel: campoDoFiltroExigivel,
+            rotuloDoCampo: (c) => rotulos.get(c),
+          }),
+        )
       }
       /* Executor "Da variável" pelo contrato do processo: precisa dizer o stakeholder, ele
          tem de combinar com o papel, e o processo tem de ter contrato até ali — na partida
          (Aditivo/Encerramento) ou criado por uma atividade anterior. Mesma regra do editor. */
       const vedges = (editorGraph.edges ?? []).map((e) => ({ from: e.from, to: e.to }))
-      problemas.push(...validarExecutores(
-        vedges,
-        (formSchema.steps ?? []).map((st) => ({
-          ...st,
-          executor: nosDoEditor.find((n) => n.id === st.stepId)?.type === 'userTask' ? st.executor : undefined,
-          produz: findConnector(st.connector)?.outputs,
-        })),
-        await this.roleAssignments.catalogoDePapeis(organizationId),
-        nasceDeContrato(process.kind) ? ['contratoId'] : [],
-      ))
+      problemas.push(
+        ...validarExecutores(
+          vedges,
+          (formSchema.steps ?? []).map((st) => ({
+            ...st,
+            executor:
+              nosDoEditor.find((n) => n.id === st.stepId)?.type === 'userTask'
+                ? st.executor
+                : undefined,
+            produz: findConnector(st.connector)?.outputs,
+          })),
+          await this.roleAssignments.catalogoDePapeis(organizationId),
+          nasceDeContrato(process.kind) ? ['contratoId'] : [],
+        ),
+      )
       /* Executor FIXO precisa de alguém ATIVO no papel (PO, 11/10/2026) — senão a tarefa
          nascia aberta a qualquer usuário. */
-      const stepsHumanos = (formSchema.steps ?? []).filter((st) => nosDoEditor.find((n) => n.id === st.stepId)?.type === 'userTask')
-      problemas.push(...validarExecutoresFixos(
-        stepsHumanos,
-        await this.roleAssignments.catalogoDePapeis(organizationId),
-        await this.ocupacaoDosExecutores(organizationId, stepsHumanos),
-      ))
+      const stepsHumanos = (formSchema.steps ?? []).filter(
+        (st) => nosDoEditor.find((n) => n.id === st.stepId)?.type === 'userTask',
+      )
+      problemas.push(
+        ...validarExecutoresFixos(
+          stepsHumanos,
+          await this.roleAssignments.catalogoDePapeis(organizationId),
+          await this.ocupacaoDosExecutores(organizationId, stepsHumanos),
+        ),
+      )
       /* Quem pode iniciar (PO, 04/10/2026) — e o aviso de 1ª atividade "Quem iniciou" com
          qualquer usuário podendo iniciar. A 1ª atividade = o que sai direto do início. */
       const inicio = nosDoEditor.find((n) => n.type === 'start')
-      const primeiroId = inicio ? (editorGraph.edges ?? []).find((e) => e.from === inicio.id)?.to : undefined
-      const primeiraAtividade = primeiroId && nosDoEditor.find((n) => n.id === primeiroId)?.type === 'userTask'
-        ? (formSchema.steps ?? []).find((st) => st.stepId === primeiroId) ?? null
-        : null
-      problemas.push(...validarQuemInicia(formSchema.quemInicia, await this.roleAssignments.catalogoDePapeis(organizationId), {
-        kind: process.kind, primeiraAtividade,
-      }))
+      const primeiroId = inicio
+        ? (editorGraph.edges ?? []).find((e) => e.from === inicio.id)?.to
+        : undefined
+      const primeiraAtividade =
+        primeiroId && nosDoEditor.find((n) => n.id === primeiroId)?.type === 'userTask'
+          ? ((formSchema.steps ?? []).find((st) => st.stepId === primeiroId) ?? null)
+          : null
+      problemas.push(
+        ...validarQuemInicia(
+          formSchema.quemInicia,
+          await this.roleAssignments.catalogoDePapeis(organizationId),
+          {
+            kind: process.kind,
+            primeiraAtividade,
+          },
+        ),
+      )
     }
     // Só o que IMPEDE barra a ativação. AVISO (ex.: atividade que executa mas não
     // leva ao fim) é desenho legítimo desde a regra do fim: informa no editor, não
@@ -509,7 +743,9 @@ export class ProcessesService {
           const nome = nomeDoStep.get(n.id) || n.name
           if (nome) msg = msg.split(`"${n.id}"`).join(`"${nome}"`)
         }
-        throw new BadRequestException(`O desenho do fluxo tem um problema que impediu a ativação: ${msg}`)
+        throw new BadRequestException(
+          `O desenho do fluxo tem um problema que impediu a ativação: ${msg}`,
+        )
       }
       throw e
     }
@@ -517,12 +753,16 @@ export class ProcessesService {
     // Processo legado sem grafo do editor: valida decisões e atividades sobre o
     // grafo COMPILADO (única fonte de tipos disponível).
     if (!editorGraph) {
-      if (!grafoParaBlocos(Object.values(graph.nodes), graph.edges)) throw new BadRequestException(DESENHO_LIVRE_NAO_ATIVA)
+      if (!grafoParaBlocos(Object.values(graph.nodes), graph.edges))
+        throw new BadRequestException(DESENHO_LIVRE_NAO_ATIVA)
       const problemasLegado = [
         ...validarDecisoes(Object.values(graph.nodes), graph.edges),
-        ...validarAtividades((formSchema.steps ?? []).filter((s) => graph.nodes[s.stepId]?.type === 'userTask')),
+        ...validarAtividades(
+          (formSchema.steps ?? []).filter((s) => graph.nodes[s.stepId]?.type === 'userTask'),
+        ),
       ]
-      if (bloqueantes(problemasLegado).length) throw new BadRequestException(formatarProblemas(problemasLegado))
+      if (bloqueantes(problemasLegado).length)
+        throw new BadRequestException(formatarProblemas(problemasLegado))
     }
 
     // Mescla o que foi configurado no painel "Atividade" do designer (guardado no
@@ -532,12 +772,16 @@ export class ProcessesService {
       const node = graph.nodes[step.stepId]
       if (!node) continue
       if (step.role) node.role = step.role
-      if (typeof step.slaMinutes === 'number' && step.slaMinutes > 0) node.slaMinutes = step.slaMinutes
+      if (typeof step.slaMinutes === 'number' && step.slaMinutes > 0)
+        node.slaMinutes = step.slaMinutes
       // Prazo em dias/horas ÚTEIS (Storyboard) — o dueAt da tarefa é calculado no
       // calendário comercial da org na criação (persistTasks). Precede o slaMinutes legado.
-      if (typeof step.slaBusinessDays === 'number' && step.slaBusinessDays > 0) node.slaBusinessDays = step.slaBusinessDays
-      if (typeof step.slaBusinessHours === 'number' && step.slaBusinessHours > 0) node.slaBusinessHours = step.slaBusinessHours
-      if (typeof step.slaBusinessMinutes === 'number' && step.slaBusinessMinutes > 0) node.slaBusinessMinutes = step.slaBusinessMinutes
+      if (typeof step.slaBusinessDays === 'number' && step.slaBusinessDays > 0)
+        node.slaBusinessDays = step.slaBusinessDays
+      if (typeof step.slaBusinessHours === 'number' && step.slaBusinessHours > 0)
+        node.slaBusinessHours = step.slaBusinessHours
+      if (typeof step.slaBusinessMinutes === 'number' && step.slaBusinessMinutes > 0)
+        node.slaBusinessMinutes = step.slaBusinessMinutes
       // Instruções livres exibidas ao executor ao abrir a tarefa.
       if (step.instructions?.trim()) node.instructions = step.instructions.trim()
       // Conector de domínio da atividade de serviço (ação automática). Definido no
@@ -586,24 +830,37 @@ export class ProcessesService {
       if (step.screenRef) node.formRef = step.screenRef
     }
 
-    const updatedProcess = await this.prisma.processDefinition.update({
-      where: { id },
-      data: {
-        status: 'ACTIVE',
-        compiledGraph: graph as never,
-        version: { increment: 1 },
-        // o BPMN guardado passa a ser o gerado dos blocos — o mesmo que foi compilado
-        ...(bpmnFonte !== process.bpmnXml ? { bpmnXml: bpmnFonte } : {}),
-      },
+    const updatedProcess = await this.prisma.$transaction(async (tx) => {
+      const salvo = await tx.processDefinition.update({
+        where: { id },
+        data: {
+          status: 'ACTIVE',
+          compiledGraph: graph as never,
+          version: { increment: 1 },
+          // o BPMN guardado passa a ser o gerado dos blocos — o mesmo que foi compilado
+          ...(bpmnFonte !== process.bpmnXml ? { bpmnXml: bpmnFonte } : {}),
+        },
+      })
+      await this.auditar(
+        id,
+        'ATIVADO',
+        [
+          { field: 'status', label: 'Situação', before: process.status, after: 'ACTIVE' },
+          {
+            field: 'versao',
+            label: 'Versão',
+            before: String(process.version),
+            after: String(salvo.version),
+          },
+        ],
+        autor,
+        tx,
+      )
+      /* Retrato do estado PUBLICADO (já com o grafo compilado). É o marco a que se quer
+         voltar quando algo dá errado depois — "o desenho de quando estava rodando". */
+      await this.retratar(id, salvo as DefinicaoSalva, 'ATIVACAO', autor, tx)
+      return salvo
     })
-
-    /* Retrato do estado PUBLICADO (já com o grafo compilado). É o marco a que se quer
-       voltar quando algo dá errado depois — "o desenho de quando estava rodando". */
-    await this.retratar(id, updatedProcess as DefinicaoSalva, 'ATIVACAO', autor)
-    await this.auditar(id, 'ATIVADO', [
-      { field: 'status', label: 'Situação', before: process.status, after: 'ACTIVE' },
-      { field: 'versao', label: 'Versão', before: String(process.version), after: String(updatedProcess.version) },
-    ], autor)
 
     return updatedProcess
   }
@@ -613,6 +870,7 @@ export class ProcessesService {
    *  imunes. Renomear ou só arrumar o desenho (`mudaOFluxo` = false) mantém o status. */
   async update(id: string, organizationId: string, dto: UpdateProcessDto, autor?: Autor) {
     const antes = await this.findOne(id, organizationId)
+    conferirNaoArquivado('workflow', antes)
     const mudaDesenho = dto.bpmnXml !== undefined || dto.formSchema !== undefined
 
     /* ─── Camada 3: guarda de gravação destrutiva ──────────────────────────────
@@ -628,15 +886,13 @@ export class ProcessesService {
         throw new ConflictException({
           code: 'REDUCAO_DESTRUTIVA',
           ...risco,
-          message: risco.restantes === 0
-            ? `Esta gravação remove todas as ${nAntes} atividade(s) do workflow e deixaria o fluxo vazio. Se for intencional, confirme; se não, feche sem salvar — o desenho atual continua guardado.`
-            : `Esta gravação remove ${risco.removidas} das ${nAntes} atividades do workflow (restariam ${risco.restantes}). Se for intencional, confirme; se não, feche sem salvar.`,
+          message:
+            risco.restantes === 0
+              ? `Esta gravação remove todas as ${nAntes} atividade(s) do workflow e deixaria o fluxo vazio. Se for intencional, confirme; se não, feche sem salvar — o desenho atual continua guardado.`
+              : `Esta gravação remove ${risco.removidas} das ${nAntes} atividades do workflow (restariam ${risco.restantes}). Se for intencional, confirme; se não, feche sem salvar.`,
         })
       }
     }
-
-    // retrato do que está lá ANTES de sobrescrever — é o que permite voltar atrás
-    if (mudaDesenho) await this.retratar(id, antes as DefinicaoSalva, 'SOBRESCRITA', autor)
 
     const data: Record<string, unknown> = {}
     if (dto.name !== undefined) data.name = dto.name
@@ -645,17 +901,34 @@ export class ProcessesService {
     if (dto.formSchema !== undefined) data.formSchema = dto.formSchema as never
     if (dto.kind !== undefined) data.kind = dto.kind
     if (mudaOFluxo(antes, dto)) data.status = 'DRAFT'
-    const salvo = await this.prisma.processDefinition.update({ where: { id }, data: data as never })
+    return this.prisma.$transaction(async (tx) => {
+      // retrato do que está lá ANTES de sobrescrever — é o que permite voltar atrás
+      if (mudaDesenho) await this.retratar(id, antes as DefinicaoSalva, 'SOBRESCRITA', autor, tx)
+      const salvo = await tx.processDefinition.update({ where: { id }, data: data as never })
 
-    const changes: { field: string; label: string; before: string; after: string }[] = []
-    if (dto.name !== undefined && dto.name !== antes.name) changes.push({ field: 'name', label: 'Nome', before: antes.name, after: dto.name })
-    if (mudaDesenho) {
-      const nAntes = contarAtividades(antes.formSchema), nDepois = contarAtividades(salvo.formSchema)
-      changes.push({ field: 'atividades', label: 'Atividades', before: String(nAntes), after: String(nDepois) })
-      if (antes.status !== salvo.status) changes.push({ field: 'status', label: 'Situação', before: antes.status, after: salvo.status })
-    }
-    if (changes.length) await this.auditar(id, 'ATUALIZADO', changes, autor)
-    return salvo
+      const changes: { field: string; label: string; before: string; after: string }[] = []
+      if (dto.name !== undefined && dto.name !== antes.name)
+        changes.push({ field: 'name', label: 'Nome', before: antes.name, after: dto.name })
+      if (mudaDesenho) {
+        const nAntes = contarAtividades(antes.formSchema),
+          nDepois = contarAtividades(salvo.formSchema)
+        changes.push({
+          field: 'atividades',
+          label: 'Atividades',
+          before: String(nAntes),
+          after: String(nDepois),
+        })
+        if (antes.status !== salvo.status)
+          changes.push({
+            field: 'status',
+            label: 'Situação',
+            before: antes.status,
+            after: salvo.status,
+          })
+      }
+      if (changes.length) await this.auditar(id, 'ATUALIZADO', changes, autor, tx)
+      return salvo
+    })
   }
 
   /** Inativa um workflow ATIVO → deixa de aparecer em "Novo processo" (StartProcessButton
@@ -666,9 +939,20 @@ export class ProcessesService {
     if (process.status !== 'ACTIVE') {
       throw new BadRequestException('Só é possível inativar um workflow ativo.')
     }
-    const salvo = await this.prisma.processDefinition.update({ where: { id }, data: { status: 'INACTIVE' } })
-    await this.auditar(id, 'INATIVADO', [{ field: 'status', label: 'Situação', before: 'ACTIVE', after: 'INACTIVE' }], autor)
-    return salvo
+    return this.prisma.$transaction(async (tx) => {
+      const salvo = await tx.processDefinition.update({
+        where: { id },
+        data: { status: 'INACTIVE' },
+      })
+      await this.auditar(
+        id,
+        'INATIVADO',
+        [{ field: 'status', label: 'Situação', before: 'ACTIVE', after: 'INACTIVE' }],
+        autor,
+        tx,
+      )
+      return salvo
+    })
   }
 
   /** Reativa um workflow INATIVO → volta a ficar disponível. O grafo já está compilado
@@ -678,22 +962,95 @@ export class ProcessesService {
     if (process.status !== 'INACTIVE') {
       throw new BadRequestException('Só é possível reativar um workflow inativo.')
     }
-    const salvo = await this.prisma.processDefinition.update({ where: { id }, data: { status: 'ACTIVE' } })
-    await this.auditar(id, 'REATIVADO', [{ field: 'status', label: 'Situação', before: 'INACTIVE', after: 'ACTIVE' }], autor)
-    return salvo
+    return this.prisma.$transaction(async (tx) => {
+      const salvo = await tx.processDefinition.update({ where: { id }, data: { status: 'ACTIVE' } })
+      await this.auditar(
+        id,
+        'REATIVADO',
+        [{ field: 'status', label: 'Situação', before: 'INACTIVE', after: 'ACTIVE' }],
+        autor,
+        tx,
+      )
+      return salvo
+    })
   }
 
-  /** Remove um processo. Sem instâncias → exclusão limpa (apaga o módulo gerado).
-   *  Com histórico de execuções → ARQUIVA (preserva instâncias/auditoria), não apaga. */
-  async remove(id: string, organizationId: string) {
-    await this.findOne(id, organizationId)
-    const instances = await this.prisma.processInstance.count({ where: { processDefinitionId: id } })
-    if (instances > 0) {
-      await this.prisma.processDefinition.update({ where: { id }, data: { status: 'ARCHIVED' } })
-      return { action: 'archived' as const, instances }
-    }
-    // Sem instâncias, a definição some direto.
-    await this.prisma.processDefinition.delete({ where: { id } })
-    return { action: 'deleted' as const }
+  /** Arquiva o workflow (L-04, decisão do PO de 29/11/2026). Antes, sem execuções ele era
+   *  APAGADO — e o desenho, as versões e a trilha iam junto. Agora sempre arquiva: status
+   *  ARCHIVED (o motor e "Novo processo" já o ignoram), com quando/quem e o status anterior,
+   *  para a restauração. Workflow ATIVO não arquiva direto: inative antes, para que ninguém
+   *  perca o fluxo no meio de um "Novo processo". */
+  async arquivar(id: string, organizationId: string, autor?: Autor, motivo?: string) {
+    const nome = autor?.name ?? AUTOR_SISTEMA
+    return this.prisma.$transaction(async (tx) => {
+      const atual = await tx.processDefinition.findFirst({
+        where: { id, organizationId },
+        select: { status: true, arquivadoEm: true, arquivadoPor: true },
+      })
+      if (!atual) throw new NotFoundException('Processo não encontrado')
+      exigir(motivoParaNaoArquivar('workflow', atual))
+      if (atual.status === 'ACTIVE')
+        exigir('Este workflow está ativo. Inative-o antes de arquivar.')
+      const agora = new Date()
+      const r = await tx.processDefinition.updateMany({
+        where: { id, organizationId, arquivadoEm: null },
+        data: {
+          ...dadosDeArquivar({ nome, id: autor?.sub }, agora),
+          status: 'ARCHIVED',
+          statusAntesDeArquivar: atual.status,
+        },
+      })
+      if (r.count !== 1) exigir('Este workflow acabou de ser arquivado por outra pessoa.')
+      await this.auditar(
+        id,
+        'ARQUIVADO',
+        [
+          ...mudancasDoArquivamento('ARQUIVADO', atual, agora, { nome }),
+          { field: 'status', label: 'Situação', before: atual.status, after: 'ARCHIVED' },
+          ...(motivo?.trim()
+            ? [{ field: 'motivo', label: 'Motivo', before: '—', after: motivo.trim() }]
+            : []),
+        ],
+        autor,
+        tx,
+      )
+      return tx.processDefinition.findFirst({ where: { id } })
+    })
+  }
+
+  /** Restaura um workflow arquivado (só admin). Volta para o status de antes — nunca
+   *  ATIVO: reativar é uma decisão à parte. */
+  async restaurar(id: string, organizationId: string, autor?: Autor) {
+    const nome = autor?.name ?? AUTOR_SISTEMA
+    return this.prisma.$transaction(async (tx) => {
+      const atual = await tx.processDefinition.findFirst({
+        where: { id, organizationId },
+        select: {
+          status: true,
+          arquivadoEm: true,
+          arquivadoPor: true,
+          statusAntesDeArquivar: true,
+        },
+      })
+      if (!atual) throw new NotFoundException('Processo não encontrado')
+      exigir(motivoParaNaoRestaurar('workflow', atual))
+      const volta = statusAoRestaurarWorkflow(atual.statusAntesDeArquivar)
+      const r = await tx.processDefinition.updateMany({
+        where: { id, organizationId, arquivadoEm: { not: null } },
+        data: { ...dadosDeRestaurar(), status: volta, statusAntesDeArquivar: null },
+      })
+      if (r.count !== 1) exigir('Este workflow acabou de ser restaurado por outra pessoa.')
+      await this.auditar(
+        id,
+        'RESTAURADO',
+        [
+          ...mudancasDoArquivamento('RESTAURADO', atual, null, { nome }),
+          { field: 'status', label: 'Situação', before: atual.status, after: volta },
+        ],
+        autor,
+        tx,
+      )
+      return tx.processDefinition.findFirst({ where: { id } })
+    })
   }
 }

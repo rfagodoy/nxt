@@ -31,11 +31,19 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         setStatus('authenticated')
         /* espelha o nome no localStorage para exibição e para os logs client-side
            (getLogUser). A AUTORIA da auditoria vem do token no backend — isto é só UX. */
-        try { localStorage.setItem('nxt:user:name', json.user.name || json.user.email || '') } catch { /* SSR/quota */ }
+        try {
+          localStorage.setItem('nxt:user:name', json.user.name || json.user.email || '')
+        } catch {
+          /* SSR/quota */
+        }
       } else {
         setData(null)
         setStatus('unauthenticated')
-        try { localStorage.removeItem('nxt:user:name') } catch { /* SSR/quota */ }
+        try {
+          localStorage.removeItem('nxt:user:name')
+        } catch {
+          /* SSR/quota */
+        }
       }
     } catch {
       setData(null)
@@ -48,9 +56,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, [refresh])
 
   return (
-    <SessionContext.Provider value={{ data, status, refresh }}>
-      {children}
-    </SessionContext.Provider>
+    <SessionContext.Provider value={{ data, status, refresh }}>{children}</SessionContext.Provider>
   )
 }
 
@@ -80,7 +86,9 @@ function clearClientState() {
         if (k && CLEAR_PREFIXES.some((p) => k.startsWith(p))) keys.push(k)
       }
       keys.forEach((k) => store.removeItem(k))
-    } catch { /* SSR/quota */ }
+    } catch {
+      /* SSR/quota */
+    }
   }
   // Expira cookies legados JS-legíveis (best-effort; os nossos são httpOnly).
   try {
@@ -90,7 +98,9 @@ function clearClientState() {
         document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`
       }
     }
-  } catch { /* SSR */ }
+  } catch {
+    /* SSR */
+  }
 }
 
 /** Encerra a sessão e leva ao login. */

@@ -79,7 +79,7 @@ export interface StepFormSchema {
    *  roteia a tarefa. Mesclado ao grafo na ativação (vira node.executor). */
   executor?: {
     papelId: string
-    entityType: string        // EMPRESA | PARCEIRO | UNIDADE | CONTRATO | ORG
+    entityType: string // EMPRESA | PARCEIRO | UNIDADE | CONTRATO | ORG
     mode: 'FIXA' | 'VARIAVEL'
     entityId?: string
     /** VARIAVEL técnica (legado): nome da variável do processo com o id da entidade. */
@@ -179,10 +179,23 @@ export interface ConnectorManifest {
  * processos desenhados antes desta mudança — saíram da VITRINE, não do motor. */
 export const CONNECTORS: ConnectorManifest[] = [
   {
-    value: 'contracts.aditivo', label: 'Registrar aditivo', domain: 'contract',
+    value: 'contracts.aditivo',
+    label: 'Registrar aditivo',
+    domain: 'contract',
     inputs: [
-      { key: 'contratoId', label: 'Contrato-alvo', required: true, kind: 'ref', hint: 'id do contrato a aditar' },
-      { key: 'aditivoAcrescimoValor', label: 'Acréscimo ao valor total', kind: 'money', hint: 'somado ao valor vigente' },
+      {
+        key: 'contratoId',
+        label: 'Contrato-alvo',
+        required: true,
+        kind: 'ref',
+        hint: 'id do contrato a aditar',
+      },
+      {
+        key: 'aditivoAcrescimoValor',
+        label: 'Acréscimo ao valor total',
+        kind: 'money',
+        hint: 'somado ao valor vigente',
+      },
       { key: 'aditivoNovoTermino', label: 'Novo término (prorrogação)', kind: 'date' },
       { key: 'aditivoNovaParcela', label: 'Nova parcela (valor absoluto)', kind: 'money' },
       { key: 'aditivoNumero', label: 'Número do aditivo', kind: 'text' },
@@ -191,7 +204,9 @@ export const CONNECTORS: ConnectorManifest[] = [
     compensable: true, // inversa: remove o aditivo pelo id
   },
   {
-    value: 'contracts.distrato', label: 'Registrar distrato (rescisão)', domain: 'contract',
+    value: 'contracts.distrato',
+    label: 'Registrar distrato (rescisão)',
+    domain: 'contract',
     inputs: [
       { key: 'contratoId', label: 'Contrato-alvo', required: true, kind: 'ref' },
       { key: 'motivo', label: 'Motivo da rescisão', kind: 'text' },
@@ -207,7 +222,9 @@ export const CONNECTORS: ConnectorManifest[] = [
  *  variáveis disponíveis e a etapa seguinte ficaria sem como apontar o alvo. */
 export const RETIRED_CONNECTORS: ConnectorManifest[] = [
   {
-    value: 'contracts.create', label: 'Criar contrato (aposentado — use uma tela)', domain: 'contract',
+    value: 'contracts.create',
+    label: 'Criar contrato (aposentado — use uma tela)',
+    domain: 'contract',
     inputs: [
       { key: 'titulo', label: 'Título', required: true, kind: 'text' },
       { key: 'tipo', label: 'Tipo (id da tabela)', kind: 'text' },
@@ -222,7 +239,9 @@ export const RETIRED_CONNECTORS: ConnectorManifest[] = [
     outputs: ['contratoId', 'contratoNumero'],
   },
   {
-    value: 'partners.create', label: 'Criar parceiro (aposentado — use uma tela)', domain: 'partner',
+    value: 'partners.create',
+    label: 'Criar parceiro (aposentado — use uma tela)',
+    domain: 'partner',
     inputs: [
       { key: 'razaoSocial', label: 'Razão social', required: true, kind: 'text' },
       { key: 'categoria', label: 'Categoria (PJ_BR/PF_BR/…)', kind: 'text' },
@@ -235,7 +254,9 @@ export const RETIRED_CONNECTORS: ConnectorManifest[] = [
   /* Workflow não trata mais de parceiro (decisão do PO, 07/11/2026): ativar parceiro
      saiu da vitrine junto com as Telas de parceiro nas atividades. */
   {
-    value: 'partners.activate', label: 'Ativar parceiro (aposentado)', domain: 'partner',
+    value: 'partners.activate',
+    label: 'Ativar parceiro (aposentado)',
+    domain: 'partner',
     inputs: [
       { key: 'partnerId', label: 'Parceiro-alvo', required: true, kind: 'ref' },
       { key: 'motivo', label: 'Motivo/observação', kind: 'text' },
@@ -265,8 +286,15 @@ export const isCompensable = (connector?: string): boolean =>
    contrato são referenciados como `contrato.<fieldId>` (id estável; rótulo resolve
    ao vivo no editor — renomear o campo não quebra o workflow). */
 export type CondOp = 'eq' | 'neq' | 'gt' | 'gte' | 'lt' | 'lte'
-export interface EdgeConditionRule { campo: string; op: CondOp; valor: string }
-export interface EdgeConditionSpec { logic: 'AND' | 'OR'; rules: EdgeConditionRule[] }
+export interface EdgeConditionRule {
+  campo: string
+  op: CondOp
+  valor: string
+}
+export interface EdgeConditionSpec {
+  logic: 'AND' | 'OR'
+  rules: EdgeConditionRule[]
+}
 
 /** Uma regra de QUEM PODE INICIAR o workflow (PO, 04/10/2026): papel de PESSOA e onde a
  *  pessoa o ocupa —
@@ -295,7 +323,12 @@ export const EXECUTOR_QUEM_INICIOU = '@iniciador'
 export const VAR_INICIADO_POR = '__iniciadoPor'
 
 /** Raia do desenho BPMN: faixa horizontal nomeada, só visual. */
-export interface RaiaDesenho { id: string; nome: string; altura: number; executor?: StepFormSchema['executor'] }
+export interface RaiaDesenho {
+  id: string
+  nome: string
+  altura: number
+  executor?: StepFormSchema['executor']
+}
 /** Desenho BPMN do workflow (posição dos nós e raias). Só visual: não afeta o motor. */
 export interface DesenhoBpmn {
   versao: 1
@@ -306,19 +339,57 @@ export interface DesenhoBpmn {
 /* ─── Desenho livre (v2, PO 30/10/2026) ─────────────────────────────────────────
    O DESENHO é a fonte da verdade: formas e setas como a pessoa desenhou. Os blocos
    (`FluxoBlocos`) são derivados dele por `desenhoParaBlocos` (workflow-core). */
-export type TipoForma = 'start' | 'end' | 'userTask' | 'serviceTask' | 'exclusiveGateway' | 'parallelGateway'
-  | 'intermediateEvent' | 'subProcess' | 'eventGateway'
-export type VarianteForma = 'simples' | 'agendado' | 'evento' | 'usuario' | 'envio' | 'recebimento' | 'chamada' | 'embutido'
-  | 'temporizador' | 'recebe' | 'envia' | 'erro' | 'cancela' | 'terminar'
+export type TipoForma =
+  | 'start'
+  | 'end'
+  | 'userTask'
+  | 'serviceTask'
+  | 'exclusiveGateway'
+  | 'parallelGateway'
+  | 'intermediateEvent'
+  | 'subProcess'
+  | 'eventGateway'
+export type VarianteForma =
+  | 'simples'
+  | 'agendado'
+  | 'evento'
+  | 'usuario'
+  | 'envio'
+  | 'recebimento'
+  | 'chamada'
+  | 'embutido'
+  | 'temporizador'
+  | 'recebe'
+  | 'envia'
+  | 'erro'
+  | 'cancela'
+  | 'terminar'
 export interface ConfigTemporizador {
-  espera: 'prazo' | 'data'; n: number; unidade: 'diasUteis' | 'diasCorridos' | 'horasUteis'
-  campoData?: 'vencimento' | 'assinatura' | 'inicioVigencia'; sentido?: 'antes' | 'depois'
+  espera: 'prazo' | 'data'
+  n: number
+  unidade: 'diasUteis' | 'diasCorridos' | 'horasUteis'
+  campoData?: 'vencimento' | 'assinatura' | 'inicioVigencia'
+  sentido?: 'antes' | 'depois'
 }
-export interface ConfigSubprocesso { processId?: string; versao: 'ativa' | 'fixa'; versaoFixa?: number; levarContrato: boolean; campos: string[]; esperar: boolean }
-export interface ConfigFim { motivo?: string; codigo?: string; avisarQuemIniciou?: boolean }
-export type ConfigForma = ConfigTemporizador | ConfigSubprocesso | ConfigFim | Record<string, string | number | boolean>
+export interface ConfigSubprocesso {
+  processId?: string
+  versao: 'ativa' | 'fixa'
+  versaoFixa?: number
+  levarContrato: boolean
+  campos: string[]
+  esperar: boolean
+}
+export interface ConfigFim {
+  motivo?: string
+  codigo?: string
+  avisarQuemIniciou?: boolean
+}
+export type ConfigForma =
+  ConfigTemporizador | ConfigSubprocesso | ConfigFim | Record<string, string | number | boolean>
 export interface FormaDesenho {
-  id: string; tipo: TipoForma; nome?: string
+  id: string
+  tipo: TipoForma
+  nome?: string
   /** losango de Escolha que divide: "o primeiro que servir" / "todos os que servirem" */
   modo?: 'primeiro' | 'todos'
   pergunta?: string
@@ -332,9 +403,13 @@ export interface FormaDesenho {
   config?: ConfigForma
 }
 export interface SetaDesenho {
-  id: string; de: string; para: string
+  id: string
+  de: string
+  para: string
   /** só nas setas que saem de um losango de Escolha */
-  condition?: string; conditionSpec?: EdgeConditionSpec; rotulo?: string
+  condition?: string
+  conditionSpec?: EdgeConditionSpec
+  rotulo?: string
   /** o "Senão" antigo (caminho padrão) */
   padrao?: true
   /** Ponta livre (só visual): onde a seta sai da forma de origem. Ausente = automática. */
@@ -345,7 +420,10 @@ export interface SetaDesenho {
 /** Ponto do contorno de uma forma onde a seta encosta, na coordenada LÓGICA (horizontal; a
  *  vertical transpõe na tela). `t` vai de 0 a 1 ao longo do lado, a partir do topo/esquerda.
  *  No losango e no círculo, o ponto do lado da caixa é projetado no contorno a partir do centro. */
-export interface PontaDaSeta { lado: 'cima' | 'direita' | 'baixo' | 'esquerda'; t: number }
+export interface PontaDaSeta {
+  lado: 'cima' | 'direita' | 'baixo' | 'esquerda'
+  t: number
+}
 export interface DesenhoV2 {
   versao: 2
   formas: FormaDesenho[]
@@ -363,12 +441,29 @@ export interface LayoutDesenho {
   fluxosMensagem: FluxoMensagem[]
   tamanhos: Record<string, { largura: number; altura: number }>
 }
-export interface FaseDesenho { id: string; nome: string; largura: number; prazoDiasUteis?: number }
-export interface PiscinaExterna { id: string; nome: string; altura: number; quem: 'contratada' | 'fixo' | 'orgao'; canal: 'portal' | 'email' }
+export interface FaseDesenho {
+  id: string
+  nome: string
+  largura: number
+  prazoDiasUteis?: number
+}
+export interface PiscinaExterna {
+  id: string
+  nome: string
+  altura: number
+  quem: 'contratada' | 'fixo' | 'orgao'
+  canal: 'portal' | 'email'
+}
 /** `de`/`para`: id de forma ou de piscina externa */
-export interface FluxoMensagem { id: string; de: string; para: string; rotulo?: string
+export interface FluxoMensagem {
+  id: string
+  de: string
+  para: string
+  rotulo?: string
   /** pontas livres na forma (lógicas; ausente = automática). Na piscina externa não valem. */
-  saida?: PontaDaSeta; entrada?: PontaDaSeta }
+  saida?: PontaDaSeta
+  entrada?: PontaDaSeta
+}
 
 export interface ProcessFormSchema {
   steps: StepFormSchema[]
@@ -393,7 +488,15 @@ export interface ProcessFormSchema {
    *  verdade da AUTORIA; o bpmnXml é derivado dele para o motor. */
   graph?: {
     nodes: Array<{ id: string; type: string; name?: string }>
-    edges: Array<{ id: string; from: string; to: string; condition?: string; isDefault?: boolean; label?: string; conditionSpec?: EdgeConditionSpec }>
+    edges: Array<{
+      id: string
+      from: string
+      to: string
+      condition?: string
+      isDefault?: boolean
+      label?: string
+      conditionSpec?: EdgeConditionSpec
+    }>
   }
   /** Fluxo em BLOCOS (editor desde 09/2026) — a fonte da autoria. `graph` e o bpmnXml
    *  são GERADOS dele a cada gravação. A forma completa (FluxoBlocos) mora em

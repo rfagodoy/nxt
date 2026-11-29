@@ -13,7 +13,13 @@
  * (quer dizer "a tela apenas EXIBE o dado nativo, não define o widget"), então usá-lo
  * como trava congelaria de uma vez todo cadastro já existente. A trava é `locked`.
  */
-import { PARTNER_CATEGORIES, fieldValueKey, type Screen, type ScreenField, type ScreenSection } from './types'
+import {
+  PARTNER_CATEGORIES,
+  fieldValueKey,
+  type Screen,
+  type ScreenField,
+  type ScreenSection,
+} from './types'
 import { fieldVisibleFor, requiredFor } from './categories'
 
 export interface LockContext {
@@ -31,16 +37,23 @@ export interface LockContext {
  * Contexto de trava a partir da própria tela — quem chama não precisa saber montar
  * as camadas. `extra` sobrescreve (a etapa do workflow entra por aqui).
  */
-export function lockCtx(screen: Pick<Screen, 'readOnly' | 'sections'>, extra: LockContext = {}): LockContext {
+export function lockCtx(
+  screen: Pick<Screen, 'readOnly' | 'sections'>,
+  extra: LockContext = {},
+): LockContext {
   return {
     screenReadOnly: extra.screenReadOnly ?? screen.readOnly,
-    lockedSections: extra.lockedSections ?? new Set(screen.sections.filter(s => s.locked).map(s => s.id)),
-    stepLocked:     extra.stepLocked,
+    lockedSections:
+      extra.lockedSections ?? new Set(screen.sections.filter((s) => s.locked).map((s) => s.id)),
+    stepLocked: extra.stepLocked,
   }
 }
 
 /** Trava efetiva de UM campo, com todas as camadas aplicadas. */
-export function fieldLocked(field: Pick<ScreenField, 'id' | 'locked' | 'sectionId'>, ctx: LockContext = {}): boolean {
+export function fieldLocked(
+  field: Pick<ScreenField, 'id' | 'locked' | 'sectionId'>,
+  ctx: LockContext = {},
+): boolean {
   if (ctx.screenReadOnly) return true
   if (field.locked) return true
   if (field.sectionId && ctx.lockedSections?.has(field.sectionId)) return true
@@ -58,12 +71,16 @@ export const sectionIsLocked = (
  * ser passado aos grupos de campos nativos (identificação, contato, …).
  * Chave que a tela não conhece = não travada (o cadastro segue como sempre foi).
  */
-export function nativeLockFn(screen: Pick<Screen, 'fields' | 'readOnly' | 'sections'>, ctx: LockContext = {}): (key: string) => boolean {
+export function nativeLockFn(
+  screen: Pick<Screen, 'fields' | 'readOnly' | 'sections'>,
+  ctx: LockContext = {},
+): (key: string) => boolean {
   const full = ctx.screenReadOnly ?? screen.readOnly
-  const secoes = ctx.lockedSections ?? new Set(screen.sections.filter(s => s.locked).map(s => s.id))
+  const secoes =
+    ctx.lockedSections ?? new Set(screen.sections.filter((s) => s.locked).map((s) => s.id))
   if (full) return () => true
   const byKey = new Map(
-    screen.fields.filter(f => f.source === 'NATIVE' && f.nativeKey).map(f => [f.nativeKey!, f]),
+    screen.fields.filter((f) => f.source === 'NATIVE' && f.nativeKey).map((f) => [f.nativeKey!, f]),
   )
   return (key: string) => {
     const f = byKey.get(key)
@@ -87,13 +104,15 @@ export const secaoTotalmenteTravada = (
 }
 
 /** A tela inteira está em consulta? (a etapa do workflow pode impor isso por fora) */
-export const screenIsReadOnly = (screen: Pick<Screen, 'readOnly'> | null | undefined, stepReadOnly?: boolean): boolean =>
-  Boolean(stepReadOnly || screen?.readOnly)
+export const screenIsReadOnly = (
+  screen: Pick<Screen, 'readOnly'> | null | undefined,
+  stepReadOnly?: boolean,
+): boolean => Boolean(stepReadOnly || screen?.readOnly)
 
 export interface PendenciaDeTrava {
-  fieldId:   string
+  fieldId: string
   sectionId?: string
-  label:     string
+  label: string
   /** Onde o conflito aparece: tipos de parceiro, ou vazio nas demais telas. */
   categorias: string[]
 }
@@ -116,10 +135,11 @@ export function pendenciasDeTrava(screen: Screen): PendenciaDeTrava[] {
     if (!fieldLocked(f, ctx)) continue
     if (screen.subjectType === 'FORNECEDOR') {
       // por TIPO de parceiro: só conta onde o campo aparece E é exigido
-      const cats = PARTNER_CATEGORIES
-        .filter(c => fieldVisibleFor(f, c.value) && requiredFor(f, c.value))
-        .map(c => c.short)
-      if (cats.length) out.push({ fieldId: f.id, sectionId: f.sectionId, label: f.label, categorias: cats })
+      const cats = PARTNER_CATEGORIES.filter(
+        (c) => fieldVisibleFor(f, c.value) && requiredFor(f, c.value),
+      ).map((c) => c.short)
+      if (cats.length)
+        out.push({ fieldId: f.id, sectionId: f.sectionId, label: f.label, categorias: cats })
     } else if (f.visible !== false && f.required) {
       out.push({ fieldId: f.id, sectionId: f.sectionId, label: f.label, categorias: [] })
     }

@@ -51,11 +51,24 @@ export function rotuloDaVariante(f: FormaComVariante): string {
 /** O motor já executa a forma? Só as de sempre; o resto pode ser desenhado e salvo em rascunho. */
 export function executaHoje(f: FormaComVariante): boolean {
   switch (f.tipo) {
-    case 'serviceTask': case 'exclusiveGateway': case 'parallelGateway': return true
-    case 'start': case 'end': return varianteDe(f) === 'simples'
-    case 'userTask': return varianteDe(f) === 'usuario'
-    default: return false
+    case 'serviceTask':
+    case 'exclusiveGateway':
+    case 'parallelGateway':
+      return true
+    case 'start':
+    case 'end':
+      return varianteDe(f) === 'simples'
+    case 'userTask':
+      return varianteDe(f) === 'usuario'
+    default:
+      return false
   }
 }
 
-export const LAYOUT_PADRAO: LayoutDesenho = { orientacao: 'horizontal', fases: [], piscinasExternas: [], fluxosMensagem: [], tamanhos: {} }
+export const LAYOUT_PADRAO: LayoutDesenho = {
+  orientacao: 'horizontal',
+  fases: [],
+  piscinasExternas: [],
+  fluxosMensagem: [],
+  tamanhos: {},
+}

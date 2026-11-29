@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
+  COLUNAS_PARCEIRO,
   avaliarContrato,
   avaliarParceiro,
   chaveDeTitulo,
@@ -19,7 +20,13 @@ import {
 describe('chaveDeTitulo', () => {
   it('casa títulos que o usuário digitaria de formas diferentes', () => {
     const esperado = chaveDeTitulo('Razão social')
-    for (const t of ['razao social', 'RAZÃO SOCIAL', ' Razão  Social ', 'razão_social', 'Razao-Social']) {
+    for (const t of [
+      'razao social',
+      'RAZÃO SOCIAL',
+      ' Razão  Social ',
+      'razão_social',
+      'Razao-Social',
+    ]) {
       expect(chaveDeTitulo(t), t).toBe(esperado)
     }
   })
@@ -43,12 +50,12 @@ describe('dataISO', () => {
   it('distingue "não informado" de "informado errado"', () => {
     expect(dataISO('')).toBeUndefined()
     expect(dataISO(null)).toBeUndefined()
-    expect(dataISO('31/02/2024')).toBeNull()   // fevereiro não tem 31
+    expect(dataISO('31/02/2024')).toBeNull() // fevereiro não tem 31
     expect(dataISO('ontem')).toBeNull()
   })
 
   it('valida o último dia do mês', () => {
-    expect(dataISO('29/02/2024')).toBe('2024-02-29')  // bissexto
+    expect(dataISO('29/02/2024')).toBe('2024-02-29') // bissexto
     expect(dataISO('29/02/2023')).toBeNull()
   })
 })
@@ -122,13 +129,19 @@ describe('avaliarParceiro', () => {
   })
 
   it('cobra CNPJ de PJ_BR e acusa dígito errado', () => {
-    expect(avaliarParceiro({ ...ok, documento: '' }, 2).problemas[0].mensagem).toMatch(/CNPJ é obrigatório/)
-    expect(avaliarParceiro({ ...ok, documento: '11.222.333/0001-99' }, 2).problemas[0].mensagem).toMatch(/inválido/)
+    expect(avaliarParceiro({ ...ok, documento: '' }, 2).problemas[0].mensagem).toMatch(
+      /CNPJ é obrigatório/,
+    )
+    expect(
+      avaliarParceiro({ ...ok, documento: '11.222.333/0001-99' }, 2).problemas[0].mensagem,
+    ).toMatch(/inválido/)
   })
 
   it('aceita variações de escrita da situação', () => {
     expect(avaliarParceiro({ ...ok, status: 'ativa' }, 2).dados?.status).toBe('ATIVO')
-    expect(avaliarParceiro({ ...ok, status: 'Em Cadastramento' }, 2).dados?.status).toBe('EM_CADASTRAMENTO')
+    expect(avaliarParceiro({ ...ok, status: 'Em Cadastramento' }, 2).dados?.status).toBe(
+      'EM_CADASTRAMENTO',
+    )
   })
 
   it('não exige documento de parceiro estrangeiro', () => {
@@ -145,10 +158,158 @@ describe('avaliarParceiro', () => {
   })
 })
 
+describe('endereço na planilha de parceiros (decisão do PO de 29/11/2026)', () => {
+  const base = { categoria: 'PJ_BR', razaoSocial: 'Acme LTDA', documento: '11.222.333/0001-81' }
+  const endBR = {
+    cep: '01310100',
+    logradouro: 'Av. Paulista',
+    numero: '1000',
+    complemento: 'Sala 1',
+    bairro: 'Bela Vista',
+    cidade: 'São Paulo',
+    estado: 'sp',
+  }
+
+  it('o modelo traz as colunas na ordem de um endereço brasileiro, depois as do estrangeiro', () => {
+    const titulos = COLUNAS_PARCEIRO.map((c) => c.titulo)
+    const ordem = [
+      'CEP',
+      'Logradouro',
+      'Número',
+      'Complemento',
+      'Bairro',
+      'Cidade',
+      'UF',
+      'Endereço linha 1',
+      'Endereço linha 2',
+      'País do endereço',
+    ]
+    const posicoes = ordem.map((t) => titulos.indexOf(t))
+    expect(posicoes.every((i) => i >= 0)).toBe(true)
+    expect([...posicoes].sort((a, b) => a - b)).toEqual(posicoes)
+    expect(titulos).toContain('País de origem')
+    /* nenhum título repetido depois de normalizado: a tela casa o cabeçalho por ele */
+    const chaves = titulos.map(chaveDeTitulo)
+    expect(new Set(chaves).size).toBe(chaves.length)
+  })
+
+  it('grava o endereço brasileiro com as chaves da tela, CEP com máscara e UF em maiúscula', () => {
+    const r = avaliarParceiro({ ...base, ...endBR }, 2)
+    expect(r.problemas).toEqual([])
+    expect(r.dados?.endereco).toEqual({
+      cep: '01310-100',
+      estado: 'SP',
+      logradouro: 'Av. Paulista',
+      numero: '1000',
+      complemento: 'Sala 1',
+      bairro: 'Bela Vista',
+      cidade: 'São Paulo',
+      address1: '',
+      address2: '',
+      pais_endereco: '',
+    })
+  })
+
+  it('aceita CEP com hífen e o CEP que o Excel guardou como número (sem o zero à esquerda)', () => {
+    expect(avaliarParceiro({ ...base, ...endBR, cep: '01310-100' }, 2).dados?.endereco?.cep).toBe(
+      '01310-100',
+    )
+    expect(avaliarParceiro({ ...base, ...endBR, cep: 1310100 }, 2).dados?.endereco?.cep).toBe(
+      '01310-100',
+    )
+  })
+
+  it('recusa CEP que não tem 8 dígitos, dizendo o formato certo', () => {
+    for (const cep of ['1310-100', '013101000', '01310.100', 'abc']) {
+      const r = avaliarParceiro({ ...base, ...endBR, cep }, 3)
+      expect(r.dados, cep).toBeNull()
+      expect(r.problemas[0]).toMatchObject({ linha: 3, coluna: 'CEP' })
+      expect(r.problemas[0].mensagem).toMatch(/8 dígitos, com ou sem hífen/)
+    }
+  })
+
+  it('recusa UF que não é uma das 27 siglas', () => {
+    for (const estado of ['São Paulo', 'XX', 'S']) {
+      const r = avaliarParceiro({ ...base, ...endBR, estado }, 4)
+      expect(r.dados, estado).toBeNull()
+      expect(r.problemas[0]).toMatchObject({ coluna: 'UF' })
+      expect(r.problemas[0].mensagem).toMatch(/sigla do estado/)
+    }
+    expect(avaliarParceiro({ ...base, ...endBR, estado: ' df ' }, 2).dados?.endereco?.estado).toBe(
+      'DF',
+    )
+  })
+
+  it('sem nenhuma coluna de endereço, não há endereço (o rascunho continua aceito)', () => {
+    const r = avaliarParceiro({ ...base, cep: '', cidade: '  ' }, 2)
+    expect(r.problemas).toEqual([])
+    expect(r.dados?.endereco).toBeUndefined()
+  })
+
+  it('endereço incompleto passa na avaliação: quem cobra o que falta para ativar é a tela', () => {
+    const r = avaliarParceiro({ ...base, cidade: 'Campinas', estado: 'SP' }, 2)
+    expect(r.problemas).toEqual([])
+    expect(r.dados?.endereco).toMatchObject({ cidade: 'Campinas', estado: 'SP', cep: '' })
+  })
+
+  it('parceiro brasileiro não usa as linhas do endereço estrangeiro', () => {
+    const r = avaliarParceiro({ ...base, ...endBR, address1: '1 Main St' }, 2)
+    expect(r.dados).toBeNull()
+    expect(r.problemas[0].coluna).toBe('Endereço linha 1')
+    expect(r.problemas[0].mensagem).toMatch(/estrangeiro.*Logradouro/)
+  })
+
+  it('estrangeiro: linhas 1 e 2, país, estado e ZIP livres', () => {
+    const r = avaliarParceiro(
+      {
+        categoria: 'PJ_EST',
+        razaoSocial: 'Acme Corp',
+        paisOrigem: 'Estados Unidos',
+        address1: '1 Main St',
+        address2: 'Suite 5',
+        cidade: 'Austin',
+        estado: 'Texas',
+        cep: '73301',
+        paisEndereco: 'Estados Unidos',
+      },
+      2,
+    )
+    expect(r.problemas).toEqual([])
+    expect(r.dados?.paisOrigem).toBe('Estados Unidos')
+    expect(r.dados?.endereco).toEqual({
+      cep: '73301',
+      estado: 'Texas',
+      logradouro: '',
+      numero: '',
+      complemento: '',
+      bairro: '',
+      cidade: 'Austin',
+      address1: '1 Main St',
+      address2: 'Suite 5',
+      pais_endereco: 'Estados Unidos',
+    })
+  })
+
+  it('estrangeiro não usa Logradouro, Número, Complemento e Bairro', () => {
+    const r = avaliarParceiro(
+      { categoria: 'PF_EST', razaoSocial: 'John Doe', logradouro: 'Main St' },
+      2,
+    )
+    expect(r.dados).toBeNull()
+    expect(r.problemas[0].coluna).toBe('Logradouro')
+    expect(r.problemas[0].mensagem).toMatch(/Endereço linha 1/)
+  })
+})
+
 describe('avaliarContrato', () => {
   const ok = {
-    numero: 'CCT-2024-014', titulo: 'Manutenção', documentoParceiro: '11.222.333/0001-81',
-    situacao: 'VIGENTE', inicioVigencia: '01/01/2024', terminoVigencia: '31/12/2026', valorTotal: 'R$ 120.000,00',
+    numero: 'CCT-2024-014',
+    titulo: 'Manutenção',
+    documentoParceiro: '11.222.333/0001-81',
+    situacao: 'VIGENTE',
+    inicioVigencia: '01/01/2024',
+    terminoVigencia: '31/12/2026',
+    valorTotal: 'R$ 120.000,00',
   }
 
   it('aceita a linha completa', () => {
@@ -164,7 +325,10 @@ describe('avaliarContrato', () => {
   })
 
   it('recusa término anterior ao início', () => {
-    const r = avaliarContrato({ ...ok, inicioVigencia: '01/01/2025', terminoVigencia: '31/12/2024' }, 2)
+    const r = avaliarContrato(
+      { ...ok, inicioVigencia: '01/01/2025', terminoVigencia: '31/12/2024' },
+      2,
+    )
     expect(r.problemas[0].mensagem).toMatch(/anterior ao início/)
   })
 

@@ -28,7 +28,15 @@ export class MailerService {
   constructor(private readonly settings: MailSettingsService) {}
 
   private assinatura(c: EffectiveMailConfig): string {
-    return [c.host, c.port, c.secure, c.requireTLS, c.user, c.pass ? 'auth' : 'anon', c.allowSelfSigned].join('|')
+    return [
+      c.host,
+      c.port,
+      c.secure,
+      c.requireTLS,
+      c.user,
+      c.pass ? 'auth' : 'anon',
+      c.allowSelfSigned,
+    ].join('|')
   }
 
   private transportFor(c: EffectiveMailConfig): Transporter {
@@ -69,8 +77,12 @@ export class MailerService {
     }
     try {
       await this.transportFor(cfg).sendMail({
-        from: cfg.from, to: msg.to, replyTo: cfg.replyTo,
-        subject: msg.subject, text: msg.text, html: msg.html,
+        from: cfg.from,
+        to: msg.to,
+        replyTo: cfg.replyTo,
+        subject: msg.subject,
+        text: msg.text,
+        html: msg.html,
       })
       return true
     } catch (e) {
@@ -101,10 +113,15 @@ export class MailerService {
     if (motivo) return { ok: false, error: explicaInentregavel(to, motivo) }
     try {
       await this.transportFor(cfg).sendMail({
-        from: cfg.from, to, replyTo: cfg.replyTo,
+        from: cfg.from,
+        to,
+        replyTo: cfg.replyTo,
         subject: 'Nxt — teste de envio',
         text: 'Envio de e-mail configurado corretamente. Esta mensagem foi disparada pela tela de configuração.',
-        html: layout('Teste de envio', '<p>Envio de e-mail configurado corretamente.</p><p>Esta mensagem foi disparada pela tela de configuração do Nxt.</p>'),
+        html: layout(
+          'Teste de envio',
+          '<p>Envio de e-mail configurado corretamente.</p><p>Esta mensagem foi disparada pela tela de configuração do Nxt.</p>',
+        ),
       })
       return { ok: true }
     } catch (e) {
@@ -127,10 +144,20 @@ export function humanizeMailError(e: unknown): string {
   const detalhe = resposta && resposta !== msg ? ` · Resposta do servidor: ${resposta}` : ''
   if (code === 'EAUTH' || err?.responseCode === 535) {
     const alvo = `${msg} ${resposta}`
-    if (/basic auth\w*\s+(is\s+)?disabled|5\.7\.139|SmtpClientAuthentication|authentication is disabled/i.test(alvo)) {
-      return 'O servidor recusou a autenticação por senha: este provedor desligou o acesso por usuário e senha (autenticação básica) para esta conta. Senha de aplicativo não resolve — é preciso liberar o SMTP autenticado na conta ou usar outro servidor de envio.' + detalhe
+    if (
+      /basic auth\w*\s+(is\s+)?disabled|5\.7\.139|SmtpClientAuthentication|authentication is disabled/i.test(
+        alvo,
+      )
+    ) {
+      return (
+        'O servidor recusou a autenticação por senha: este provedor desligou o acesso por usuário e senha (autenticação básica) para esta conta. Senha de aplicativo não resolve — é preciso liberar o SMTP autenticado na conta ou usar outro servidor de envio.' +
+        detalhe
+      )
     }
-    return 'Usuário ou senha recusados pelo servidor. Em Gmail/Office 365 com verificação em duas etapas, use uma senha de aplicativo.' + detalhe
+    return (
+      'Usuário ou senha recusados pelo servidor. Em Gmail/Office 365 com verificação em duas etapas, use uma senha de aplicativo.' +
+      detalhe
+    )
   }
   if (code === 'EDNS' || code === 'ENOTFOUND' || /ENOTFOUND|EAI_AGAIN/.test(msg)) {
     return 'Servidor não encontrado: o endereço não existe ou o DNS do servidor não conseguiu resolvê-lo. Confira se digitou certo (ex.: smtp.gmail.com).'
@@ -138,9 +165,12 @@ export function humanizeMailError(e: unknown): string {
   if (code === 'ECONNECTION' || code === 'ECONNREFUSED' || /ECONNREFUSED/.test(msg)) {
     return 'O servidor recusou a conexão: confira o endereço e a porta.'
   }
-  if (code === 'ETIMEDOUT' || code === 'ESOCKET') return 'Tempo esgotado ao conectar. Verifique a porta, o tipo de criptografia e se o firewall libera a saída.'
-  if (/self.signed|unable to verify/i.test(msg)) return 'O certificado do servidor não pôde ser validado. Se for um SMTP interno, marque "aceitar certificado autoassinado".'
-  if (code === 'EENVELOPE') return 'O servidor recusou o remetente ou o destinatário. Confira o e-mail do remetente.'
+  if (code === 'ETIMEDOUT' || code === 'ESOCKET')
+    return 'Tempo esgotado ao conectar. Verifique a porta, o tipo de criptografia e se o firewall libera a saída.'
+  if (/self.signed|unable to verify/i.test(msg))
+    return 'O certificado do servidor não pôde ser validado. Se for um SMTP interno, marque "aceitar certificado autoassinado".'
+  if (code === 'EENVELOPE')
+    return 'O servidor recusou o remetente ou o destinatário. Confira o e-mail do remetente.'
   return msg
 }
 
@@ -168,7 +198,8 @@ export function layout(titulo: string, corpo: string): string {
 }
 
 export function escapeHtml(s: string): string {
-  return s.replace(/[&<>"']/g, (c) => (
-    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string
-  ))
+  return s.replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string,
+  )
 }

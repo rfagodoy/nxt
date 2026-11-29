@@ -33,7 +33,11 @@ function vigiarVisibilidade() {
   soltaAoEsconder = true
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
-      if (fonte) { fonte.close(); fonte = null; caiu = false }
+      if (fonte) {
+        fonte.close()
+        fonte = null
+        caiu = false
+      }
     } else if (ouvintes.size > 0) conectar()
   })
 }
@@ -43,16 +47,25 @@ function conectar() {
   if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
   if (fonte || typeof window === 'undefined' || typeof EventSource === 'undefined') return
   fonte = new EventSource('/bff/api/realtime/eventos')
-  fonte.addEventListener('mudanca', () => ouvintes.forEach(o => o()))
+  fonte.addEventListener('mudanca', () => ouvintes.forEach((o) => o()))
   /* O EventSource reconecta sozinho. Ao voltar, pode ter perdido mudanças enquanto
      esteve fora — então quem escuta recarrega uma vez. */
-  fonte.onopen  = () => { if (caiu) { caiu = false; ouvintes.forEach(o => o()) } }
-  fonte.onerror = () => { caiu = true }
+  fonte.onopen = () => {
+    if (caiu) {
+      caiu = false
+      ouvintes.forEach((o) => o())
+    }
+  }
+  fonte.onerror = () => {
+    caiu = true
+  }
 }
 
 function desconectarSeOcioso() {
   if (ouvintes.size > 0 || !fonte) return
-  fonte.close(); fonte = null; caiu = false
+  fonte.close()
+  fonte = null
+  caiu = false
 }
 
 /** Chama `recarregar` quando algo muda — e quando a aba do navegador volta a ficar
@@ -60,12 +73,19 @@ function desconectarSeOcioso() {
  *  UMA recarga. */
 export function useAoVivo(recarregar: () => void, atrasoMs = 400) {
   const ref = useRef(recarregar)
-  useEffect(() => { ref.current = recarregar })
+  useEffect(() => {
+    ref.current = recarregar
+  })
 
   useEffect(() => {
     let t: ReturnType<typeof setTimeout> | undefined
-    const agendar = () => { clearTimeout(t); t = setTimeout(() => ref.current(), atrasoMs) }
-    const aoVoltar = () => { if (document.visibilityState === 'visible') agendar() }
+    const agendar = () => {
+      clearTimeout(t)
+      t = setTimeout(() => ref.current(), atrasoMs)
+    }
+    const aoVoltar = () => {
+      if (document.visibilityState === 'visible') agendar()
+    }
 
     ouvintes.add(agendar)
     conectar()

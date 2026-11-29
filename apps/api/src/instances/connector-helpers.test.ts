@@ -49,7 +49,10 @@ describe('applyInputMap (re-liga variável → nome esperado)', () => {
 
   it('copia a variável de origem para o nome de convenção do conector', () => {
     const vars = { contrato_escolhido: 'c1', valor_extra: 5000 }
-    const out = applyInputMap({ contratoId: 'contrato_escolhido', aditivoAcrescimoValor: 'valor_extra' }, vars)
+    const out = applyInputMap(
+      { contratoId: 'contrato_escolhido', aditivoAcrescimoValor: 'valor_extra' },
+      vars,
+    )
     expect(out.contratoId).toBe('c1')
     expect(out.aditivoAcrescimoValor).toBe(5000)
     // e a resolução por convenção passa a enxergar o alvo
@@ -88,7 +91,11 @@ describe('aditivoFromVars', () => {
   })
 
   it('valor: acréscimo liga alteraValor (delta somado); parcela absoluta acompanha', () => {
-    const a = aditivoFromVars({ aditivoAcrescimoValor: '15000', aditivoNovaParcela: '1250' }, ID, HOJE)
+    const a = aditivoFromVars(
+      { aditivoAcrescimoValor: '15000', aditivoNovaParcela: '1250' },
+      ID,
+      HOJE,
+    )
     expect(a.alteraValor).toBe(true)
     expect(a.novoValor).toBe(15000) // delta: valorVigente += 15000
     expect(a.novaParcela).toBe(1250)

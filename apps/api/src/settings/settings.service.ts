@@ -25,7 +25,7 @@ export class SettingsService {
 
   async put(organizationId: string, key: string, value: unknown, userId = '') {
     await this.prisma.appSetting.upsert({
-      where:  { organizationId_userId_key: { organizationId, userId, key } },
+      where: { organizationId_userId_key: { organizationId, userId, key } },
       create: { organizationId, userId, key, value: value as never },
       update: { value: value as never },
     })

@@ -45,7 +45,9 @@ export function valorExibivel(valor: string | null | undefined, campo?: CampoCus
     try {
       const arr = JSON.parse(v)
       if (!Array.isArray(arr)) return v
-      return arr.map((x) => opcoes.find((o) => o.value === String(x))?.label ?? String(x)).join(', ')
+      return arr
+        .map((x) => opcoes.find((o) => o.value === String(x))?.label ?? String(x))
+        .join(', ')
     } catch {
       return v
     }

@@ -2,14 +2,24 @@
    Puro. `gavetaDoAlvo` diz qual gaveta o duplo clique (Enter, "Parametrizar") abre;
    `restaurarAlvo` é o Cancelar das gavetas novas: devolve SÓ o que a gaveta edita ao estado da
    abertura (o resto do desenho — uma forma movida ao lado — fica como está). */
-import type { DesenhoV2, FaseDesenho, FormaDesenho, LayoutDesenho, SetaDesenho, StepFormSchema } from '@nxt/types'
+import type {
+  DesenhoV2,
+  FaseDesenho,
+  FormaDesenho,
+  LayoutDesenho,
+  SetaDesenho,
+  StepFormSchema,
+} from '@nxt/types'
 import { varianteDe } from '@nxt/workflow-core'
 import { herdaDaRaia, raiaDaForma } from './raias'
 import { layoutDe, mudarOrientacao } from './layout'
 import { TODOS_OS_ITENS, type ItemCatalogo } from './catalogo'
 
 /** O que o desenho manda abrir (o `AlvoDaGaveta` do canvas). */
-export type AlvoDeGaveta = { k: 'forma' | 'seta' | 'raia' | 'fase' | 'piscina' | 'mensagem'; id: string }
+export type AlvoDeGaveta = {
+  k: 'forma' | 'seta' | 'raia' | 'fase' | 'piscina' | 'mensagem'
+  id: string
+}
 
 /** Id da piscina principal (o workflow) no `AlvoDeGaveta`; as externas vão pelo id delas. */
 export const PISCINA_DO_PROCESSO = 'principal'
@@ -23,43 +33,70 @@ export type QualGaveta =
   | 'bloco'
   /** a gaveta nova da forma (início, fim, ao mesmo tempo solto e os itens removidos) */
   | 'forma'
-  | 'seta' | 'raia' | 'fase' | 'piscinaPrincipal' | 'piscinaExterna' | 'mensagem'
+  | 'seta'
+  | 'raia'
+  | 'fase'
+  | 'piscinaPrincipal'
+  | 'piscinaExterna'
+  | 'mensagem'
 
 /** Qual gaveta a forma abre. `ehBloco` = o losango é um bloco do fluxo (só o "ao mesmo tempo"
  *  usa: a escolha abre a de hoje sempre, no bloco ou solta). */
-export function gavetaDaForma(f: Pick<FormaDesenho, 'tipo' | 'variante'>, ehBloco: boolean): 'etapa' | 'escolha' | 'bloco' | 'forma' {
+export function gavetaDaForma(
+  f: Pick<FormaDesenho, 'tipo' | 'variante'>,
+  ehBloco: boolean,
+): 'etapa' | 'escolha' | 'bloco' | 'forma' {
   switch (f.tipo) {
-    case 'serviceTask': return 'etapa'
-    case 'userTask': return varianteDe(f) === 'usuario' ? 'etapa' : 'forma'
-    case 'exclusiveGateway': return 'escolha'
-    case 'parallelGateway': return ehBloco ? 'bloco' : 'forma'
-    default: return 'forma'
+    case 'serviceTask':
+      return 'etapa'
+    case 'userTask':
+      return varianteDe(f) === 'usuario' ? 'etapa' : 'forma'
+    case 'exclusiveGateway':
+      return 'escolha'
+    case 'parallelGateway':
+      return ehBloco ? 'bloco' : 'forma'
+    default:
+      return 'forma'
   }
 }
 
 /** A gaveta do alvo; null se ele não existe mais no desenho. */
-export function gavetaDoAlvo(alvo: AlvoDeGaveta, d: DesenhoV2, ehBloco: (id: string) => boolean = () => false): QualGaveta | null {
+export function gavetaDoAlvo(
+  alvo: AlvoDeGaveta,
+  d: DesenhoV2,
+  ehBloco: (id: string) => boolean = () => false,
+): QualGaveta | null {
   const l = layoutDe(d)
   switch (alvo.k) {
     case 'forma': {
       const f = d.formas.find((x) => x.id === alvo.id)
       return f ? gavetaDaForma(f, ehBloco(f.id)) : null
     }
-    case 'seta': return d.setas.some((s) => s.id === alvo.id) ? 'seta' : null
-    case 'raia': return d.raias.some((r) => r.id === alvo.id) ? 'raia' : null
-    case 'fase': return l.fases.some((f) => f.id === alvo.id) ? 'fase' : null
+    case 'seta':
+      return d.setas.some((s) => s.id === alvo.id) ? 'seta' : null
+    case 'raia':
+      return d.raias.some((r) => r.id === alvo.id) ? 'raia' : null
+    case 'fase':
+      return l.fases.some((f) => f.id === alvo.id) ? 'fase' : null
     case 'piscina':
       if (alvo.id === PISCINA_DO_PROCESSO) return 'piscinaPrincipal'
       return l.piscinasExternas.some((p) => p.id === alvo.id) ? 'piscinaExterna' : null
-    case 'mensagem': return l.fluxosMensagem.some((m) => m.id === alvo.id) ? 'mensagem' : null
+    case 'mensagem':
+      return l.fluxosMensagem.some((m) => m.id === alvo.id) ? 'mensagem' : null
   }
 }
 
 /** O item da paleta que cria a forma (o ícone e o nome do chip da gaveta); undefined se nenhum. */
-export function itemDaForma(f: Pick<FormaDesenho, 'tipo' | 'variante' | 'modo'>): ItemCatalogo | undefined {
+export function itemDaForma(
+  f: Pick<FormaDesenho, 'tipo' | 'variante' | 'modo'>,
+): ItemCatalogo | undefined {
   const v = varianteDe(f)
-  return TODOS_OS_ITENS.find((i) => i.tipo === f.tipo && varianteDe(i) === v
-    && (f.tipo !== 'exclusiveGateway' || (i.modo ?? 'primeiro') === (f.modo ?? 'primeiro')))
+  return TODOS_OS_ITENS.find(
+    (i) =>
+      i.tipo === f.tipo &&
+      varianteDe(i) === v &&
+      (f.tipo !== 'exclusiveGateway' || (i.modo ?? 'primeiro') === (f.modo ?? 'primeiro')),
+  )
 }
 
 /** O nome do elemento como a paleta o chama ("Fim com erro", "Temporizador") — o rótulo da gaveta. */
@@ -71,9 +108,13 @@ export function nomeDoElemento(f: Pick<FormaDesenho, 'tipo' | 'variante' | 'modo
 
 /** Tarefas de usuário desenhadas na raia (pelo centro) e quantas seguem o executor padrão. */
 export function tarefasNaRaia(
-  d: DesenhoV2, raiaId: string, alturaDe: (id: string) => number, steps: Record<string, StepFormSchema | undefined>,
+  d: DesenhoV2,
+  raiaId: string,
+  alturaDe: (id: string) => number,
+  steps: Record<string, StepFormSchema | undefined>,
 ): { total: number; usamOPadrao: number } {
-  let total = 0, usamOPadrao = 0
+  let total = 0,
+    usamOPadrao = 0
   for (const f of d.formas) {
     if (f.tipo !== 'userTask' || varianteDe(f) !== 'usuario') continue
     if (raiaDaForma(d, f.id, alturaDe)?.id !== raiaId) continue
@@ -86,7 +127,11 @@ export function tarefasNaRaia(
 
 /** Formas com o centro (x lógico) na fase: as fases vão lado a lado a partir de x = 0; antes da
  *  primeira conta na primeira e depois da última, na última (ela se estica até o fim). */
-export function formasNaFase(fases: ReadonlyArray<Pick<FaseDesenho, 'id' | 'largura'>>, faseId: string, centrosX: readonly number[]): number {
+export function formasNaFase(
+  fases: ReadonlyArray<Pick<FaseDesenho, 'id' | 'largura'>>,
+  faseId: string,
+  centrosX: readonly number[],
+): number {
   const i = fases.findIndex((f) => f.id === faseId)
   if (i === -1) return 0
   const inicio = fases.slice(0, i).reduce((s, f) => s + f.largura, 0)
@@ -116,7 +161,9 @@ export function restaurarAlvo(atual: DesenhoV2, antes: DesenhoV2, alvo: AlvoDeGa
       const r = atual.raias[i]
       if (r.nome === velha.nome && r.executor === velha.executor) return atual
       const { executor: _, ...sem } = r
-      const nova = velha.executor ? { ...sem, nome: velha.nome, executor: velha.executor } : { ...sem, nome: velha.nome }
+      const nova = velha.executor
+        ? { ...sem, nome: velha.nome, executor: velha.executor }
+        : { ...sem, nome: velha.nome }
       return { ...atual, raias: atual.raias.map((x, j) => (j === i ? nova : x)) }
     }
     case 'fase': {
@@ -127,14 +174,20 @@ export function restaurarAlvo(atual: DesenhoV2, antes: DesenhoV2, alvo: AlvoDeGa
       const f = l.fases[i]
       if (f.nome === velha.nome && f.prazoDiasUteis === velha.prazoDiasUteis) return atual
       const { prazoDiasUteis: _, ...sem } = f
-      const nova: FaseDesenho = velha.prazoDiasUteis === undefined ? { ...sem, nome: velha.nome } : { ...sem, nome: velha.nome, prazoDiasUteis: velha.prazoDiasUteis }
+      const nova: FaseDesenho =
+        velha.prazoDiasUteis === undefined
+          ? { ...sem, nome: velha.nome }
+          : { ...sem, nome: velha.nome, prazoDiasUteis: velha.prazoDiasUteis }
       return { ...atual, layout: { ...l, fases: l.fases.map((x, j) => (j === i ? nova : x)) } }
     }
     case 'piscina': {
       if (alvo.id === PISCINA_DO_PROCESSO) {
         const r = mudarOrientacao(atual, layoutDe(antes).orientacao)
         // workflow sem `layout` que só mudou a orientação e voltou: some o layout (senão "Não salvo" fica)
-        if (!antes.layout && r.layout && layoutPadrao(r.layout)) { const { layout: _, ...sem } = r; return sem }
+        if (!antes.layout && r.layout && layoutPadrao(r.layout)) {
+          const { layout: _, ...sem } = r
+          return sem
+        }
         return r
       }
       const l = layoutDe(atual)
@@ -144,7 +197,10 @@ export function restaurarAlvo(atual: DesenhoV2, antes: DesenhoV2, alvo: AlvoDeGa
       const p = l.piscinasExternas[i]
       if (p.nome === velha.nome && p.quem === velha.quem && p.canal === velha.canal) return atual
       const nova = { ...p, nome: velha.nome, quem: velha.quem, canal: velha.canal }
-      return { ...atual, layout: { ...l, piscinasExternas: l.piscinasExternas.map((x, j) => (j === i ? nova : x)) } }
+      return {
+        ...atual,
+        layout: { ...l, piscinasExternas: l.piscinasExternas.map((x, j) => (j === i ? nova : x)) },
+      }
     }
     case 'mensagem': {
       const l = layoutDe(atual)
@@ -153,7 +209,10 @@ export function restaurarAlvo(atual: DesenhoV2, antes: DesenhoV2, alvo: AlvoDeGa
       if (!velha || i === -1 || l.fluxosMensagem[i].rotulo === velha.rotulo) return atual
       const { rotulo: _, ...sem } = l.fluxosMensagem[i]
       const nova = velha.rotulo === undefined ? sem : { ...sem, rotulo: velha.rotulo }
-      return { ...atual, layout: { ...l, fluxosMensagem: l.fluxosMensagem.map((x, j) => (j === i ? nova : x)) } }
+      return {
+        ...atual,
+        layout: { ...l, fluxosMensagem: l.fluxosMensagem.map((x, j) => (j === i ? nova : x)) },
+      }
     }
     case 'seta': {
       const velha = antes.setas.find((x) => x.id === alvo.id)
@@ -167,7 +226,11 @@ export function restaurarAlvo(atual: DesenhoV2, antes: DesenhoV2, alvo: AlvoDeGa
 }
 
 /** O executor padrão da raia (`undefined` tira). O mesmo desenho se nada muda. */
-export function executorDaRaia(d: DesenhoV2, id: string, executor: StepFormSchema['executor']): DesenhoV2 {
+export function executorDaRaia(
+  d: DesenhoV2,
+  id: string,
+  executor: StepFormSchema['executor'],
+): DesenhoV2 {
   const i = d.raias.findIndex((r) => r.id === id)
   if (i === -1 || d.raias[i].executor === executor) return d
   const { executor: _, ...sem } = d.raias[i]
@@ -185,8 +248,14 @@ export function nomeDaRaia(d: DesenhoV2, id: string, nome: string): DesenhoV2 {
 
 /** O layout é o padrão (nada além do que um desenho sem `layout` já mostra)? */
 function layoutPadrao(l: LayoutDesenho): boolean {
-  return l.orientacao === 'horizontal' && l.larguraPiscina === undefined && !l.fases.length && !l.piscinasExternas.length
-    && !l.fluxosMensagem.length && !Object.keys(l.tamanhos).length
+  return (
+    l.orientacao === 'horizontal' &&
+    l.larguraPiscina === undefined &&
+    !l.fases.length &&
+    !l.piscinasExternas.length &&
+    !l.fluxosMensagem.length &&
+    !Object.keys(l.tamanhos).length
+  )
 }
 
 /** Rótulo de uma seta de sequência (fora de Escolha): em branco tira a chave. */
@@ -218,7 +287,9 @@ export function setasParaGravar(d: Pick<DesenhoV2, 'formas' | 'setas'>): SetaDes
 /** Cancelar na etapa de uma forma: volta o passo da abertura, ou o tira se ele não existia
  *  (digitar o nome o criou). O mesmo mapa quando nada muda. */
 export function restaurarPasso(
-  steps: Record<string, StepFormSchema>, id: string, antes: StepFormSchema | undefined,
+  steps: Record<string, StepFormSchema>,
+  id: string,
+  antes: StepFormSchema | undefined,
 ): Record<string, StepFormSchema> {
   if (antes) return steps[id] === antes ? steps : { ...steps, [id]: antes }
   if (!(id in steps)) return steps

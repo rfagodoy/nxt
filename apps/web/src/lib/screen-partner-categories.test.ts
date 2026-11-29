@@ -1,11 +1,23 @@
 import { describe, it, expect } from 'vitest'
-import { nativeAppliesTo, fieldAppliesTo, fieldVisibleFor, requiredFor } from './screen-partner-categories'
+import {
+  nativeAppliesTo,
+  fieldAppliesTo,
+  fieldVisibleFor,
+  requiredFor,
+} from './screen-partner-categories'
 import type { ScreenField } from './screen-types'
 
 /** Helper: monta um ScreenField mínimo para os testes. */
 const field = (over: Partial<ScreenField>): ScreenField => ({
-  id: over.id ?? 'f1', name: over.name ?? 'x', label: over.label ?? 'X',
-  type: 'text', source: 'NATIVE', mode: 'VIEW', required: false, order: 0, ...over,
+  id: over.id ?? 'f1',
+  name: over.name ?? 'x',
+  label: over.label ?? 'X',
+  type: 'text',
+  source: 'NATIVE',
+  mode: 'VIEW',
+  required: false,
+  order: 0,
+  ...over,
 })
 
 describe('nativeAppliesTo — aplicabilidade intrínseca por tipo', () => {
@@ -84,11 +96,11 @@ describe('fieldVisibleFor — visibilidade EFETIVA por tipo', () => {
   })
   it('não aplica ao tipo → invisível mesmo sem hiddenCategories', () => {
     const f = field({ nativeKey: 'cnpj', visible: true })
-    expect(fieldVisibleFor(f, 'PF_BR')).toBe(false)  // CNPJ não existe em PF
+    expect(fieldVisibleFor(f, 'PF_BR')).toBe(false) // CNPJ não existe em PF
   })
   it('hiddenCategories oculta APENAS naquele tipo', () => {
     const f = field({ nativeKey: 'nome_fantasia', visible: true, hiddenCategories: ['PJ_EST'] })
-    expect(fieldVisibleFor(f, 'PJ_BR')).toBe(true)   // visível em PJ_BR
+    expect(fieldVisibleFor(f, 'PJ_BR')).toBe(true) // visível em PJ_BR
     expect(fieldVisibleFor(f, 'PJ_EST')).toBe(false) // oculto em PJ_EST
   })
   it('visible=false (master) oculta em todos os tipos aplicáveis', () => {
@@ -97,13 +109,21 @@ describe('fieldVisibleFor — visibilidade EFETIVA por tipo', () => {
     expect(fieldVisibleFor(f, 'PJ_EST')).toBe(false)
   })
   it('hiddenCategories ausente/vazio = visível onde aplica', () => {
-    expect(fieldVisibleFor(field({ nativeKey: 'razao_social', visible: true }), 'PF_EST')).toBe(true)
-    expect(fieldVisibleFor(field({ nativeKey: 'razao_social', visible: true, hiddenCategories: [] }), 'PF_EST')).toBe(true)
+    expect(fieldVisibleFor(field({ nativeKey: 'razao_social', visible: true }), 'PF_EST')).toBe(
+      true,
+    )
+    expect(
+      fieldVisibleFor(
+        field({ nativeKey: 'razao_social', visible: true, hiddenCategories: [] }),
+        'PF_EST',
+      ),
+    ).toBe(true)
   })
 })
 
 describe('requiredFor — obrigatoriedade EFETIVA por tipo', () => {
-  const custom = (over: Partial<ScreenField>) => field({ source: 'CUSTOM', nativeKey: undefined, ...over })
+  const custom = (over: Partial<ScreenField>) =>
+    field({ source: 'CUSTOM', nativeKey: undefined, ...over })
 
   it('requiredCategories exige APENAS nos tipos listados', () => {
     const f = custom({ requiredCategories: ['PJ_BR', 'PF_BR'] })
@@ -114,7 +134,8 @@ describe('requiredFor — obrigatoriedade EFETIVA por tipo', () => {
   })
   it('requiredCategories vazio = nunca obrigatório (mesmo com required global true)', () => {
     const f = custom({ required: true, requiredCategories: [] })
-    for (const c of ['PJ_BR', 'PJ_EST', 'PF_BR', 'PF_EST'] as const) expect(requiredFor(f, c)).toBe(false)
+    for (const c of ['PJ_BR', 'PJ_EST', 'PF_BR', 'PF_EST'] as const)
+      expect(requiredFor(f, c)).toBe(false)
   })
   it('retrocompat: sem requiredCategories, cai no required global (todos os tipos)', () => {
     expect(requiredFor(custom({ required: true }), 'PJ_BR')).toBe(true)
@@ -124,7 +145,7 @@ describe('requiredFor — obrigatoriedade EFETIVA por tipo', () => {
   it('campo oculto no tipo NUNCA é exigido nele', () => {
     const f = custom({ requiredCategories: ['PJ_BR', 'PJ_EST'], hiddenCategories: ['PJ_EST'] })
     expect(requiredFor(f, 'PJ_BR')).toBe(true)
-    expect(requiredFor(f, 'PJ_EST')).toBe(false)  // exigido na lista, mas oculto → não obriga
+    expect(requiredFor(f, 'PJ_EST')).toBe(false) // exigido na lista, mas oculto → não obriga
   })
   it('campo nativo que não aplica ao tipo não é exigido', () => {
     expect(requiredFor(field({ nativeKey: 'cnpj', required: true }), 'PF_BR')).toBe(false)

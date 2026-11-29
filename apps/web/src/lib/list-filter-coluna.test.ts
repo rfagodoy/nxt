@@ -15,9 +15,26 @@ describe('filtro na coluna — casa com o que a célula MOSTRA', () => {
     expect(colunaContem('qualquer', '   ')).toBe(true)
   })
   it('várias colunas somam em E', () => {
-    const linhas = [{ n: 'Ana', s: 'Ativo' }, { n: 'Ana', s: 'Inativo' }, { n: 'Caio', s: 'Ativo' }]
-    const cols = [{ key: 'n', label: 'Nome', get: (r: typeof linhas[number]) => r.n }, { key: 's', label: 'Situação', get: (r: typeof linhas[number]) => r.s }]
-    expect(aplicarFiltroColuna(linhas, cols, [{ col: 'n', value: 'ana' }, { col: 's', value: 'ativo' }])).toHaveLength(2) // "ativo" está em "Inativo" também
-    expect(aplicarFiltroColuna(linhas, cols, [{ col: 'n', value: 'ana' }, { col: 's', value: 'inat' }])).toEqual([{ n: 'Ana', s: 'Inativo' }])
+    const linhas = [
+      { n: 'Ana', s: 'Ativo' },
+      { n: 'Ana', s: 'Inativo' },
+      { n: 'Caio', s: 'Ativo' },
+    ]
+    const cols = [
+      { key: 'n', label: 'Nome', get: (r: (typeof linhas)[number]) => r.n },
+      { key: 's', label: 'Situação', get: (r: (typeof linhas)[number]) => r.s },
+    ]
+    expect(
+      aplicarFiltroColuna(linhas, cols, [
+        { col: 'n', value: 'ana' },
+        { col: 's', value: 'ativo' },
+      ]),
+    ).toHaveLength(2) // "ativo" está em "Inativo" também
+    expect(
+      aplicarFiltroColuna(linhas, cols, [
+        { col: 'n', value: 'ana' },
+        { col: 's', value: 'inat' },
+      ]),
+    ).toEqual([{ n: 'Ana', s: 'Inativo' }])
   })
 })

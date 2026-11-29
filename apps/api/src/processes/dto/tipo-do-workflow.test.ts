@@ -14,7 +14,8 @@ const errosDe = (cls: new () => object, body: object) =>
 
 describe('tipo do workflow — criar', () => {
   it('aceita Contrato, Aditivo e Encerramento', () => {
-    for (const kind of ['CONTRATO', 'ADITIVO', 'DISTRATO']) expect(errosDe(CreateProcessDto, { ...base, kind })).toEqual([])
+    for (const kind of ['CONTRATO', 'ADITIVO', 'DISTRATO'])
+      expect(errosDe(CreateProcessDto, { ...base, kind })).toEqual([])
   })
   it('recusa sem tipo', () => {
     expect(errosDe(CreateProcessDto, base)).toContain('kind')

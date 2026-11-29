@@ -4,7 +4,7 @@ import type { MessageEvent } from '@nestjs/common'
 import { RealtimeService } from './realtime.service'
 import { topicosDaRota } from './topicos'
 
-const topicosDe = (evs: MessageEvent[]) => evs.map(e => (e.data as { topicos: string[] }).topicos)
+const topicosDe = (evs: MessageEvent[]) => evs.map((e) => (e.data as { topicos: string[] }).topicos)
 
 /* Tabela realtime_events falsa: id sequencial, filtro por data, apagar por data. */
 function bancoFalso() {
@@ -18,11 +18,12 @@ function bancoFalso() {
       return l
     },
     async findMany({ where }: { where: { em: { gte: Date } } }) {
-      return linhas.filter(l => l.em >= where.em.gte).sort((a, b) => (a.id < b.id ? -1 : 1))
+      return linhas.filter((l) => l.em >= where.em.gte).sort((a, b) => (a.id < b.id ? -1 : 1))
     },
     async deleteMany({ where }: { where: { em: { lt: Date } } }) {
       const antes = linhas.length
-      for (let i = linhas.length - 1; i >= 0; i--) if (linhas[i].em < where.em.lt) linhas.splice(i, 1)
+      for (let i = linhas.length - 1; i >= 0; i--)
+        if (linhas[i].em < where.em.lt) linhas.splice(i, 1)
       return { count: antes - linhas.length }
     },
   }
@@ -39,7 +40,7 @@ async function instancia(banco: ReturnType<typeof bancoFalso>) {
 /** Coleta o que chega num fluxo (sem pulso no meio do teste). */
 function coletar(s: RealtimeService, org: string) {
   const recebidos: MessageEvent[] = []
-  const sub = s.fluxo(org, 60_000).subscribe(e => recebidos.push(e))
+  const sub = s.fluxo(org, 60_000).subscribe((e) => recebidos.push(e))
   return { recebidos, parar: () => sub.unsubscribe() }
 }
 
@@ -69,7 +70,8 @@ describe('topicosDaRota — quais requisições avisam as telas', () => {
 describe('RealtimeService — avisos entre instâncias, pelo banco', () => {
   it('gravação numa instância chega aos navegadores conectados na OUTRA', async () => {
     const banco = bancoFalso()
-    const a = await instancia(banco), b = await instancia(banco)
+    const a = await instancia(banco),
+      b = await instancia(banco)
     const naB = coletar(b, 'org_a')
     await a.emitir('org_a', ['contracts'])
     await b.ler()
@@ -82,9 +84,9 @@ describe('RealtimeService — avisos entre instâncias, pelo banco', () => {
     const a = await instancia(banco)
     const naA = coletar(a, 'org_a')
     await a.emitir('org_a', ['partners'])
-    expect(naA.recebidos).toHaveLength(0)       // não entrega "por fora" ao gravar
+    expect(naA.recebidos).toHaveLength(0) // não entrega "por fora" ao gravar
     await a.ler()
-    await a.ler()                               // a janela relê o mesmo evento
+    await a.ler() // a janela relê o mesmo evento
     expect(topicosDe(naA.recebidos)).toEqual([['partners']])
     naA.parar()
   })
@@ -92,10 +94,10 @@ describe('RealtimeService — avisos entre instâncias, pelo banco', () => {
   it('instância que acabou de subir não reentrega o que aconteceu antes', async () => {
     const banco = bancoFalso()
     const a = await instancia(banco)
-    await a.emitir('org_a', ['contracts'])      // antes de B existir
+    await a.emitir('org_a', ['contracts']) // antes de B existir
     const b = new RealtimeService(banco as never)
     const naB = coletar(b, 'org_a')
-    await b.ler()                               // primeira leitura: só marca
+    await b.ler() // primeira leitura: só marca
     expect(naB.recebidos).toHaveLength(0)
     naB.parar()
   })
@@ -104,11 +106,15 @@ describe('RealtimeService — avisos entre instâncias, pelo banco', () => {
     const banco = bancoFalso()
     const b = await instancia(banco)
     const naB = coletar(b, 'org_a')
-    await banco.realtimeEvent.create({ data: { organizationId: 'org_a', topicos: 'contracts', em: new Date() } })  // id 1
-    const tardio = banco.linhas.pop()!                                                                            // "ainda não confirmado"
-    await banco.realtimeEvent.create({ data: { organizationId: 'org_a', topicos: 'partners', em: new Date() } })  // id 2
-    await b.ler()                               // lê só o id 2
-    banco.linhas.unshift(tardio)                // id 1 confirma agora
+    await banco.realtimeEvent.create({
+      data: { organizationId: 'org_a', topicos: 'contracts', em: new Date() },
+    }) // id 1
+    const tardio = banco.linhas.pop()! // "ainda não confirmado"
+    await banco.realtimeEvent.create({
+      data: { organizationId: 'org_a', topicos: 'partners', em: new Date() },
+    }) // id 2
+    await b.ler() // lê só o id 2
+    banco.linhas.unshift(tardio) // id 1 confirma agora
     await b.ler()
     expect(topicosDe(naB.recebidos).sort()).toEqual([['contracts'], ['partners']])
     naB.parar()
@@ -116,7 +122,8 @@ describe('RealtimeService — avisos entre instâncias, pelo banco', () => {
 
   it('cada organização recebe só as próprias mudanças — e as globais', async () => {
     const banco = bancoFalso()
-    const a = await instancia(banco), b = await instancia(banco)
+    const a = await instancia(banco),
+      b = await instancia(banco)
     const naB = coletar(b, 'org_a')
     await a.emitir('org_b', ['contracts'])
     await a.emitir('org_a', ['contracts'])
@@ -135,22 +142,30 @@ describe('RealtimeService — avisos entre instâncias, pelo banco', () => {
   })
 
   it('falha ao gravar o aviso não derruba quem gravou o dado', async () => {
-    const s = new RealtimeService({ realtimeEvent: { create: async () => { throw new Error('sem conexão') } } } as never)
+    const s = new RealtimeService({
+      realtimeEvent: {
+        create: async () => {
+          throw new Error('sem conexão')
+        },
+      },
+    } as never)
     await expect(s.emitir('org_a', ['contracts'])).resolves.toBeUndefined()
   })
 
   it('limpeza apaga só os avisos antigos', async () => {
     const banco = bancoFalso()
     const a = await instancia(banco)
-    await banco.realtimeEvent.create({ data: { organizationId: 'org_a', topicos: 'velho', em: new Date(Date.now() - 60 * 60_000) } })
+    await banco.realtimeEvent.create({
+      data: { organizationId: 'org_a', topicos: 'velho', em: new Date(Date.now() - 60 * 60_000) },
+    })
     await a.emitir('org_a', ['novo'])
     await a.limpar()
-    expect(banco.linhas.map(l => l.topicos)).toEqual(['novo'])
+    expect(banco.linhas.map((l) => l.topicos)).toEqual(['novo'])
   })
 
   it('pulsa para a conexão não morrer por ociosidade', async () => {
     const s = new RealtimeService(bancoFalso() as never)
     const evs = await firstValueFrom(s.fluxo('org_a', 10).pipe(take(2), toArray()))
-    expect(evs.map(e => e.type)).toEqual(['pulso', 'pulso'])
+    expect(evs.map((e) => e.type)).toEqual(['pulso', 'pulso'])
   })
 })
