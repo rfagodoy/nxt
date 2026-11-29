@@ -31,6 +31,7 @@ PULAR_SERVICOS=0
 PULAR_BACKUP=0
 BACKUP_COPIA_PARA=""
 DATABASE_URL_MIGRACAO_ARG=""
+SEM_COPIA_EXTERNA=0
 CERTIFICADO_BACKUP_ARG=""
 
 passo() { printf '\n=== %s\n' "$1"; }
@@ -52,6 +53,7 @@ while [[ $# -gt 0 ]]; do
     --pular-backup)   PULAR_BACKUP=1; shift ;;
     --backup-copia-para) BACKUP_COPIA_PARA="$2"; shift 2 ;;
     --database-url-migracao) DATABASE_URL_MIGRACAO_ARG="$2"; shift 2 ;;
+    --sem-copia-externa) SEM_COPIA_EXTERNA=1; shift ;;
     --certificado-backup) CERTIFICADO_BACKUP_ARG="$2"; shift 2 ;;
     -h|--help)        sed -n '2,20p' "$0"; exit 0 ;;
     *) erro "Opção desconhecida: $1" ;;
@@ -169,7 +171,15 @@ touch "$BACKUP_ENV"; chown root:root "$BACKUP_ENV"; chmod 600 "$BACKUP_ENV"
 [[ -z "$DATABASE_URL_MIGRACAO_ARG" ]] || definir_env "$BACKUP_ENV" DATABASE_URL_MIGRACAO "$DATABASE_URL_MIGRACAO_ARG"
 DATABASE_URL_MIGRACAO="$(ler_env "$BACKUP_ENV" DATABASE_URL_MIGRACAO)"
 [[ -n "$DATABASE_URL_MIGRACAO" ]] || erro 'Falta a conexão de manutenção (login nxt_migrate). Crie os logins com deploy/sql/criar-usuarios-do-banco.sql e passe --database-url-migracao.'
-[[ -z "$BACKUP_COPIA_PARA" ]] || definir_env "$BACKUP_ENV" BACKUP_COPIA_PARA "$BACKUP_COPIA_PARA"
+decidir_copia_externa "$BACKUP_COPIA_PARA" "$(ler_env "$BACKUP_ENV" BACKUP_COPIA_PARA)" "$SEM_COPIA_EXTERNA" \
+  "$(ler_env "$BACKUP_ENV" BACKUP_SEM_COPIA_EXTERNA)" || erro 'Cópia externa do backup não definida (ver acima).'
+definir_env "$BACKUP_ENV" BACKUP_COPIA_PARA "$COPIA_DECIDIDA"
+definir_env "$BACKUP_ENV" BACKUP_SEM_COPIA_EXTERNA "$SEM_COPIA_DECIDIDA"
+if [[ "$SEM_COPIA_DECIDIDA" == sim ]]; then
+  aviso 'Cópia externa DISPENSADA (--sem-copia-externa): aceitável só em homologação/teste.'
+else
+  ok "cópia externa do backup: $COPIA_DECIDIDA"
+fi
 [[ -z "$CERTIFICADO_BACKUP_ARG" ]] || definir_env "$BACKUP_ENV" BACKUP_CERTIFICADO "$CERTIFICADO_BACKUP_ARG"
 [[ -n "$(ler_env "$BACKUP_ENV" BACKUP_DIAS)" ]] || definir_env "$BACKUP_ENV" BACKUP_DIAS 14
 ok 'backup.env escrito (só root lê)'

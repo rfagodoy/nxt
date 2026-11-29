@@ -169,3 +169,23 @@ gravar_estado() {
   mkdir -p "$(dirname "$arquivo")"
   printf '{\n%s\n}\n' "$corpo" > "$arquivo"
 }
+
+# ── Cópia do backup fora do servidor (B-19) ────────────────────────────────────
+
+# decidir_copia_externa PARAMETRO GUARDADO SEM_COPIA(0|1) [SEM_COPIA_GUARDADO(sim)]
+# Define COPIA_DECIDIDA e SEM_COPIA_DECIDIDA (sim|nao). O parâmetro vale mais que o
+# guardado; sem parâmetro, o guardado continua (atualização não apaga a cópia). Sem
+# destino nenhum, só com dispensa explícita — senão falha com a mensagem de produção.
+decidir_copia_externa() {
+  local parametro="$1" guardado="$2" sem="${3:-0}" sem_guardado="${4:-}"
+  COPIA_DECIDIDA="${parametro:-$guardado}"
+  SEM_COPIA_DECIDIDA=nao
+  [[ -n "$COPIA_DECIDIDA" ]] && return 0
+  if [[ "$sem" == "1" || "$sem_guardado" == "sim" ]]; then SEM_COPIA_DECIDIDA=sim; return 0; fi
+  cat >&2 <<'MSG'
+Produção exige cópia do backup FORA deste servidor: backup que mora na mesma máquina
+não sobrevive à perda dela. Passe --backup-copia-para /mnt/nas/nxt (montado no boot,
+pelo fstab) ou, só em homologação/teste, confirme com --sem-copia-externa.
+MSG
+  return 2
+}

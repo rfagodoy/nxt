@@ -200,6 +200,17 @@ Deve 'grava JSON com resultado, quando e os extras' {
 DeveLancar 'recusa resultado fora de ok/aviso/falha' { Gravar-Estado (Join-Path (Nova-PastaTemporaria) 'e.json') 'talvez' 'x' @{} }
 DeveLancar 'recusa extra com nome de senha' { Gravar-Estado (Join-Path (Nova-PastaTemporaria) 'e.json') 'ok' 'x' @{ senha = '1' } }
 
+Write-Host 'Decidir-CopiaExterna'
+Deve 'sem parâmetro, preserva o destino guardado (atualização não perde a cópia)' {
+  $d = Decidir-CopiaExterna '' '\\nas\x' $false
+  $d.CopiaPara -eq '\\nas\x' -and -not $d.SemCopia
+}
+Deve 'parâmetro vence o guardado' { (Decidir-CopiaExterna '\\a' '\\b' $false).CopiaPara -eq '\\a' }
+Deve 'dispensa explícita aceita sem destino' { $d = Decidir-CopiaExterna '' '' $true; $d.SemCopia -and -not $d.CopiaPara }
+Deve 'dispensa guardada continua valendo' { (Decidir-CopiaExterna '' '' $false 'sim').SemCopia }
+Deve 'destino informado anula a dispensa guardada' { $d = Decidir-CopiaExterna '\\a' '' $false 'sim'; $d.CopiaPara -eq '\\a' -and -not $d.SemCopia }
+DeveLancar 'sem destino e sem dispensa: recusa (produção exige cópia fora)' { Decidir-CopiaExterna '' '' $false }
+
 Write-Host ''
 if ($script:falhas -gt 0) {
   Write-Host "REPROVADO: $($script:falhas) de $($script:total) teste(s)" -ForegroundColor Red

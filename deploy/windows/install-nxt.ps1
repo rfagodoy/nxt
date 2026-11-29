@@ -61,6 +61,7 @@ param(
   [switch]$PularServicos,
   [string]$DatabaseUrlMigracao,
   [string]$BackupCopiaPara = '',
+  [switch]$SemCopiaExterna,
   [string]$CertificadoBackup = '',
   [switch]$PularBackup
 )
@@ -177,7 +178,15 @@ if ($DatabaseUrlMigracao) { $bkp['DATABASE_URL_MIGRACAO'] = $DatabaseUrlMigracao
 if (-not $bkp['DATABASE_URL_MIGRACAO']) {
   throw 'Falta a conexão de manutenção (login nxt_migrate). Crie os logins com deploy\sql\criar-usuarios-do-banco.sql e passe -DatabaseUrlMigracao.'
 }
-if ($BackupCopiaPara)   { $bkp['BACKUP_COPIA_PARA'] = $BackupCopiaPara }
+$copia = Decidir-CopiaExterna $BackupCopiaPara ([string]$bkp['BACKUP_COPIA_PARA']) ([bool]$SemCopiaExterna) ([string]$bkp['BACKUP_SEM_COPIA_EXTERNA'])
+$bkp['BACKUP_COPIA_PARA'] = $copia.CopiaPara
+if ($copia.SemCopia) {
+  $bkp['BACKUP_SEM_COPIA_EXTERNA'] = 'sim'
+  Aviso 'Cópia externa DISPENSADA (-SemCopiaExterna): aceitável só em homologação/teste.'
+} else {
+  $bkp.Remove('BACKUP_SEM_COPIA_EXTERNA')
+  Ok "cópia externa do backup: $($copia.CopiaPara)"
+}
 if ($CertificadoBackup) { $bkp['BACKUP_CERTIFICADO'] = $CertificadoBackup }
 if (-not $bkp['BACKUP_DIAS']) { $bkp['BACKUP_DIAS'] = '14' }
 Escrever-Env "$Root\config\backup.env" $bkp

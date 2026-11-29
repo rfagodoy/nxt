@@ -323,3 +323,24 @@ function Invocar-Sqlcmd([string]$sqlcmd, [hashtable]$conexao, [string[]]$argumen
     foreach ($k in $nomes) { Remove-Item -Path "Env:\$k" -ErrorAction SilentlyContinue }
   }
 }
+
+# ── Cópia do backup fora do servidor (B-19) ────────────────────────────────────
+
+$MENSAGEM_COPIA_OBRIGATORIA = @'
+Produção exige cópia do backup FORA deste servidor: backup que mora na mesma máquina
+não sobrevive à perda dela. Passe -BackupCopiaPara \servidor\backups\nxt (a conta de
+máquina DOMINIO\SERVIDOR$ precisa gravar lá) ou, só em homologação/teste, confirme
+com -SemCopiaExterna.
+'@
+
+# Decide o destino da cópia externa. O parâmetro vale mais que o guardado no
+# backup.env; sem parâmetro, o guardado continua (uma atualização não pode apagar a
+# cópia configurada). Sem destino nenhum, só com dispensa explícita — agora ou já
+# guardada. Devolve @{ CopiaPara; SemCopia }.
+function Decidir-CopiaExterna([string]$parametro, [string]$guardado, [bool]$semCopia, [string]$semCopiaGuardado = '') {
+  $destino = $parametro
+  if (-not $destino) { $destino = $guardado }
+  if ($destino) { return @{ CopiaPara = $destino; SemCopia = $false } }
+  if ($semCopia -or $semCopiaGuardado -eq 'sim') { return @{ CopiaPara = ''; SemCopia = $true } }
+  throw $MENSAGEM_COPIA_OBRIGATORIA
+}

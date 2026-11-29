@@ -151,6 +151,20 @@ deve 'grava JSON com resultado, quando e os extras (com escape)' t_estado
 nao_deve 'recusa resultado fora de ok/aviso/falha' t_estado_invalido
 nao_deve 'recusa extra com nome de senha' t_estado_senha
 
+echo 'decidir_copia_externa'
+t_copia_guardada() { decidir_copia_externa '' /mnt/nas 0 && [[ "$COPIA_DECIDIDA" == /mnt/nas && "$SEM_COPIA_DECIDIDA" == nao ]]; }
+t_copia_param() { decidir_copia_externa /mnt/a /mnt/b 0 && [[ "$COPIA_DECIDIDA" == /mnt/a ]]; }
+t_copia_dispensa() { decidir_copia_externa '' '' 1 && [[ -z "$COPIA_DECIDIDA" && "$SEM_COPIA_DECIDIDA" == sim ]]; }
+t_copia_dispensa_guardada() { decidir_copia_externa '' '' 0 sim && [[ "$SEM_COPIA_DECIDIDA" == sim ]]; }
+t_copia_anula_dispensa() { decidir_copia_externa /mnt/a '' 0 sim && [[ "$COPIA_DECIDIDA" == /mnt/a && "$SEM_COPIA_DECIDIDA" == nao ]]; }
+t_copia_recusa() { decidir_copia_externa '' '' 0; }
+deve 'sem parâmetro, preserva o destino guardado' t_copia_guardada
+deve 'parâmetro vence o guardado' t_copia_param
+deve 'dispensa explícita aceita sem destino' t_copia_dispensa
+deve 'dispensa guardada continua valendo' t_copia_dispensa_guardada
+deve 'destino informado anula a dispensa guardada' t_copia_anula_dispensa
+nao_deve 'sem destino e sem dispensa: recusa' t_copia_recusa
+
 echo 'units do systemd'
 UNITS="$AQUI/.."
 t_unit_web_host() { grep -q '^ExecStart=/usr/bin/npm run start -- -H 127.0.0.1$' "$UNITS/nxt-web.service"; }
