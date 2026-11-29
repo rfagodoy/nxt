@@ -12,6 +12,7 @@ import { UpdateContractDto } from './dto/update-contract.dto'
 import { QueryContractsDto } from './dto/query-contracts.dto'
 import { applyQuery, computeStats, type ListRow } from './list-query'
 import { dinheiroParaGravar } from './dinheiro-do-contrato'
+import { semDuplicado } from '../database/duplicado'
 import type { CustomFieldMeta } from '../partners/custom-field-query'
 
 /* ─── Numeração automática de contratos (Parâmetros gerais) ───────────────────
@@ -294,7 +295,7 @@ export class ContractsService {
        `user` é o snapshot do nome; `userId` resolve o nome ATUAL na leitura (renome reflete). */
     const { user: _clientUser, ...data } = dto
     const numero = await this.resolveNumero(organizationId, (data as { numero?: string }).numero)
-    const created = await this.prisma.contract.create({ data: { ...dinheiroParaGravar(data), numero, organizationId } as never })
+    const created = await semDuplicado(() => this.prisma.contract.create({ data: { ...dinheiroParaGravar(data), numero, organizationId } as never }), numero)
     await this.prisma.contractAuditLog.create({
       data: {
         contractId: created.id,
@@ -481,7 +482,7 @@ export class ContractsService {
     if (!old) throw new NotFoundException('Contrato não encontrado')
     /* `user` do payload é descartado — o autor vem do token (`actor`), não do cliente */
     const { user: _clientUser, motivo, ...data } = dto
-    const updated = await this.prisma.contract.update({ where: { id }, data: dinheiroParaGravar(data) as never })
+    const updated = await semDuplicado(() => this.prisma.contract.update({ where: { id }, data: dinheiroParaGravar(data) as never }), (data as { numero?: string }).numero ?? old.numero)
 
     const changes = diffContract(old as CRec, updated as CRec, await this.loadMaps(organizationId))
     if (changes.length) {

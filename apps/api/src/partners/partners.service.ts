@@ -4,6 +4,7 @@ import { CreatePartnerDto } from './dto/create-partner.dto'
 import { UpdatePartnerDto } from './dto/update-partner.dto'
 import { QueryPartnersDto } from './dto/query-partners.dto'
 import { isDocumentoValido } from './doc-validation'
+import { semDuplicado } from '../database/duplicado'
 import {
   type CustomFieldMeta, isNegateOp, customValueWhere, displayCustomValue, customSearchOr,
 } from './custom-field-query'
@@ -335,9 +336,9 @@ export class PartnersService {
     /* `user` do payload é descartado — o autor vem do token (`actor`/`actorId`), não do cliente.
        `user` = snapshot do nome; `userId` resolve o nome ATUAL na leitura (renome reflete). */
     const { user: _clientUser, ...data } = dto
-    const created = await this.prisma.partner.create({
+    const created = await semDuplicado(() => this.prisma.partner.create({
       data: { ...data, organizationId } as never,
-    })
+    }), data.documento)
     await this.prisma.partnerAuditLog.create({
       data: {
         partnerId: created.id,
@@ -373,7 +374,7 @@ export class PartnersService {
     }
     /* `user` do payload é descartado — o autor vem do token (`actor`), não do cliente */
     const { user: _clientUser, motivo, ...data } = dto
-    const updated = await this.prisma.partner.update({ where: { id }, data: data as never })
+    const updated = await semDuplicado(() => this.prisma.partner.update({ where: { id }, data: data as never }), doc)
 
     /* resolvedor de CNAE (principal + secundários, antes e depois) → "código — descrição" no histórico */
     const cnaeCodes = new Set<string>()
