@@ -3,7 +3,7 @@ import { PrismaService } from '../prisma.service'
 import { CreatePartnerDto } from './dto/create-partner.dto'
 import { UpdatePartnerDto } from './dto/update-partner.dto'
 import { QueryPartnersDto } from './dto/query-partners.dto'
-import { isDocumentoValido } from './doc-validation'
+import { isDocumentoValido } from '@nxt/contracts-core'
 import {
   type CustomFieldMeta, isNegateOp, customValueWhere, displayCustomValue, customSearchOr,
 } from './custom-field-query'

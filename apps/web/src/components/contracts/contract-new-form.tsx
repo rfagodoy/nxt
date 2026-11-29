@@ -23,7 +23,7 @@ import { emptyContractForm, contractToPayload, newCParte, temPagamentos, temRece
 import { useLookupTable } from '@/hooks/use-lookup-table'
 import { PAPEIS_KEY, INIT_PAPEIS, validatePartes } from '@/lib/contract-roles'
 import { cacheRead, pullSetting } from '@/lib/settings-store'
-import { CONTRACT_NUMBERING_KEY, previewNumero, type NumberingCfg } from '@/lib/contract-numbering'
+import { CONTRACT_NUMBERING_KEY, previewNumero, type NumberingCfg } from '@nxt/contracts-core'
 import { faltantesContrato, camposDaSecao, rotuloDeSecao, SECOES_CONTRATO, type AcaoSalvar } from '@/lib/campos-obrigatorios'
 import { AvisoCamposFaltantes } from '@/components/forms/aviso-campos-faltantes'
 

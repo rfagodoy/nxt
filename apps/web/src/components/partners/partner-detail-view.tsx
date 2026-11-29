@@ -15,7 +15,7 @@ import { useScreens, getScreenValues } from '@/hooks/use-screens'
 import { pickDefaultScreen, resolvePartnerSections } from '@/lib/screen-partner-layout'
 import { reconcileNative } from '@/lib/screen-native-structure'
 import type { Screen } from '@/lib/screen-types'
-import { isDocumentoValido } from '@/lib/doc-validation'
+import { isDocumentoValido } from '@nxt/contracts-core'
 import { PartnerSectionBody } from './partner-screen-body'
 import {
   usePartnerForm, newPCon, newPEnd, newPBan, CategoryTabs,

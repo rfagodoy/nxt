@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils'
 import { cacheRead, pushSetting, pullSetting } from '@/lib/settings-store'
 import {
   CONTRACT_NUMBERING_KEY, DEFAULT_NUMBERING, formatNumero, type NumberingCfg,
-} from '@/lib/contract-numbering'
+} from '@nxt/contracts-core'
 
 const inputCls = 'flex h-8 w-full rounded-md border border-input bg-background px-3 text-xs shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring transition-colors'
 const labelCls = 'block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground mb-1'

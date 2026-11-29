@@ -3,6 +3,7 @@ import {
   aditivoAtivo, parcelaVigente, terminoVigente, valorVigente,
   lancPago, lancPrevisto, lancRealizado, lancDesvio,
   type CoreAditivo, type CoreContract,
+  CONTRACT_NUMBERING_KEY, formatNumero, type NumberingCfg,
 } from '@nxt/contracts-core'
 import { PrismaService } from '../prisma.service'
 import { StorageService } from '../files/storage.service'
@@ -13,23 +14,8 @@ import { QueryContractsDto } from './dto/query-contracts.dto'
 import { applyQuery, computeStats, type ListRow } from './list-query'
 import type { CustomFieldMeta } from '../partners/custom-field-query'
 
-/* ─── Numeração automática de contratos (Parâmetros gerais) ───────────────────
-   Config em AppSetting (org-level, userId=''). Formatação ESPELHADA no front
-   (apps/web/src/lib/contract-numbering.ts). */
-const CONTRACT_NUMBERING_KEY = 'nxt:settings:parametros:contrato-numeracao'
-interface NumberingCfg {
-  modo: string; prefixo: string; separador: string; incluirAno: boolean
-  digitos: number; sufixo: string; inicio: number; proximo?: number; ano?: number
-}
-function formatNumero(cfg: NumberingCfg, seq: number, year: number): string {
-  const pad = String(Math.max(0, seq)).padStart(Math.max(0, cfg.digitos || 0), '0')
-  const parts: string[] = []
-  if (cfg.prefixo) parts.push(cfg.prefixo)
-  if (cfg.incluirAno) parts.push(String(year))
-  parts.push(pad)
-  if (cfg.sufixo) parts.push(cfg.sufixo)
-  return parts.join(cfg.separador ?? '')
-}
+/* Numeração automática de contratos (Parâmetros gerais): config em AppSetting (org-level,
+   userId=''). A formatação é a mesma da tela, vinda de @nxt/contracts-core (A-04). */
 
 type ContractRecord = {
   id: string; numero: string; titulo: string; tipo: string
