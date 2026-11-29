@@ -121,6 +121,57 @@ node tools/rotate-mail-key.mjs --nova "<chave nova>"   # recifra a senha guardad
 Com a API **parada**, para ninguém gravar no meio. O script decifra com a chave atual,
 recifra com a nova e **confere antes de gravar**; se a conferência falhar, não grava.
 
+### Segundo fator dos administradores
+
+Desde a 3.0.0, **administrador entra com senha e com o código de 6 dígitos de um
+aplicativo autenticador** (Google Authenticator, Microsoft Authenticator ou outro TOTP).
+No primeiro acesso depois da instalação ou da atualização, o administrador troca a senha
+e, em seguida, o sistema mostra só a tela de cadastro do segundo fator: ele lê o QR Code,
+digita um código e guarda os 10 códigos de recuperação (cada um vale uma vez). Para os
+demais usuários o segundo fator é opcional, em menu do usuário › Segurança da conta.
+
+| Variável (`api.env`) | Padrão | O que faz |
+|---|---|---|
+| `AUTH_MFA_ADMIN_OBRIGATORIO` | `true` | `false` desliga a obrigação para administradores. **Só fora de produção** (testes automáticos): com `NODE_ENV=production` a API recusa subir com `false`. Não a defina em produção. |
+
+O segredo de cada pessoa fica cifrado no banco com `MAIL_ENCRYPTION_KEY` (a mesma chave
+da senha do e-mail). Ao rotacionar essa chave, use `tools/rotate-mail-key.mjs`: ele
+recifra também os segredos do segundo fator. Trocar a chave sem o script deixa todos sem
+conseguir entrar pelo código do aplicativo (sobram os códigos de recuperação e a
+redefinição abaixo).
+
+**Administrador perdeu o celular:**
+
+1. Se ele ainda tem um código de recuperação, entra com ele (na tela do código, "Usar um
+   código de recuperação") e pede a outro administrador a redefinição abaixo.
+2. **Outro administrador** abre Configurações › Usuários, menu "⋯" da pessoa ›
+   **Redefinir segundo fator**. O aplicativo e os códigos antigos deixam de valer, as
+   sessões dela são encerradas e a ação fica na trilha de usuários
+   (`SEGUNDO_FATOR_REDEFINIDO`). No próximo acesso ela entra com a senha e cadastra o
+   aplicativo de novo.
+3. **Era o único administrador** e não tem código de recuperação: com acesso ao banco,
+   o DBA apaga o segundo fator dele e derruba as sessões, e ele cadastra de novo no
+   próximo acesso. Faça backup antes e registre o chamado:
+
+```sql
+-- troque o e-mail; confira que afeta 1 linha
+BEGIN TRAN;
+UPDATE dbo.users
+   SET segundoFatorSegredo = NULL, segundoFatorPendente = NULL,
+       segundoFatorAtivadoEm = NULL, segundoFatorUltimoPasso = NULL,
+       sessionVersion = sessionVersion + 1
+ WHERE email = 'admin@suaempresa.com.br';
+DELETE FROM dbo.codigos_de_recuperacao
+ WHERE userId = (SELECT id FROM dbo.users WHERE email = 'admin@suaempresa.com.br');
+UPDATE dbo.refresh_tokens SET revokedAt = SYSUTCDATETIME()
+ WHERE revokedAt IS NULL
+   AND userId = (SELECT id FROM dbo.users WHERE email = 'admin@suaempresa.com.br');
+COMMIT;
+```
+
+Feita pelo banco, a redefinição não entra em `user_audit_logs`: anote no registro de
+incidentes (`docs/incidentes.md`) quem fez, quando e por quê.
+
 ### Administrador inicial
 
 Sem `-AdminPassword` / `--admin-password`, o sistema **gera** a senha inicial e o

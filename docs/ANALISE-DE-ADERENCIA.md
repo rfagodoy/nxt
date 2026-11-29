@@ -108,7 +108,7 @@ O Nxt tem base sólida em vários pontos que o padrão considera difíceis:
 | S-05 | [O] Senha inicial ou definida pelo admin obriga troca, imposta pelo servidor | Ausente | Não há campo `mustChangePassword` (`schema.prisma:38-59`). `users.service.ts:57-68` e `:92-98` gravam a senha como definitiva | **Crítico** | Marca no usuário e no JWT; guard que responde 403 em tudo, menos na troca de senha, em `/auth/me` e no logout |
 | S-06 | [O] Nenhuma senha padrão funciona após a instalação | Parcial | `packages/database/prisma/seed.mjs:22` tem a senha padrão. Ela só é recusada com `NODE_ENV=production` (`:42-55`). Rodar o seed de novo reativa e promove o admin | Alto | Gerar a senha na instalação (ver S-10); não reativar nem promover no seed |
 | S-07 | [O] Login federado com PKCE, state e nonce | N.A. | Não há IdP. Sobrou a variável `OIDC_ORG_CLAIM` (`current-org.decorator.ts:4`) | Baixo | Remover a variável, que permite trocar a claim do tenant por configuração |
-| S-08 | [R] Segundo fator, ao menos para admin | Ausente | — | Médio | Quiz |
+| S-08 | [R] Segundo fator, ao menos para admin | Feito (29/11/2026): TOTP obrigatório para admin, opcional para os demais | `apps/api/src/auth/segundo-fator/`, `tools/smoke/smoke-segundo-fator.mjs` | Médio | Quiz |
 | S-09 | [R] Senha conferida contra lista de vazadas | Parcial | `password-policy.ts:5-18` tem só uma lista curta | Baixo | Lista maior embarcada |
 | S-10 | [R] Senha inicial gerada na instalação, única por ambiente | Ausente | `seed.mjs:25` usa a do ambiente ou a padrão | Médio | Gerar, mostrar uma vez e exigir troca |
 
