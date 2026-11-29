@@ -66,6 +66,13 @@ const nextConfig: NextConfig = {
         source: '/bff/:path*',
         headers: [{ key: 'Content-Security-Policy', value: CSP_SEM_PAGINA }],
       },
+      /* Arquivos com extensão na raiz (robots.txt, ícones, um sitemap.xml inexistente):
+         o middleware não passa por caminhos com ponto, e o ZAP de 29/11/2026 os achou sem
+         CSP. Não são página: não rodam nada. */
+      {
+        source: '/:arquivo([^/]+\\.(?:txt|xml|png|ico|svg|json|webmanifest))',
+        headers: [{ key: 'Content-Security-Policy', value: CSP_SEM_PAGINA }],
+      },
     ]
   },
   /* /processes → /workflows (2026-08-21): a rota em inglês diferia de /processos (a

@@ -536,7 +536,8 @@ As 8 etapas foram executadas em paralelo e integradas na branch `aderencia-padra
 
 | Item | Situação | Por quê / próximo passo |
 |---|---|---|
-| S-44, S-44b, S-44d | Pendente | ZAP autenticado interno e pentest de terceiro antes do GA (decisão do PO) |
+| S-44 | Conforme | ZAP autenticado no GitHub Actions em 29/11/2026: 0 falhas, 4 avisos (1 corrigido, 2 riscos residuais, 1 falso positivo) — `docs/seguranca/2026-11-29-zap.md` |
+| S-44b, S-44d | Pendente | Pentest de terceiro antes do GA (decisão do PO) |
 | B-15, D-02, D-10 | Parcial / Não verificado | Restauração, instalação do zero e atualização no Windows Server real: `deploy/ROTEIRO-DE-TESTE-NA-VM.md` |
 | P-02, P-07 | Parcial | Prazos de retenção e validação das decisões com o encarregado de dados (`docs/lgpd/decisoes.md`) |
 | P-03 (parte) | Parcial | CPF da parte dentro do contrato e campos personalizados das Telas não mascarados (risco 13) |

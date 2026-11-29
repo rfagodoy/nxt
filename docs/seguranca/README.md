@@ -10,7 +10,7 @@ O que já está implementado e o checklist antes de produção ficam no [SECURIT
 |---|---|---|---|---|---|
 | 2026-11-29 | Análise de aderência ao padrão de desenvolvimento (197 itens: arquitetura, segurança, banco, logs, testes, dependências, deploy, front-end, LGPD, desempenho, documentação) | Claude Code, a pedido do PO | [docs/ANALISE-DE-ADERENCIA.md](../ANALISE-DE-ADERENCIA.md) | 10 / 71 | Correção em 8 etapas, num PR único (roteiro em `docs/superpowers/plans/2026-11-29-aderencia-roteiro.md`) |
 | 2026-08-21 | Auditoria interna citada nos comentários do código ("auditoria 2026-08-21") | Time | Sem relatório escrito | — | As correções estão no código; não há lista de achados para conferir |
-| — | Varredura ZAP autenticada (DAST) | — | Planejada para a versão 3.0.0, antes do PR da aderência | — | Pendente |
+| 2026-11-29 | Varredura OWASP ZAP autenticada (DAST), versão 3.0.0 | GitHub Actions (`zap.yml`), a pedido do PO | [2026-11-29-zap.md](2026-11-29-zap.md) | 0 / 0 (3 médios, 1 baixo) | 1 corrigido, 2 riscos residuais, 1 falso positivo |
 | — | Teste de invasão por terceiro | — | Planejado antes do GA (decisão do PO, S-44b) | — | Pendente — ver risco residual 2 no `SECURITY.md` |
 
 A análise de aderência é o primeiro relatório no formato abaixo: cada item tem código, situação, evidência e prioridade, e a coluna de situação muda com o PR que o corrige.
