@@ -13,6 +13,7 @@ import { QueryContractsDto } from './dto/query-contracts.dto'
 import { applyQuery, computeStats, type ListRow } from './list-query'
 import { dinheiroParaGravar } from './dinheiro-do-contrato'
 import { semDuplicado } from '../database/duplicado'
+import { conflitoDeEdicao, mesmaVersao, versaoDoPedido } from '../database/edicao-simultanea'
 import {
   conferirNaoArquivado, dadosDeArquivar, dadosDeRestaurar, exigir, motivoParaNaoArquivar, motivoParaNaoRestaurar,
   mudancasDoArquivamento, filtroDeArquivados, type Autor as AutorDoArquivamento,
@@ -500,13 +501,24 @@ export class ContractsService {
     if (!old) throw new NotFoundException('Contrato não encontrado')
     conferirNaoArquivado('contrato', old)
     /* `user` do payload é descartado — o autor vem do token (`actor`), não do cliente */
-    const { user: _clientUser, motivo, ...data } = dto
+    const { user: _clientUser, motivo, versao: versaoLida, ...data } = dto
+    /* edição simultânea (B-16): a tela diz qual versão leu; outra gravação no meio = 409 */
+    const versao = versaoDoPedido(versaoLida)
+    if (versao && !mesmaVersao(old.updatedAt, versao)) throw conflitoDeEdicao('contrato', await this.ultimaAlteracao(id))
     const maps = await this.loadMaps(organizationId)
 
     /* gravação + trilha na MESMA transação (B-10/L-05): se a trilha falhar, a alteração
        volta junto — não existe mudança no contrato sem rastro. */
     const updated = await this.prisma.$transaction(async (tx) => {
-      const salvo = await semDuplicado(() => tx.contract.update({ where: { id }, data: dinheiroParaGravar(data) as never }), (data as { numero?: string }).numero ?? old.numero)
+      const numero = (data as { numero?: string }).numero ?? old.numero
+      const salvo = versao
+        /* o UPDATE só casa se a versão ainda for a lida — duas gravações simultâneas não passam */
+        ? await semDuplicado(async () => {
+            const r = await tx.contract.updateMany({ where: { id, organizationId, updatedAt: versao }, data: dinheiroParaGravar(data) as never })
+            if (r.count !== 1) throw conflitoDeEdicao('contrato', await this.ultimaAlteracao(id, tx))
+            return (await tx.contract.findFirst({ where: { id } }))!
+          }, numero)
+        : await semDuplicado(() => tx.contract.update({ where: { id }, data: dinheiroParaGravar(data) as never }), numero)
 
       const changes = diffContract(old as CRec, salvo as CRec, maps)
       if (changes.length) {
@@ -551,6 +563,11 @@ export class ContractsService {
     }
 
     return updated
+  }
+
+  /** Quem alterou por último (para a frase do 409 da edição simultânea). */
+  private async ultimaAlteracao(contractId: string, db: Pick<PrismaService, 'contractAuditLog'> = this.prisma) {
+    return db.contractAuditLog.findFirst({ where: { contractId }, orderBy: { createdAt: 'desc' }, select: { user: true, createdAt: true } })
   }
 
   async getAuditLogs(contractId: string, organizationId: string) {

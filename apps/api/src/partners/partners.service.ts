@@ -5,6 +5,7 @@ import { UpdatePartnerDto } from './dto/update-partner.dto'
 import { QueryPartnersDto } from './dto/query-partners.dto'
 import { isDocumentoValido } from './doc-validation'
 import { semDuplicado } from '../database/duplicado'
+import { conflitoDeEdicao, mesmaVersao, versaoDoPedido } from '../database/edicao-simultanea'
 import {
   conferirNaoArquivado, dadosDeArquivar, dadosDeRestaurar, exigir, motivoParaNaoArquivar, motivoParaNaoRestaurar,
   mudancasDoArquivamento, filtroDeArquivados, type Autor as AutorDoArquivamento,
@@ -405,10 +406,19 @@ export class PartnersService {
       throw new BadRequestException('Documento (CPF/CNPJ) inválido')
     }
     /* `user` do payload é descartado — o autor vem do token (`actor`), não do cliente */
-    const { user: _clientUser, motivo, ...data } = dto
+    const { user: _clientUser, motivo, versao: versaoLida, ...data } = dto
+    /* edição simultânea (B-16): a tela diz qual versão leu; outra gravação no meio = 409 */
+    const versao = versaoDoPedido(versaoLida)
+    if (versao && !mesmaVersao((old as { updatedAt: Date }).updatedAt, versao)) throw conflitoDeEdicao('parceiro', await this.ultimaAlteracao(id))
     /* gravação + trilha na MESMA transação (B-10/L-05): sem rastro, nada muda */
     return this.prisma.$transaction(async (tx) => {
-      const updated = await semDuplicado(() => tx.partner.update({ where: { id }, data: data as never }), doc)
+      const updated = versao
+        ? await semDuplicado(async () => {
+            const r = await tx.partner.updateMany({ where: { id, organizationId, updatedAt: versao }, data: data as never })
+            if (r.count !== 1) throw conflitoDeEdicao('parceiro', await this.ultimaAlteracao(id, tx))
+            return (await tx.partner.findFirst({ where: { id } }))!
+          }, doc)
+        : await semDuplicado(() => tx.partner.update({ where: { id }, data: data as never }), doc)
 
       /* resolvedor de CNAE (principal + secundários, antes e depois) → "código — descrição" no histórico */
       const cnaeLabel = await this.rotuloDeCnae(tx, [old, updated] as PartnerLike[])
@@ -442,6 +452,11 @@ export class PartnersService {
       }
       return updated
     })
+  }
+
+  /** Quem alterou por último (para a frase do 409 da edição simultânea). */
+  private async ultimaAlteracao(partnerId: string, db: Pick<PrismaService, 'partnerAuditLog'> = this.prisma) {
+    return db.partnerAuditLog.findFirst({ where: { partnerId }, orderBy: { createdAt: 'desc' }, select: { user: true, createdAt: true } })
   }
 
   async getAuditLogs(partnerId: string, organizationId: string) {

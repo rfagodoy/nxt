@@ -215,12 +215,15 @@ export function PartnerDetailView({ partner, onSaved, onDirtyChange, screen, rea
   /* O registro completo (a aba pode ter nascido da linha da lista): de onde sai o estado de
      arquivamento (L-04). */
   const [arquivo, setArquivo] = useState<EstadoDeArquivo>(estadoDeArquivo(partner as unknown as Record<string, unknown>))
+  /* versão lida (updatedAt): vai no PATCH; outra gravação no meio = 409 (B-16) */
+  const versaoRef = useRef<string | null>(((partner as unknown as { updatedAt?: string }).updatedAt) ?? null)
   const lerRegistro = useCallback(async () => {
     try {
       const res = await apiFetch(`/api/partners/${partner.id}`)
       if (!res.ok) return
       const r = await res.json() as Record<string, unknown>
       setArquivo(estadoDeArquivo(r))
+      versaoRef.current = (r.updatedAt as string | undefined) ?? versaoRef.current
     } catch { /* mantém o que veio da lista */ }
   }, [partner.id])
   useEffect(() => { void lerRegistro() }, [lerRegistro])
@@ -392,11 +395,14 @@ export function PartnerDetailView({ partner, onSaved, onDirtyChange, screen, rea
           cnaesSecundarios: v.cnaesSecundarios,
           user:         getLogUser(),
           motivo:       motivoTexto,
+          ...(versaoRef.current ? { versao: versaoRef.current } : {}),
           /* personalizados no MESMO pedido: a API confere o conjunto antes de gravar */
           ...(screenDriven ? { valoresPersonalizados: screenValues } : {}),
         }),
       })
       if (!res.ok) { setSaveError(await motivoDoErro(res, 'Não foi possível salvar o parceiro')); return }
+      const salvo = await res.json().catch(() => null) as { updatedAt?: string } | null
+      if (salvo?.updatedAt) versaoRef.current = salvo.updatedAt
       if (screenDriven) setScreenDirty(false)
       if (statusOverride) setSituacao(statusOverride)
       cleanRef.current = JSON.stringify(v); setDirtyLocal(false); setJustSaved(true); onDirtyChange?.(false)

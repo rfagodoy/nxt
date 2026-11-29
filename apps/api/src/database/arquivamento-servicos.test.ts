@@ -64,7 +64,7 @@ describe('restaurar parceiro', () => {
 
 describe('workflow', () => {
   const svc = (pd: ReturnType<typeof modelo>, trilha = { create: vi.fn() }) =>
-    new ProcessesService(prisma({ processDefinition: pd, processAuditLog: trilha }).fora as never, {} as never, {} as never)
+    new ProcessesService(prisma({ processDefinition: pd, processAuditLog: trilha }).fora as never, {} as never)
 
   it('ativo não arquiva: inative antes', async () => {
     await expect(svc(modelo({ status: 'ACTIVE', arquivadoEm: null })).arquivar('w1', 'org', { name: 'Ana', sub: 'u1' }))
