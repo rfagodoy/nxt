@@ -101,6 +101,12 @@ export const proibidosNoPacote = (instalados) =>
 /* O Next.js declara o Playwright como dependência opcional de pares (peer). O lockfile o
    marca "devOptional", e o `npm ci --omit=dev` o instala mesmo assim. Em produção ninguém
    o usa: sai do pacote antes da conferência (achado do CI da integração, 29/11/2026). */
+/* O pacote não leva apps/web/src (o Next roda do .next), mas o next.config é lido no
+   `next start`: o que ele importar de src/ some e o web não sobe. */
+export const importaDeSrc = (codigoDoNextConfig) =>
+  /from\s+['"]\.\/src\//.test(codigoDoNextConfig) ||
+  /require\(\s*['"]\.\/src\//.test(codigoDoNextConfig)
+
 export const PARES_DE_TESTE = ['@playwright/test', 'playwright', 'playwright-core']
 
 /* ─── execução ─────────────────────────────────────────────────────────────── */
@@ -252,6 +258,8 @@ async function main() {
   )
   const vazou = proibidosNoPacote(instalados)
   if (vazou.length) throw new Error(`devDependencies no pacote: ${vazou.join(', ')}`)
+  if (importaDeSrc(readFileSync(join(pasta, 'apps', 'web', 'next.config.ts'), 'utf8')))
+    throw new Error('apps/web/next.config.ts importa de ./src/, que não vai no pacote')
   const engines = readdirSync(join(nm, '@prisma', 'engines'))
   if (!engines.some((f) => f.startsWith('schema-engine')))
     throw new Error('schema-engine do Prisma ausente: o migrate deploy não rodaria no cliente.')

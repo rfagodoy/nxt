@@ -40,6 +40,5 @@ export function cspComNonce(nonce: string, dev: boolean): string {
   ].join('; ')
 }
 
-/** Respostas que não são página (/api, /bff — JSON e arquivos): não rodam nada. */
-export const CSP_SEM_PAGINA =
-  "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+/** Respostas que não são página (/api, /bff): ver csp-sem-pagina.ts, na raiz do web. */
+export { CSP_SEM_PAGINA } from '../../csp-sem-pagina'

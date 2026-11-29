@@ -1,6 +1,6 @@
 import type { NextConfig } from 'next'
 import { execSync } from 'node:child_process'
-import { CSP_SEM_PAGINA } from './src/lib/csp'
+import { CSP_SEM_PAGINA } from './csp-sem-pagina'
 
 const isProd = process.env.NODE_ENV === 'production'
 

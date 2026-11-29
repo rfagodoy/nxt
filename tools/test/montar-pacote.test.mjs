@@ -10,6 +10,7 @@ import {
   linhaSha256,
   nomeDoPacote,
   proibidosNoPacote,
+  importaDeSrc,
 } from '../montar-pacote.mjs'
 
 test('layout é o mesmo que o instalador copia (deploy/windows/install-nxt.ps1)', () => {
@@ -90,4 +91,10 @@ test('ferramentas de desenvolvimento no node_modules do pacote são problema', (
     ['vitest', 'eslint', '@nestjs/cli', 'turbo'],
   )
   assert.deepEqual(proibidosNoPacote(['next', 'prisma', '@prisma/client']), [])
+})
+
+test('next.config que importa de ./src/ é recusado (src não vai no pacote)', () => {
+  assert.equal(importaDeSrc("import { X } from './src/lib/csp'"), true)
+  assert.equal(importaDeSrc("const x = require('./src/lib/csp')"), true)
+  assert.equal(importaDeSrc("import { X } from './csp-sem-pagina'"), false)
 })
