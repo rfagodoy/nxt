@@ -1,5 +1,9 @@
 import { Injectable, NotFoundException, BadRequestException, ConflictException } from '@nestjs/common'
 import { PrismaService } from '../prisma.service'
+import {
+  conferirNaoArquivado, dadosDeArquivar, dadosDeRestaurar, exigir, motivoParaNaoArquivar, motivoParaNaoRestaurar,
+  mudancasDoArquivamento, statusAoRestaurarWorkflow, filtroDeArquivados, type Autor as AutorDoArquivamento,
+} from '../database/arquivamento'
 import { CreateProcessDto } from './dto/create-process.dto'
 import { UpdateProcessDto } from './dto/update-process.dto'
 import { ProcessFormSchema, isCompensable, findConnector, nasceDeContrato, tipoDeWorkflowValido, EXECUTOR_QUEM_INICIOU } from '@nxt/types'
@@ -206,9 +210,10 @@ export class ProcessesService {
     })
   }
 
-  async findAll(organizationId: string) {
+  /** Lista dos workflows. Arquivado fica de fora, a menos que peçam ("Mostrar arquivados"). */
+  async findAll(organizationId: string, mostrarArquivados?: boolean) {
     return this.prisma.processDefinition.findMany({
-      where: { organizationId },
+      where: { organizationId, ...filtroDeArquivados(mostrarArquivados) },
       orderBy: { createdAt: 'desc' },
     })
   }
@@ -380,6 +385,7 @@ export class ProcessesService {
 
   async activate(id: string, organizationId: string, autor?: Autor) {
     const process = await this.findOne(id, organizationId)
+    conferirNaoArquivado('workflow', process)
 
     // TIPO válido para ativar: é ele que decide onde o workflow aparece no "Novo
     // processo" e se pede o contrato ao iniciar. Todo workflow tem tipo (PO, 07/11/2026);
@@ -624,6 +630,7 @@ export class ProcessesService {
    *  imunes. Renomear ou só arrumar o desenho (`mudaOFluxo` = false) mantém o status. */
   async update(id: string, organizationId: string, dto: UpdateProcessDto, autor?: Autor) {
     const antes = await this.findOne(id, organizationId)
+    conferirNaoArquivado('workflow', antes)
     const mudaDesenho = dto.bpmnXml !== undefined || dto.formSchema !== undefined
 
     /* ─── Camada 3: guarda de gravação destrutiva ──────────────────────────────
@@ -700,17 +707,52 @@ export class ProcessesService {
     })
   }
 
-  /** Remove um processo. Sem instâncias → exclusão limpa (apaga o módulo gerado).
-   *  Com histórico de execuções → ARQUIVA (preserva instâncias/auditoria), não apaga. */
-  async remove(id: string, organizationId: string) {
-    await this.findOne(id, organizationId)
-    const instances = await this.prisma.processInstance.count({ where: { processDefinitionId: id } })
-    if (instances > 0) {
-      await this.prisma.processDefinition.update({ where: { id }, data: { status: 'ARCHIVED' } })
-      return { action: 'archived' as const, instances }
-    }
-    // Sem instâncias, a definição some direto.
-    await this.prisma.processDefinition.delete({ where: { id } })
-    return { action: 'deleted' as const }
+  /** Arquiva o workflow (L-04, decisão do PO de 29/11/2026). Antes, sem execuções ele era
+   *  APAGADO — e o desenho, as versões e a trilha iam junto. Agora sempre arquiva: status
+   *  ARCHIVED (o motor e "Novo processo" já o ignoram), com quando/quem e o status anterior,
+   *  para a restauração. Workflow ATIVO não arquiva direto: inative antes, para que ninguém
+   *  perca o fluxo no meio de um "Novo processo". */
+  async arquivar(id: string, organizationId: string, autor?: Autor, motivo?: string) {
+    const nome = autor?.name ?? AUTOR_SISTEMA
+    return this.prisma.$transaction(async (tx) => {
+      const atual = await tx.processDefinition.findFirst({ where: { id, organizationId }, select: { status: true, arquivadoEm: true, arquivadoPor: true } })
+      if (!atual) throw new NotFoundException('Processo não encontrado')
+      exigir(motivoParaNaoArquivar('workflow', atual))
+      if (atual.status === 'ACTIVE') exigir('Este workflow está ativo. Inative-o antes de arquivar.')
+      const agora = new Date()
+      const r = await tx.processDefinition.updateMany({
+        where: { id, organizationId, arquivadoEm: null },
+        data: { ...dadosDeArquivar({ nome, id: autor?.sub }, agora), status: 'ARCHIVED', statusAntesDeArquivar: atual.status },
+      })
+      if (r.count !== 1) exigir('Este workflow acabou de ser arquivado por outra pessoa.')
+      await this.auditar(id, 'ARQUIVADO', [
+        ...mudancasDoArquivamento('ARQUIVADO', atual, agora, { nome }),
+        { field: 'status', label: 'Situação', before: atual.status, after: 'ARCHIVED' },
+        ...(motivo?.trim() ? [{ field: 'motivo', label: 'Motivo', before: '—', after: motivo.trim() }] : []),
+      ], autor, tx)
+      return tx.processDefinition.findFirst({ where: { id } })
+    })
+  }
+
+  /** Restaura um workflow arquivado (só admin). Volta para o status de antes — nunca
+   *  ATIVO: reativar é uma decisão à parte. */
+  async restaurar(id: string, organizationId: string, autor?: Autor) {
+    const nome = autor?.name ?? AUTOR_SISTEMA
+    return this.prisma.$transaction(async (tx) => {
+      const atual = await tx.processDefinition.findFirst({ where: { id, organizationId }, select: { status: true, arquivadoEm: true, arquivadoPor: true, statusAntesDeArquivar: true } })
+      if (!atual) throw new NotFoundException('Processo não encontrado')
+      exigir(motivoParaNaoRestaurar('workflow', atual))
+      const volta = statusAoRestaurarWorkflow(atual.statusAntesDeArquivar)
+      const r = await tx.processDefinition.updateMany({
+        where: { id, organizationId, arquivadoEm: { not: null } },
+        data: { ...dadosDeRestaurar(), status: volta, statusAntesDeArquivar: null },
+      })
+      if (r.count !== 1) exigir('Este workflow acabou de ser restaurado por outra pessoa.')
+      await this.auditar(id, 'RESTAURADO', [
+        ...mudancasDoArquivamento('RESTAURADO', atual, null, { nome }),
+        { field: 'status', label: 'Situação', before: atual.status, after: volta },
+      ], autor, tx)
+      return tx.processDefinition.findFirst({ where: { id } })
+    })
   }
 }

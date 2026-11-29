@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Delete, Param, Body, UseGuards } from '@nestjs/common'
+import { Controller, Get, Post, Patch, Param, Body, Query, UseGuards } from '@nestjs/common'
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger'
 import { ProcessesService } from './processes.service'
 import { CreateProcessDto } from './dto/create-process.dto'
@@ -15,9 +15,9 @@ export class ProcessesController {
   constructor(private readonly processesService: ProcessesService) {}
 
   @Get()
-  @ApiOperation({ summary: 'Lista processos da organização' })
-  findAll(@CurrentOrg() organizationId: string) {
-    return this.processesService.findAll(organizationId)
+  @ApiOperation({ summary: 'Lista processos da organização (?arquivados=1 inclui os arquivados)' })
+  findAll(@CurrentOrg() organizationId: string, @Query('arquivados') arquivados?: string) {
+    return this.processesService.findAll(organizationId, arquivados === '1' || arquivados === 'true')
   }
 
   @Get('iniciaveis')
@@ -104,11 +104,21 @@ export class ProcessesController {
     return this.processesService.update(id, organizationId, dto, { name: actor.name, sub: actor.sub })
   }
 
-  @Delete(':id')
-  @UseGuards(RolesGuard)
+  /* "Excluir" virou "Arquivar" (L-04, decisão do PO de 29/11/2026): nada é apagado. Arquivar
+     e restaurar são do administrador. */
+  @Post(':id/arquivar')
   @Roles('admin')
-  @ApiOperation({ summary: 'Exclui um processo sem histórico, ou arquiva se houver instâncias — admin' })
-  remove(@Param('id') id: string, @CurrentOrg() organizationId: string) {
-    return this.processesService.remove(id, organizationId)
+  @UseGuards(RolesGuard)
+  @ApiOperation({ summary: 'Arquiva o workflow (some das listas; nada é apagado) — admin' })
+  arquivar(@Param('id') id: string, @Body() body: { motivo?: string }, @CurrentOrg() organizationId: string, @CurrentUser() actor: CurrentUserData) {
+    return this.processesService.arquivar(id, organizationId, { name: actor.name, sub: actor.sub }, body?.motivo)
+  }
+
+  @Post(':id/restaurar')
+  @Roles('admin')
+  @UseGuards(RolesGuard)
+  @ApiOperation({ summary: 'Restaura o workflow arquivado — admin' })
+  restaurar(@Param('id') id: string, @CurrentOrg() organizationId: string, @CurrentUser() actor: CurrentUserData) {
+    return this.processesService.restaurar(id, organizationId, { name: actor.name, sub: actor.sub })
   }
 }

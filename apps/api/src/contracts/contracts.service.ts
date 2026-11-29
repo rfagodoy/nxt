@@ -13,6 +13,10 @@ import { QueryContractsDto } from './dto/query-contracts.dto'
 import { applyQuery, computeStats, type ListRow } from './list-query'
 import { dinheiroParaGravar } from './dinheiro-do-contrato'
 import { semDuplicado } from '../database/duplicado'
+import {
+  conferirNaoArquivado, dadosDeArquivar, dadosDeRestaurar, exigir, motivoParaNaoArquivar, motivoParaNaoRestaurar,
+  mudancasDoArquivamento, filtroDeArquivados, type Autor as AutorDoArquivamento,
+} from '../database/arquivamento'
 import type { CustomFieldMeta } from '../partners/custom-field-query'
 
 /* ─── Numeração automática de contratos (Parâmetros gerais) ───────────────────
@@ -37,6 +41,7 @@ type ContractRecord = {
   id: string; numero: string; titulo: string; tipo: string
   situacao: string; inicioVigencia: string | null; terminoVigencia: string | null
   maoDeObra?: boolean | null; maoDeObraLocal?: string | null
+  arquivadoEm?: Date | null
   dataAssinatura: string | null; moeda: string; valorTotal: unknown; valorParcela: unknown
   condicaoPagamento: string | null
   objeto: unknown
@@ -52,6 +57,7 @@ function toRow(c: ContractRecord) {
   const ctd = findP(/contratad/i)
   return {
     id:                 c.id,
+    arquivado:          !!c.arquivadoEm,
     numero:             c.numero,
     titulo:             c.titulo,
     tipo:               c.tipo,
@@ -398,14 +404,14 @@ export class ContractsService {
   }
 
   async findAll(organizationId: string) {
-    return { rows: await this.loadDerivedRows(organizationId) }
+    return { rows: await this.loadDerivedRows(organizationId, false) }
   }
 
   /** Todas as linhas da org já DERIVADAS (aditivos aplicados, partes/rótulos ao vivo) —
    *  base do findAll e da consulta paginada. */
-  private async loadDerivedRows(organizationId: string): Promise<ListRow[]> {
+  private async loadDerivedRows(organizationId: string, mostrarArquivados?: boolean): Promise<ListRow[]> {
     const data = await this.prisma.contract.findMany({
-      where:   { organizationId },
+      where:   { organizationId, ...filtroDeArquivados(mostrarArquivados) }, // L-04: "Mostrar arquivados"
       orderBy: { createdAt: 'desc' },
     })
     for (const c of data as Array<Record<string, unknown>>) this.applyAditivos(c)
@@ -450,7 +456,7 @@ export class ContractsService {
     const pageSize = Math.min(Math.max(1, dto.pageSize ?? 25), 10000)
 
     const [rows, customMeta, valores] = await Promise.all([
-      this.loadDerivedRows(organizationId),
+      this.loadDerivedRows(organizationId, dto.mostrarArquivados),
       this.loadContractCustomFields(organizationId),
       this.prisma.screenFieldValue.findMany({
         where:  { organizationId, subjectType: 'CONTRACT' },
@@ -492,6 +498,7 @@ export class ContractsService {
     /* busca o BRUTO (sem resolvePartesLive) para o diff comparar estado gravado vs novo */
     const old = await this.prisma.contract.findFirst({ where: { id, organizationId } })
     if (!old) throw new NotFoundException('Contrato não encontrado')
+    conferirNaoArquivado('contrato', old)
     /* `user` do payload é descartado — o autor vem do token (`actor`), não do cliente */
     const { user: _clientUser, motivo, ...data } = dto
     const maps = await this.loadMaps(organizationId)
@@ -567,22 +574,45 @@ export class ContractsService {
     return [...collectAttachmentKeys(c)]
   }
 
-  /** Exclui o contrato E os seus anexos. O storage não tem integridade referencial: se o
-   *  registro some sem que os arquivos sumam, ninguém mais sabe que eles existiram nem a
-   *  quem pertenciam. Os arquivos vão primeiro só na intenção — a falha ao apagar um deles
-   *  não impede a exclusão do contrato (o arquivo vira órfão, o inverso seria um contrato
-   *  imortal por causa de um PDF travado). */
-  async remove(id: string, organizationId: string) {
-    const contrato = await this.findOne(id, organizationId) as unknown as Record<string, unknown>
-    const keys = this.anexosDo(contrato)
+  /** Arquiva o contrato (L-04): sai das listas, dos avisos e da rotina automática, mas nada
+   *  é apagado — nem o registro, nem a trilha, nem os anexos. A marca e a trilha vão na
+   *  mesma transação. O `updateMany` com `arquivadoEm: null` resolve a corrida de dois
+   *  arquivamentos simultâneos: só um conta. */
+  async arquivar(id: string, organizationId: string, autor: AutorDoArquivamento, motivo?: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const atual = await tx.contract.findFirst({ where: { id, organizationId }, select: { arquivadoEm: true, arquivadoPor: true } })
+      if (!atual) throw new NotFoundException('Contrato não encontrado')
+      exigir(motivoParaNaoArquivar('contrato', atual))
+      const agora = new Date()
+      const r = await tx.contract.updateMany({ where: { id, organizationId, arquivadoEm: null }, data: dadosDeArquivar(autor, agora) })
+      if (r.count !== 1) exigir('Este contrato acabou de ser arquivado por outra pessoa.')
+      await tx.contractAuditLog.create({
+        data: {
+          contractId: id, user: autor.nome, userId: autor.id ?? null, event: 'ARQUIVADO',
+          motivo: motivo?.trim() || null,
+          changes: mudancasDoArquivamento('ARQUIVADO', atual, agora, autor) as never,
+        },
+      })
+      return tx.contract.findFirst({ where: { id } })
+    })
+  }
 
-    const deletado = await this.prisma.contract.delete({ where: { id } })
-
-    for (const key of keys) {
-      try { await this.storage.delete(key) }
-      catch (e) { this.logger.warn(`anexo ${key} do contrato ${id} não pôde ser removido: ${String(e)}`) }
-    }
-    return deletado
+  /** Restaura um contrato arquivado (só admin, no controller). */
+  async restaurar(id: string, organizationId: string, autor: AutorDoArquivamento) {
+    return this.prisma.$transaction(async (tx) => {
+      const atual = await tx.contract.findFirst({ where: { id, organizationId }, select: { arquivadoEm: true, arquivadoPor: true } })
+      if (!atual) throw new NotFoundException('Contrato não encontrado')
+      exigir(motivoParaNaoRestaurar('contrato', atual))
+      const r = await tx.contract.updateMany({ where: { id, organizationId, arquivadoEm: { not: null } }, data: dadosDeRestaurar() })
+      if (r.count !== 1) exigir('Este contrato acabou de ser restaurado por outra pessoa.')
+      await tx.contractAuditLog.create({
+        data: {
+          contractId: id, user: autor.nome, userId: autor.id ?? null, event: 'RESTAURADO',
+          changes: mudancasDoArquivamento('RESTAURADO', atual, null, autor) as never,
+        },
+      })
+      return tx.contract.findFirst({ where: { id } })
+    })
   }
 
   /* Consulta a série mensal de um índice na API pública do Banco Central (SGS) e devolve

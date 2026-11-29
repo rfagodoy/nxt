@@ -6,6 +6,10 @@ import { QueryPartnersDto } from './dto/query-partners.dto'
 import { isDocumentoValido } from './doc-validation'
 import { semDuplicado } from '../database/duplicado'
 import {
+  conferirNaoArquivado, dadosDeArquivar, dadosDeRestaurar, exigir, motivoParaNaoArquivar, motivoParaNaoRestaurar,
+  mudancasDoArquivamento, filtroDeArquivados, type Autor as AutorDoArquivamento,
+} from '../database/arquivamento'
+import {
   type CustomFieldMeta, isNegateOp, customValueWhere, displayCustomValue, customSearchOr,
 } from './custom-field-query'
 
@@ -164,6 +168,7 @@ const SORT_FIELD: Record<string, string> = {
 
 type PartnerSelectRow = {
   id: string; razaoSocial: string; categoria: string; status: string
+  arquivadoEm?: Date | null
   documento: string | null; nomeFantasia: string | null
   ie: string | null; im: string | null
   rg: string | null; orgaoExpedidor: string | null; dataNascimento: string | null
@@ -182,6 +187,7 @@ function toRow(p: PartnerSelectRow, res?: RowResolvers) {
   const b0 = ((p.bancos    as Array<Record<string,string>>) ?? [])[0] ?? {}
   const s0 = ((p.socios    as Array<Record<string,string>>) ?? [])[0] ?? {}
   return {
+    arquivado:     !!p.arquivadoEm,
     id:            p.id,
     nome:          p.razaoSocial,
     categoria:     CAT_LABEL[p.categoria] ?? p.categoria,
@@ -327,7 +333,7 @@ const PARTNER_SELECT = {
   documento: true, nomeFantasia: true, ie: true, im: true,
   rg: true, orgaoExpedidor: true, dataNascimento: true, paisOrigem: true,
   dataAbertura: true, naturezaJuridica: true, cnaePrincipal: true, cnaesSecundarios: true,
-  contatos: true, enderecos: true, bancos: true, socios: true,
+  contatos: true, enderecos: true, bancos: true, socios: true, arquivadoEm: true,
 } satisfies Record<string, true>
 
 @Injectable()
@@ -378,7 +384,7 @@ export class PartnersService {
 
   findAll(organizationId: string) {
     return this.prisma.partner.findMany({
-      where: { organizationId },
+      where: { organizationId, ...filtroDeArquivados(false) }, // arquivado (L-04) some das buscas
       orderBy: { createdAt: 'desc' },
     })
   }
@@ -391,6 +397,7 @@ export class PartnersService {
 
   async update(id: string, dto: UpdatePartnerDto, organizationId: string, actor?: string, actorId?: string) {
     const old = await this.findOne(id, organizationId)
+    conferirNaoArquivado('parceiro', old)
     // valida o documento efetivo (o que vier no payload, senão o já gravado)
     const cat = (dto.categoria ?? (old as { categoria?: string }).categoria) ?? ''
     const doc = (dto.documento ?? (old as { documento?: string }).documento) ?? ''
@@ -451,9 +458,44 @@ export class PartnersService {
     return logs.map(l => ({ ...l, user: (l.userId && nome.get(l.userId)) || l.user }))
   }
 
-  async remove(id: string, organizationId: string) {
-    await this.findOne(id, organizationId)
-    return this.prisma.partner.delete({ where: { id } })
+  /** Arquiva o parceiro (L-04): sai das listas e das buscas, nada é apagado. Contratos que o
+   *  citam continuam mostrando o nome (o vínculo é por id). Marca e trilha na mesma transação;
+   *  o `updateMany` com `arquivadoEm: null` resolve dois arquivamentos simultâneos. */
+  async arquivar(id: string, organizationId: string, autor: AutorDoArquivamento, motivo?: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const atual = await tx.partner.findFirst({ where: { id, organizationId }, select: { arquivadoEm: true, arquivadoPor: true } })
+      if (!atual) throw new NotFoundException('Parceiro não encontrado')
+      exigir(motivoParaNaoArquivar('parceiro', atual))
+      const agora = new Date()
+      const r = await tx.partner.updateMany({ where: { id, organizationId, arquivadoEm: null }, data: dadosDeArquivar(autor, agora) })
+      if (r.count !== 1) exigir('Este parceiro acabou de ser arquivado por outra pessoa.')
+      await tx.partnerAuditLog.create({
+        data: {
+          partnerId: id, user: autor.nome, userId: autor.id ?? null, event: 'ARQUIVADO',
+          motivo: motivo?.trim() || null,
+          changes: mudancasDoArquivamento('ARQUIVADO', atual, agora, autor) as never,
+        },
+      })
+      return tx.partner.findFirst({ where: { id } })
+    })
+  }
+
+  /** Restaura um parceiro arquivado (só admin, no controller). */
+  async restaurar(id: string, organizationId: string, autor: AutorDoArquivamento) {
+    return this.prisma.$transaction(async (tx) => {
+      const atual = await tx.partner.findFirst({ where: { id, organizationId }, select: { arquivadoEm: true, arquivadoPor: true } })
+      if (!atual) throw new NotFoundException('Parceiro não encontrado')
+      exigir(motivoParaNaoRestaurar('parceiro', atual))
+      const r = await tx.partner.updateMany({ where: { id, organizationId, arquivadoEm: { not: null } }, data: dadosDeRestaurar() })
+      if (r.count !== 1) exigir('Este parceiro acabou de ser restaurado por outra pessoa.')
+      await tx.partnerAuditLog.create({
+        data: {
+          partnerId: id, user: autor.nome, userId: autor.id ?? null, event: 'RESTAURADO',
+          changes: mudancasDoArquivamento('RESTAURADO', atual, null, autor) as never,
+        },
+      })
+      return tx.partner.findFirst({ where: { id } })
+    })
   }
 
   /**
@@ -517,10 +559,10 @@ export class PartnersService {
    *  (não soma dos 3 status) → não some registro com status fora do trio conhecido. */
   private async computeStats(organizationId: string) {
     const [total, ativo, inativo, emCad] = await this.prisma.$transaction([
-      this.prisma.partner.count({ where: { organizationId } }),
-      this.prisma.partner.count({ where: { organizationId, status: 'ATIVO' } }),
-      this.prisma.partner.count({ where: { organizationId, status: 'INATIVO' } }),
-      this.prisma.partner.count({ where: { organizationId, status: 'EM_CADASTRAMENTO' } }),
+      this.prisma.partner.count({ where: { organizationId, arquivadoEm: null } }),
+      this.prisma.partner.count({ where: { organizationId, arquivadoEm: null, status: 'ATIVO' } }),
+      this.prisma.partner.count({ where: { organizationId, arquivadoEm: null, status: 'INATIVO' } }),
+      this.prisma.partner.count({ where: { organizationId, arquivadoEm: null, status: 'EM_CADASTRAMENTO' } }),
     ])
     return { total, ativo, inativo, emCadastramento: emCad }
   }
@@ -589,6 +631,7 @@ export class PartnersService {
       extras.push(buildWhere(organizationId, undefined, colFilters, 'AND', [...colJson, ...colCustom]))
     }
     if (dto.status) extras.push({ status: dto.status })
+    extras.push(filtroDeArquivados(dto.mostrarArquivados)) // L-04: "Mostrar arquivados"
     const where = extras.length ? { AND: [base, ...extras] } : base
     const stats = await this.computeStats(organizationId)
 

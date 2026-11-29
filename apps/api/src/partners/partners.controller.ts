@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Delete, Param, Body, Headers } from '@nestjs/common'
+import { Controller, Get, Post, Patch, Param, Body, Headers, UseGuards } from '@nestjs/common'
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger'
 import { PartnersService } from './partners.service'
 import { CreatePartnerDto } from './dto/create-partner.dto'
@@ -8,6 +8,8 @@ import { CurrentOrg } from '../auth/current-org.decorator'
 import { CurrentUser, CurrentUserData } from '../auth/current-user.decorator'
 import { ConferenciaTelaService } from '../screens/conferencia-tela.service'
 import { ScreensService } from '../screens/screens.service'
+import { Roles } from '../auth/roles.decorator'
+import { RolesGuard } from '../auth/roles.guard'
 
 @ApiTags('partners')
 @ApiBearerAuth()
@@ -82,9 +84,21 @@ export class PartnersController {
     return salvo
   }
 
-  @Delete(':id')
-  @ApiOperation({ summary: 'Remove parceiro' })
-  remove(@Param('id') id: string, @CurrentOrg() organizationId: string) {
-    return this.partnersService.remove(id, organizationId)
+  /* "Excluir" virou "Arquivar" (L-04, decisão do PO de 29/11/2026): nada é apagado. Arquivar
+     e restaurar são do administrador. */
+  @Post(':id/arquivar')
+  @Roles('admin')
+  @UseGuards(RolesGuard)
+  @ApiOperation({ summary: 'Arquiva o parceiro (some das listas; nada é apagado) — admin' })
+  arquivar(@Param('id') id: string, @Body() body: { motivo?: string }, @CurrentOrg() organizationId: string, @CurrentUser() actor: CurrentUserData) {
+    return this.partnersService.arquivar(id, organizationId, { nome: actor.name ?? actor.email ?? 'Usuário do sistema', id: actor.sub }, body?.motivo)
+  }
+
+  @Post(':id/restaurar')
+  @Roles('admin')
+  @UseGuards(RolesGuard)
+  @ApiOperation({ summary: 'Restaura o parceiro arquivado — admin' })
+  restaurar(@Param('id') id: string, @CurrentOrg() organizationId: string, @CurrentUser() actor: CurrentUserData) {
+    return this.partnersService.restaurar(id, organizationId, { nome: actor.name ?? actor.email ?? 'Usuário do sistema', id: actor.sub })
   }
 }

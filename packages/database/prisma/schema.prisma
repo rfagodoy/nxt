@@ -139,6 +139,12 @@ model ProcessDefinition {
   kind           String   @default("CONTRATO") // CONTRATO | ADITIVO | DISTRATO (encerramento) — obrigatório (PO, 07/11/2026). PARCEIRO é legado: só em definições antigas, não é mais aceito ao gravar. Filtra onde o workflow aparece em "Novo processo"
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
+  // Exclusão lógica (L-04, decisão do PO de 29/11/2026): "Excluir" virou "Arquivar". Nada é
+  // apagado pela aplicação; o arquivado some das listas e só o admin restaura.
+  arquivadoEm    DateTime?
+  arquivadoPor   String? // nome de quem arquivou (snapshot)
+  arquivadoPorId String? // id estável de quem arquivou (sem FK, como a trilha)
+  statusAntesDeArquivar String? // para onde o workflow volta ao ser restaurado (status = ARCHIVED enquanto arquivado)
 
   organization Organization      @relation(fields: [organizationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   instances    ProcessInstance[]
@@ -401,6 +407,11 @@ model Partner {
   socios         String   @default("[]") @db.NVarChar(Max) // [JSON]
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
+  // Exclusão lógica (L-04, decisão do PO de 29/11/2026): "Excluir" virou "Arquivar". Nada é
+  // apagado pela aplicação; o arquivado some das listas e só o admin restaura.
+  arquivadoEm    DateTime?
+  arquivadoPor   String? // nome de quem arquivou (snapshot)
+  arquivadoPorId String? // id estável de quem arquivou (sem FK, como a trilha)
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
@@ -408,6 +419,7 @@ model Partner {
   // criado na migração 20261130040003 — o Prisma não descreve índice filtrado no schema.
   @@index([organizationId])
   @@index([organizationId, createdAt])
+  @@index([organizationId, arquivadoEm])
   @@map("partners")
 }
 
@@ -489,6 +501,11 @@ model Contract {
   reajustesRealizados String   @default("[]") @db.NVarChar(Max) // [JSON] reajustes efetivamente aplicados: [{ id, reajusteId, competencia, indiceSnapshot, percentual, valorAnterior, valorNovo, dataAplicacao, observacao, user, createdAt }]
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
+  // Exclusão lógica (L-04, decisão do PO de 29/11/2026): "Excluir" virou "Arquivar". Nada é
+  // apagado pela aplicação; o arquivado some das listas e só o admin restaura.
+  arquivadoEm    DateTime?
+  arquivadoPor   String? // nome de quem arquivou (snapshot)
+  arquivadoPorId String? // id estável de quem arquivou (sem FK, como a trilha)
 
   notifications Notification[]
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -497,6 +514,7 @@ model Contract {
   // criado na migração 20261130040003 — o Prisma não descreve índice filtrado no schema.
   @@index([organizationId])
   @@index([organizationId, createdAt])
+  @@index([organizationId, arquivadoEm])
   @@map("contracts")
 }
 

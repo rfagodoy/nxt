@@ -81,7 +81,7 @@ export class RegrasDeInicio {
 
   /** "Qual contrato?" de quem tem regra por stakeholder: só os contratos em que a pessoa se qualifica. */
   async contratosPermitidos(organizationId: string, actor: CurrentUserData | undefined, proc: { formSchema: unknown; kind?: string | null }) {
-    const todos = await this.prisma.contract.findMany({ where: { organizationId }, orderBy: { updatedAt: 'desc' } })
+    const todos = await this.prisma.contract.findMany({ where: { organizationId, arquivadoEm: null }, orderBy: { updatedAt: 'desc' } }) // arquivado não inicia processo (L-04)
     const vivos = todos.filter((c) => !isContratoEncerrado(c.situacao))
     const linha = (c: (typeof todos)[number]) => ({
       id: c.id, numero: c.numero, titulo: c.titulo, situacao: c.situacao,

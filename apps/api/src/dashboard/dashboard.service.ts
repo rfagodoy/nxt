@@ -66,7 +66,7 @@ export class DashboardService {
       orgUsers,
     ] = await Promise.all([
       this.prisma.contract.findMany({
-        where:  { organizationId },
+        where:  { organizationId, arquivadoEm: null }, /* arquivado (L-04) fica de fora */
         select: {
           id: true, numero: true, titulo: true, situacao: true,
           inicioVigencia: true, terminoVigencia: true, prazoIndeterminado: true, valorTotal: true, createdAt: true,
@@ -78,7 +78,7 @@ export class DashboardService {
         },
       }),
       this.prisma.partner.findMany({
-        where:  { organizationId },
+        where:  { organizationId, arquivadoEm: null },
         select: { id: true, status: true, createdAt: true },
       }),
       this.prisma.processDefinition.count({ where: { organizationId } }),
