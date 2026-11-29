@@ -17,6 +17,8 @@ import { reconcileNative } from '@/lib/screen-native-structure'
 import type { Screen } from '@/lib/screen-types'
 import { isDocumentoValido } from '@/lib/doc-validation'
 import { estaOculto } from '@/lib/dados-pessoais'
+import { useSession } from '@/lib/session-context'
+import { DadosDoTitular } from './dados-do-titular'
 import { PartnerSectionBody } from './partner-screen-body'
 import {
   usePartnerForm, newPCon, newPEnd, newPBan, CategoryTabs,
@@ -236,6 +238,10 @@ export function PartnerDetailView({ partner, onSaved, onDirtyChange, screen, rea
   const [saving,       setSaving]       = useState(false)
   const [saveError,    setSaveError]    = useState<string | null>(null)
   const [audit, setAudit]               = useState<AuditEntry[]>([])
+  /* LGPD (P-08): atendimento ao titular, só para o admin */
+  const { data: sessao } = useSession()
+  const ehAdmin = sessao?.user.role === 'admin'
+  const [showTitular, setShowTitular]   = useState(false)
   const fetchAudit = useCallback(async () => {
     try {
       const res = await apiFetch(`/api/partners/${partner.id}/audit`)
@@ -439,6 +445,12 @@ export function PartnerDetailView({ partner, onSaved, onDirtyChange, screen, rea
           </div>
         </div>
         <div className="flex items-center gap-2 shrink-0">
+          {ehAdmin && (
+            <button type="button" onClick={() => setShowTitular(true)}
+              className="inline-flex items-center h-7 rounded-md border px-3 text-xs font-medium hover:bg-muted transition-colors">
+              Dados do titular
+            </button>
+          )}
           {!readOnly && !showMotivo && <SaveStatus dirty={dirty} saving={saving} justSaved={justSaved} className="mr-1" />}
           {readOnly && (
             <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
@@ -502,6 +514,12 @@ export function PartnerDetailView({ partner, onSaved, onDirtyChange, screen, rea
         <AvisoCamposFaltantes itens={faltantes} acao={tentativa} rotuloSecao={rotuloSecao} onIrParaSecao={setTab} />
       )}
       {saveError && <p role="alert" className="text-xs text-destructive">{saveError}</p>}
+
+      {showTitular && (
+        <DadosDoTitular partnerId={partner.id} nome={v.razaoSocial.trim() || 'Parceiro'}
+          onClose={() => setShowTitular(false)}
+          onAnonimizado={() => { setShowTitular(false); void fetchAudit(); onSaved() }} />
+      )}
 
       {partner.dadosPessoaisOcultos && (
         <div role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">

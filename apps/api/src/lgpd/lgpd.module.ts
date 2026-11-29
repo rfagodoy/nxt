@@ -6,13 +6,14 @@ import { LgpdUsuariosService } from './lgpd-usuarios.service'
 import { LgpdController } from './lgpd.controller'
 import { RetencaoService } from './retencao.service'
 import { RetencaoAgendadorService } from './retencao-agendador.service'
+import { TitularService } from './titular.service'
 
 /** LGPD (Etapa 6): permissão de dados pessoais, registro, retenção e titular. Global
  *  para os módulos de cadastro perguntarem "pode ver?" sem importar nada. */
 @Global()
 @Module({
   controllers: [LgpdController],
-  providers: [PermissaoDadosPessoaisService, RegistroLgpdService, LgpdUsuariosService, RetencaoService, RetencaoAgendadorService, PrismaService],
+  providers: [PermissaoDadosPessoaisService, RegistroLgpdService, LgpdUsuariosService, RetencaoService, RetencaoAgendadorService, TitularService, PrismaService],
   exports: [PermissaoDadosPessoaisService, RegistroLgpdService],
 })
 export class LgpdModule {}

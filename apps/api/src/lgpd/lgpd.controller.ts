@@ -9,6 +9,8 @@ import { RegistroLgpdService, type AutorLgpd } from './registro-lgpd.service'
 import { PermissaoDadosPessoaisDto } from './dto/permissao.dto'
 import { PrazosRetencaoDto } from './dto/retencao.dto'
 import { RetencaoService } from './retencao.service'
+import { TitularService } from './titular.service'
+import { PedidoTitularDto } from './dto/pedido-titular.dto'
 
 const autorDe = (a: CurrentUserData): AutorLgpd => ({ id: a.sub, nome: a.name })
 
@@ -26,6 +28,7 @@ export class LgpdController {
     private readonly usuarios: LgpdUsuariosService,
     private readonly registro: RegistroLgpdService,
     private readonly retencao: RetencaoService,
+    private readonly titular: TitularService,
   ) {}
 
   @Patch('usuarios/:id/dados-pessoais')
@@ -64,5 +67,28 @@ export class LgpdController {
   @ApiOperation({ summary: 'Roda a retenção agora (o mesmo que a rotina diária faz)' })
   executarRetencao(@CurrentOrg() organizationId: string, @CurrentUser() actor: CurrentUserData) {
     return this.retencao.executar(organizationId, autorDe(actor))
+  }
+
+  /* ── titular (P-08) ── */
+
+  @Post('titular/parceiros/:id/exportacao')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Exporta tudo o que o sistema guarda sobre o parceiro (com registro do pedido)' })
+  exportarTitular(@CurrentOrg() organizationId: string, @Param('id') id: string, @Body() dto: PedidoTitularDto, @CurrentUser() actor: CurrentUserData) {
+    return this.titular.exportar(organizationId, id, dto, autorDe(actor))
+  }
+
+  @Post('titular/parceiros/:id/correcao')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Registra um pedido de correção do titular (a correção é a edição do cadastro)' })
+  corrigirTitular(@CurrentOrg() organizationId: string, @Param('id') id: string, @Body() dto: PedidoTitularDto, @CurrentUser() actor: CurrentUserData) {
+    return this.titular.registrarCorrecao(organizationId, id, dto, autorDe(actor))
+  }
+
+  @Post('titular/parceiros/:id/anonimizacao')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Elimina (anonimiza) os dados pessoais do parceiro, se não houver contrato em andamento' })
+  anonimizarTitular(@CurrentOrg() organizationId: string, @Param('id') id: string, @Body() dto: PedidoTitularDto, @CurrentUser() actor: CurrentUserData) {
+    return this.titular.anonimizar(organizationId, id, dto, autorDe(actor))
   }
 }
