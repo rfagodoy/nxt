@@ -20,12 +20,16 @@
     "check:versao": "node tools/check-versao.mjs",
     "test:tools": "node --test \"tools/test/*.test.mjs\"",
     "check:bundle-web": "node tools/check-bundle-web.mjs",
-    "pacote": "node tools/montar-pacote.mjs"
+    "pacote": "node tools/montar-pacote.mjs",
+    "e2e": "playwright test -c e2e"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.0",
+    "@playwright/test": "^1.65.0",
+    "@vitest/coverage-v8": "^4.1.11",
+    "prettier": "^3.4.2",
     "turbo": "^2.3.3",
-    "typescript": "^5.7.3",
-    "prettier": "^3.4.2"
+    "typescript": "^5.7.3"
   },
   "overrides": {
     "sharp": "^0.35.5",
