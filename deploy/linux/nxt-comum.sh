@@ -32,7 +32,7 @@ comparar_versao() {
 versao_da_pasta() {
   local pkg="$1/package.json"
   [[ -f "$pkg" ]] || return 0
-  sed -n 's/^[[:space:]]*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$pkg" | head -1
+  sed -n 's/^.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$pkg" | head -1
 }
 
 # ── Arquivos .env ──────────────────────────────────────────────────────────────
@@ -188,4 +188,51 @@ não sobrevive à perda dela. Passe --backup-copia-para /mnt/nas/nxt (montado no
 pelo fstab) ou, só em homologação/teste, confirme com --sem-copia-externa.
 MSG
   return 2
+}
+
+# ── Instalação e atualização (B-08, D-09) ──────────────────────────────────────
+
+# Imprime os problemas da pasta de origem (nada = serve). Aceita a pasta construída e a
+# do PACOTE de produção (mesmo layout). O Prisma CLI é exigido porque a migração roda
+# com ele, local: sem ele o `npx` iria buscar na internet.
+validar_origem() {
+  local p="$1" v
+  [[ -d "$p/apps/api/dist" ]] || echo "sem build da API ($p/apps/api/dist): rode 'npm run build' ou use o pacote de produção"
+  [[ -d "$p/apps/web/.next" ]] || echo "sem build do web ($p/apps/web/.next): rode 'npm run build' ou use o pacote de produção"
+  v="$(versao_da_pasta "$p")"
+  { [[ -n "$v" ]] && comparar_versao "$v" 0.0.0 >/dev/null 2>&1; } || echo "sem versão válida no $p/package.json"
+  [[ -f "$p/node_modules/prisma/build/index.js" ]] || echo "sem o Prisma CLI ($p/node_modules/prisma): o pacote precisa trazê-lo para aplicar as migrações sem internet"
+  return 0
+}
+
+# Código HTTP de uma URL, sem seguir redirecionamento ("000" se não conectou).
+curl_codigo() { curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$1" 2>/dev/null || true; }
+
+# aguardar_resposta URL SEGUNDOS — repete até 2xx/3xx ou estourar o prazo. CURL e
+# INTERVALO são injetáveis (teste).
+aguardar_resposta() {
+  local url="$1" segundos="$2" consultar="${CURL:-curl_codigo}" intervalo="${INTERVALO:-3}" codigo limite
+  limite=$(( $(date +%s) + segundos ))
+  while :; do
+    codigo="$("$consultar" "$url")"
+    [[ "$codigo" =~ ^[23][0-9][0-9]$ ]] && return 0
+    (( $(date +%s) >= limite )) && return 1
+    sleep "$intervalo"
+  done
+}
+
+# Separa a saída do seed (stdin): a senha gerada do administrador vem uma única vez,
+# entre linhas de "====". separar_senha_do_seed bloco|resto imprime a parte pedida. O
+# instalador guarda o bloco só numa variável, para repeti-lo no fim — nunca em arquivo.
+separar_senha_do_seed() {
+  awk -v parte="$1" '
+    { linhas[NR] = $0 }
+    /^[[:space:]]*====+[[:space:]]*$/ && !fechado { if (dentro) { dentro = 0; fechado = 1; fim = NR } else { dentro = 1; ini = NR } }
+    END {
+      if (!fechado) { ini = 0; fim = -1 }
+      for (i = 1; i <= NR; i++) {
+        no_bloco = (i >= ini && i <= fim)
+        if ((parte == "bloco" && no_bloco) || (parte == "resto" && !no_bloco)) print linhas[i]
+      }
+    }'
 }

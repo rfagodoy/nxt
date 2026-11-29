@@ -344,3 +344,74 @@ function Decidir-CopiaExterna([string]$parametro, [string]$guardado, [bool]$semC
   if ($semCopia -or $semCopiaGuardado -eq 'sim') { return @{ CopiaPara = ''; SemCopia = $true } }
   throw $MENSAGEM_COPIA_OBRIGATORIA
 }
+
+# ── Instalação e atualização (B-08, D-09) ──────────────────────────────────────
+
+# Problemas da pasta de origem (vazio = serve). Aceita a pasta construída (npm run
+# build) e a pasta do PACOTE de produção (mesmo layout, só dependências de produção).
+# O Prisma CLI é exigido porque a migração roda com ele, local: sem ele o `npx` iria
+# buscar na internet — e servidor de cliente costuma não ter saída.
+function Validar-Origem([string]$pasta) {
+  $problemas = @()
+  if (-not (Test-Path (Join-Path $pasta 'apps\api\dist'))) { $problemas += "sem build da API ($pasta\apps\api\dist): rode 'npm run build' ou use o pacote de produção" }
+  if (-not (Test-Path (Join-Path $pasta 'apps\web\.next'))) { $problemas += "sem build do web ($pasta\apps\web\.next): rode 'npm run build' ou use o pacote de produção" }
+  $v = Ler-VersaoDaPasta $pasta
+  $versaoOk = $false
+  if ($v) { try { Converter-Versao $v | Out-Null; $versaoOk = $true } catch { } }
+  if (-not $versaoOk) { $problemas += "sem versão válida no $pasta\package.json" }
+  if (-not (Test-Path (Join-Path $pasta 'node_modules\prisma\build\index.js'))) { $problemas += "sem o Prisma CLI ($pasta\node_modules\prisma): o pacote precisa trazê-lo para aplicar as migrações sem internet" }
+  return $problemas
+}
+
+# Código HTTP de uma URL, sem seguir redirecionamento (a página inicial do web
+# redireciona para o login, e isso já prova que ele está de pé). Lança se não conectar.
+function Consultar-Http([string]$url) {
+  $req = [Net.HttpWebRequest]::Create($url)
+  $req.AllowAutoRedirect = $false
+  $req.Timeout = 5000
+  try {
+    $resp = $req.GetResponse()
+    $codigo = [int]$resp.StatusCode
+    $resp.Close()
+    return $codigo
+  } catch [Net.WebException] {
+    if ($_.Exception.Response) { $codigo = [int]$_.Exception.Response.StatusCode; $_.Exception.Response.Close(); return $codigo }
+    throw
+  }
+}
+
+# Repete a consulta até responder 2xx/3xx ou estourar o prazo. Erro de conexão conta
+# como "ainda não subiu". $Consultar é injetável para o teste.
+function Aguardar-Resposta([string]$url, [int]$segundos, [scriptblock]$Consultar, [int]$Intervalo = 3) {
+  if (-not $Consultar) { $Consultar = { param($u) Consultar-Http $u } }
+  $limite = (Get-Date).AddSeconds($segundos)
+  do {
+    try {
+      $codigo = [int](& $Consultar $url)
+      if ($codigo -ge 200 -and $codigo -lt 400) { return $true }
+    } catch { }
+    if ((Get-Date) -ge $limite) { break }
+    if ($Intervalo -gt 0) { Start-Sleep -Seconds $Intervalo }
+  } while ((Get-Date) -lt $limite)
+  return $false
+}
+
+# Separa a saída do seed: a senha gerada do administrador vem uma única vez, entre
+# linhas de "====" (packages/database/prisma/seed.mjs, quando ADMIN_PASSWORD falta).
+# O instalador mostra o resto na hora e guarda o bloco só na memória, para repeti-lo no
+# fim da instalação — nunca em log nem em arquivo. Devolve @{ Bloco; Resto }.
+function Separar-SenhaDoSeed([string[]]$linhas) {
+  $bloco = @(); $resto = @(); $dentro = $false; $fechado = $false
+  foreach ($l in $linhas) {
+    $marca = ($l -match '^s*={4,}s*$')
+    if (-not $fechado -and $marca) {
+      $bloco += $l
+      if ($dentro) { $dentro = $false; $fechado = $true } else { $dentro = $true }
+      continue
+    }
+    if ($dentro) { $bloco += $l } else { $resto += $l }
+  }
+  # Bloco sem fechamento: não é o formato esperado; tudo volta para a saída normal.
+  if ($dentro) { return @{ Bloco = @(); Resto = @($linhas) } }
+  return @{ Bloco = $bloco; Resto = $resto }
+}

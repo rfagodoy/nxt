@@ -165,6 +165,48 @@ deve 'dispensa guardada continua valendo' t_copia_dispensa_guardada
 deve 'destino informado anula a dispensa guardada' t_copia_anula_dispensa
 nao_deve 'sem destino e sem dispensa: recusa' t_copia_recusa
 
+echo 'validar_origem'
+t_origem_vazia() { [[ "$(validar_origem "$TMP_TESTES/vazia" | wc -l)" -eq 4 ]]; }
+t_origem_ok() {
+  local p="$TMP_TESTES/origem"
+  mkdir -p "$p/apps/api/dist" "$p/apps/web/.next" "$p/node_modules/prisma/build"
+  : > "$p/node_modules/prisma/build/index.js"
+  printf '{ "version": "3.0.0" }\n' > "$p/package.json"
+  [[ -z "$(validar_origem "$p")" ]]
+}
+mkdir -p "$TMP_TESTES/vazia"
+deve 'pasta vazia: aponta os quatro problemas' t_origem_vazia
+deve 'pasta construída ou pacote com o mínimo: nenhum problema' t_origem_ok
+
+echo 'aguardar_resposta'
+curl_falso() { # imprime o próximo código da fila em $TMP_TESTES/fila
+  local c; c="$(head -1 "$TMP_TESTES/fila")"; sed -i '1d' "$TMP_TESTES/fila"; printf '%s' "${c:-000}"
+}
+t_espera() { printf '503\n000\n200\n' > "$TMP_TESTES/fila"; CURL=curl_falso INTERVALO=0 aguardar_resposta http://x 10; }
+t_desiste() { printf '503\n503\n503\n503\n' > "$TMP_TESTES/fila"; CURL=curl_falso INTERVALO=1 aguardar_resposta http://x 1; }
+deve 'espera até responder 2xx (000 = sem conexão ainda)' t_espera
+nao_deve 'desiste quando o prazo estoura' t_desiste
+
+echo 'separar_senha_do_seed'
+SAIDA_SEED=$'Organização provisionada
+====================
+Senha inicial: Xy7-segredo
+Troque no primeiro acesso.
+====================
+Admin provisionado'
+t_seed_bloco() { local b; b="$(printf '%s
+' "$SAIDA_SEED" | separar_senha_do_seed bloco)"; [[ "$b" == *Xy7-segredo* && "$(printf '%s
+' "$b" | wc -l)" -eq 4 ]]; }
+t_seed_resto() { local r; r="$(printf '%s
+' "$SAIDA_SEED" | separar_senha_do_seed resto)"; [[ "$r" != *Xy7-segredo* && "$(printf '%s
+' "$r" | wc -l)" -eq 2 ]]; }
+t_seed_aberto() { [[ "$(printf '====
+x
+' | separar_senha_do_seed resto | wc -l)" -eq 2 ]]; }
+deve 'a senha fica só no bloco' t_seed_bloco
+deve 'o resto não tem a senha' t_seed_resto
+deve 'bloco sem fechamento: nada é escondido' t_seed_aberto
+
 echo 'units do systemd'
 UNITS="$AQUI/.."
 t_unit_web_host() { grep -q '^ExecStart=/usr/bin/npm run start -- -H 127.0.0.1$' "$UNITS/nxt-web.service"; }

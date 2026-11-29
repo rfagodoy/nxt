@@ -211,6 +211,39 @@ Deve 'dispensa guardada continua valendo' { (Decidir-CopiaExterna '' '' $false '
 Deve 'destino informado anula a dispensa guardada' { $d = Decidir-CopiaExterna '\\a' '' $false 'sim'; $d.CopiaPara -eq '\\a' -and -not $d.SemCopia }
 DeveLancar 'sem destino e sem dispensa: recusa (produção exige cópia fora)' { Decidir-CopiaExterna '' '' $false }
 
+Write-Host 'Validar-Origem'
+Deve 'pasta vazia: aponta os quatro problemas' { @(Validar-Origem (Nova-PastaTemporaria)).Count -eq 4 }
+Deve 'pasta construída ou pacote com o mínimo: nenhum problema' {
+  $p = Nova-PastaTemporaria
+  foreach ($d in @('apps\api\dist', 'apps\web\.next', 'node_modules\prisma\build')) { New-Item -ItemType Directory -Path (Join-Path $p $d) -Force | Out-Null }
+  Set-Content -Path (Join-Path $p 'node_modules\prisma\build\index.js') -Value '' -Encoding ASCII
+  Set-Content -Path (Join-Path $p 'package.json') -Value '{ "version": "3.0.0" }' -Encoding ASCII
+  @(Validar-Origem $p).Count -eq 0
+}
+
+Write-Host 'Aguardar-Resposta'
+Deve 'espera até responder 2xx' {
+  $script:respostas = @(503, 503, 200)
+  $script:i = 0
+  Aguardar-Resposta 'http://x' 10 { param($u) $r = $script:respostas[$script:i]; $script:i++; $r } -Intervalo 0
+}
+Deve 'desiste quando o prazo estoura' {
+  -not (Aguardar-Resposta 'http://x' 1 { param($u) 503 } -Intervalo 1)
+}
+Deve 'erro de conexão conta como "ainda não"' {
+  $script:j = 0
+  Aguardar-Resposta 'http://x' 10 { param($u) $script:j++; if ($script:j -lt 2) { throw 'recusada' }; 204 } -Intervalo 0
+}
+
+Write-Host 'Separar-SenhaDoSeed'
+$saidaSeed = @('Organização provisionada: org_nxt', '====================', 'Senha inicial do administrador: Xy7-segredo', 'Troque no primeiro acesso.', '====================', 'Admin provisionado: ti@x.com.br')
+Deve 'a senha fica só no bloco' {
+  $r = Separar-SenhaDoSeed $saidaSeed
+  $r.Bloco.Count -eq 4 -and ($r.Bloco -join ' ') -like '*Xy7-segredo*' -and -not (($r.Resto -join ' ') -like '*Xy7-segredo*') -and $r.Resto.Count -eq 2
+}
+Deve 'sem bloco (senha passada pelo instalador): tudo é resto' { $r = Separar-SenhaDoSeed @('a', 'b'); $r.Bloco.Count -eq 0 -and $r.Resto.Count -eq 2 }
+Deve 'bloco sem fechamento: nada é escondido' { $r = Separar-SenhaDoSeed @('====', 'x'); $r.Bloco.Count -eq 0 -and $r.Resto.Count -eq 2 }
+
 Write-Host ''
 if ($script:falhas -gt 0) {
   Write-Host "REPROVADO: $($script:falhas) de $($script:total) teste(s)" -ForegroundColor Red
