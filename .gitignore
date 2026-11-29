@@ -16,10 +16,21 @@ out
 uploads
 apps/api/uploads
 
-# Environment
+# Environment (S-40b): todo arquivo de segredo fica fora; só o exemplo entra.
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+
+# Pacote de produção montado por tools/montar-pacote.mjs (vai como artefato do CI)
+pacote
+
+# Registros dos roteiros de dados (ids do que criaram, para apagar só isso)
+.nxt-roteiros
+
+# Playwright
+e2e/relatorio
+e2e/resultados
+e2e/.sessao
 
 # Logs
 *.log
