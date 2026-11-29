@@ -194,10 +194,28 @@ jobs:
           # todos os roteiros saem do mesmo IP: sem isto, o limite de login por IP (20/min)
           # recusaria os roteiros seguintes com 429
           AUTH_IP_MAX: "1000"
+          # S-08: os roteiros usam o admin do seed, sem aplicativo autenticador. O segundo
+          # fator obrigatório tem API própria abaixo (porta 3002) e roteiro próprio.
+          AUTH_MFA_ADMIN_OBRIGATORIO: "false"
         run: |
           nohup node dist/apps/api/src/main > "$RUNNER_TEMP/api.log" 2>&1 &
           for i in $(seq 1 60); do curl -sf http://localhost:3001/api/health && exit 0; sleep 2; done
           cat "$RUNNER_TEMP/api.log"; exit 1
+
+      # S-08: a mesma API, com o segundo fator obrigatório para admin (o padrão), para o
+      # roteiro do segundo fator.
+      - name: Subir a API com o segundo fator obrigatório (porta 3002)
+        working-directory: apps/api
+        env:
+          PORT: "3002"
+          WEB_URL: http://localhost:3000
+          STORAGE_DRIVER: local
+          STORAGE_DIR: ${{ runner.temp }}/storage
+          AUTH_IP_MAX: "1000"
+        run: |
+          nohup node dist/apps/api/src/main > "$RUNNER_TEMP/api-mfa.log" 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:3002/api/health && exit 0; sleep 2; done
+          cat "$RUNNER_TEMP/api-mfa.log"; exit 1
 
       - name: Preparar o admin (troca da senha provisória)
         env:
@@ -219,6 +237,10 @@ jobs:
         run: node tools/smoke/smoke-import.mjs
       - name: Roteiro — recuperação de senha
         run: node tools/smoke/smoke-reset-senha.mjs
+      - name: Roteiro — segundo fator (obrigatório para admin)
+        env:
+          SMOKE_API: http://localhost:3002
+        run: node tools/smoke/smoke-segundo-fator.mjs
       - name: Roteiro — alertas de contrato
         run: node tools/smoke/smoke-alertas-contrato.mjs
       - name: Roteiro — escala (300 contratos)
@@ -231,7 +253,7 @@ jobs:
 
       - name: Log da API
         if: failure()
-        run: cat "$RUNNER_TEMP/api.log" || true
+        run: cat "$RUNNER_TEMP/api.log" "$RUNNER_TEMP/api-mfa.log" || true
 
   # D-06/D-12/R-05: pacote de produção (Linux) montado de um clone limpo, provado de
   # pé contra um SQL Server novo e publicado como artefato com o SHA-256 ao lado.
@@ -376,8 +398,12 @@ jobs:
           WEB_URL: http://localhost:3000
           STORAGE_DRIVER: local
           STORAGE_DIR: ${{ runner.temp }}/storage
+        # S-08: o E2E entra com o admin do seed, sem aplicativo autenticador. A API não aceita
+        # AUTH_MFA_ADMIN_OBRIGATORIO=false em produção, então ELA roda com NODE_ENV=test; o
+        # web continua em produção. O login em dois passos tem spec próprio
+        # (e2e/segundo-fator.spec.ts) e o obrigatório, roteiro próprio no job banco.
         run: |
-          (cd apps/api && PORT=3001 nohup node dist/apps/api/src/main > "$RUNNER_TEMP/api.log" 2>&1 &)
+          (cd apps/api && NODE_ENV=test AUTH_MFA_ADMIN_OBRIGATORIO=false PORT=3001 nohup node dist/apps/api/src/main > "$RUNNER_TEMP/api.log" 2>&1 &)
           (cd apps/web && PORT=3000 nohup npx next start -p 3000 > "$RUNNER_TEMP/web.log" 2>&1 &)
           for i in $(seq 1 60); do curl -sf http://localhost:3001/api/health >/dev/null && curl -sf -o /dev/null http://localhost:3000/sign-in && exit 0; sleep 2; done
           tail -50 "$RUNNER_TEMP/api.log" "$RUNNER_TEMP/web.log"; exit 1

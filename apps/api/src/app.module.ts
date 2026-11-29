@@ -6,6 +6,7 @@ import { AuthModule } from './auth/auth.module'
 import { JwtAuthGuard } from './auth/jwt-auth.guard'
 import { RolesGuard } from './auth/roles.guard'
 import { TrocaDeSenhaGuard } from './auth/troca-de-senha.guard'
+import { SegundoFatorGuard } from './auth/segundo-fator/segundo-fator.guard'
 import { HealthController } from './health/health.controller'
 import { DiagnosticoService } from './health/diagnostico.service'
 import { PrismaService } from './prisma.service'
@@ -83,6 +84,8 @@ const throttleLimit = Number(process.env.THROTTLE_LIMIT ?? 300)
     { provide: APP_GUARD, useClass: RolesGuard },
     // Senha provisória: só deixa trocar a senha (auth/troca-de-senha.guard.ts).
     { provide: APP_GUARD, useClass: TrocaDeSenhaGuard },
+    // Admin sem segundo fator: só o cadastra (auth/segundo-fator/segundo-fator.guard.ts, S-08).
+    { provide: APP_GUARD, useClass: SegundoFatorGuard },
     // Tempo real: toda gravação bem-sucedida avisa os navegadores da organização.
     { provide: APP_INTERCEPTOR, useClass: RealtimeInterceptor },
     DiagnosticoService,

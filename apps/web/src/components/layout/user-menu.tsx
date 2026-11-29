@@ -10,7 +10,15 @@
    com nome cortado. */
 
 import { useEffect, useRef, useState } from 'react'
-import { Check, ChevronDown, ChevronRight, KeyRound, LogOut, Palette } from 'lucide-react'
+import {
+  Check,
+  ChevronDown,
+  ChevronRight,
+  KeyRound,
+  LogOut,
+  Palette,
+  ShieldCheck,
+} from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useSession, logout } from '@/lib/session-context'
 import { DENSIDADES, useDensidade, type Densidade } from '@/lib/densidade'
@@ -19,6 +27,7 @@ import { TEMAS, type Tema } from '@/lib/temas'
 import { useTema } from '@/lib/temas-provider'
 import { FloatingMenu } from '@/components/ui/floating-menu'
 import { ChangePasswordModal } from './change-password-modal'
+import { SegurancaDaContaModal } from './seguranca-da-conta-modal'
 
 /* Ícone = espaçamento entre as linhas (mais linhas = mais compacta). Forma, não cor. */
 const TRACOS: Record<Densidade, string> = {
@@ -61,6 +70,7 @@ export function UserMenu() {
   const [aberto, setAberto] = useState(false)
   const [temas, setTemas] = useState(false)
   const [senha, setSenha] = useState(false)
+  const [seguranca, setSeguranca] = useState(false)
   const [mounted, setMounted] = useState(false)
   const ancora = useRef<HTMLButtonElement>(null)
   const linhaDoTema = useRef<HTMLButtonElement>(null)
@@ -146,6 +156,20 @@ export function UserMenu() {
           >
             <KeyRound className={icone} aria-hidden />
             Alterar senha
+          </button>
+
+          {/* S-08: segundo fator da própria conta (opcional; obrigatório para admin) */}
+          <button
+            type="button"
+            role="menuitem"
+            className={item}
+            onClick={() => {
+              setAberto(false)
+              setSeguranca(true)
+            }}
+          >
+            <ShieldCheck className={icone} aria-hidden />
+            Segurança da conta
           </button>
 
           {/* preferências pessoais: valem para o usuário em todas as telas */}
@@ -292,6 +316,7 @@ export function UserMenu() {
       )}
 
       {senha && <ChangePasswordModal onClose={() => setSenha(false)} />}
+      {seguranca && <SegurancaDaContaModal onClose={() => setSeguranca(false)} />}
     </>
   )
 }

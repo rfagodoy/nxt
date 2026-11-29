@@ -34,22 +34,25 @@ export function catalogoEmMarkdown(rotas: RotaDaApi[]): string {
     '',
     '- Toda rota declara o acesso. A que não declara é recusada pelo servidor (403).',
     '- Toda rota não pública exige sessão válida, conferida no banco a cada requisição.',
-    '- Com senha provisória, só as rotas marcadas com "sim" na última coluna funcionam; as demais respondem 403 com `codigo: TROCA_DE_SENHA_OBRIGATORIA`.',
+    '- Com senha provisória, só as rotas marcadas com "sim" na coluna "Com senha provisória" funcionam; as demais respondem 403 com `codigo: TROCA_DE_SENHA_OBRIGATORIA`.',
+    '- Administrador que ainda não cadastrou o segundo fator (com `AUTH_MFA_ADMIN_OBRIGATORIO` ligada) só usa as rotas marcadas com "sim" na coluna "Admin sem segundo fator"; as demais respondem 403 com `codigo: SEGUNDO_FATOR_OBRIGATORIO`.',
     '- A organização sai sempre da sessão, nunca do pedido.',
     '',
     `Total: ${rotas.length} rotas.`,
   ]
+  const simOuNao = (v: boolean) => (v ? 'sim' : 'não')
   for (const controlador of [...porControlador.keys()].sort()) {
     linhas.push(
       '',
       `## ${controlador}`,
       '',
-      '| Verbo | Caminho | Acesso | Com senha provisória |',
-      '|---|---|---|---|',
+      '| Verbo | Caminho | Acesso | Com senha provisória | Admin sem segundo fator |',
+      '|---|---|---|---|---|',
     )
     for (const r of porControlador.get(controlador)!) {
+      const publica = r.acesso?.tipo === 'publica'
       linhas.push(
-        `| ${r.verbo} | \`${r.caminho}\` | ${acessoEmPortugues(r.acesso)} | ${r.senhaProvisoria || r.acesso?.tipo === 'publica' ? 'sim' : 'não'} |`,
+        `| ${r.verbo} | \`${r.caminho}\` | ${acessoEmPortugues(r.acesso)} | ${simOuNao(r.senhaProvisoria || publica)} | ${simOuNao(r.semSegundoFator || publica)} |`,
       )
     }
   }

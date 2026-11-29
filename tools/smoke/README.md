@@ -5,7 +5,7 @@ processo, delegar, cancelar, varrer prazos.
 
 **No CI** (job `banco`, todo PR, desde 29/11/2026 — B-07): SQL Server em contêiner, banco
 criado do zero, migrações duas vezes, `migrate diff`, seed, `seed-demo` e os roteiros que
-rodam sem intervenção: `smoke-import`, `smoke-reset-senha`, `smoke-alertas-contrato`,
+rodam sem intervenção: `smoke-import`, `smoke-reset-senha`, `smoke-segundo-fator`, `smoke-alertas-contrato`,
 `smoke-escala 300` e `smoke-rollback`. Os demais ficam manuais: `seed-notificacoes` e
 `smoke-auditoria-custom` estão desatualizados com o schema (Prisma recusa o `create`),
 `smoke-ativar-tipo` ainda cria workflow sem tipo (hoje obrigatório) e os que dependem do
@@ -50,6 +50,9 @@ node tools/smoke/run-with-env.mjs tools/smoke/smoke-escala.mjs 2000
 # 8) auditoria de campos personalizados  (11 verificações)
 node tools/smoke/run-with-env.mjs tools/smoke/smoke-auditoria-custom.mjs
 
+# 5b) segundo fator (S-08) — numa API com AUTH_MFA_ADMIN_OBRIGATORIO ligada (padrão)  (36 verificações)
+SMOKE_API=http://localhost:3002 node tools/smoke/run-with-env.mjs tools/smoke/smoke-segundo-fator.mjs
+
 # 9) PROVA DE SEGURANÇA por chamada direta: sem sessão, papel, outra organização,
 #    campo fora da lista branca, senha provisória, sessão derrubada  (42 verificações)
 node tools/smoke/run-with-env.mjs tools/smoke/provar-seguranca.mjs
@@ -65,6 +68,8 @@ O smoke 7 é o único que **cria milhares de registros**. Ele apaga o que criou 
 `ESCALA-TESTE`), mas leva alguns minutos e não deve rodar em base real. Medições com
 2000 contratos + 2000 parceiros (máquina de desenvolvimento, SQL Server em contêiner):
 listagem 1,3s · dashboard 260ms · relatório completo 263ms · import ~40ms por registro.
+
+Segundo fator (S-08): os roteiros e o E2E usam o admin do seed, sem aplicativo autenticador, e por isso rodam com a API em `AUTH_MFA_ADMIN_OBRIGATORIO=false` (aceito só fora de produção). O `smoke-segundo-fator` precisa do contrário — obrigação ligada —, então no CI ele usa uma segunda API na porta 3002. Ele cria um admin de prova (`smoke-mfa-<hora>@nxt-smoke.com.br`) e o apaga pelo id no fim.
 
 O smoke 5 cria e **remove** o próprio usuário de teste, e não envia e-mail: insere o
 token direto no banco, como o serviço faria. Mandar mensagem de verdade para um

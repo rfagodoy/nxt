@@ -13,7 +13,8 @@ import {
   ArrowUp,
   ArrowDown,
 } from 'lucide-react'
-import { apiFetch } from '@/lib/http'
+import { apiFetch, motivoDoErro } from '@/lib/http'
+import { ConfirmDialog, NoticeDialog } from '@/components/ui/confirm-dialog'
 import { MenuDeAcoes } from '@/components/list/menu-de-acoes'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -59,6 +60,8 @@ interface UserRow {
   createdAt: string
   /** LGPD (P-03): pode ver os dados pessoais de parceiros; o admin vê sempre */
   podeVerDadosPessoais?: boolean
+  /** S-08: desde quando tem segundo fator (nunca o segredo) */
+  segundoFatorAtivadoEm?: string | null
 }
 
 type ModalMode = 'create' | 'edit' | 'password' | null
@@ -135,6 +138,14 @@ const COLS: Col[] = [
         >
           {u.status === 'ATIVO' ? 'Ativo' : 'Inativo'}
         </span>
+        {u.segundoFatorAtivadoEm && (
+          <span
+            className={cn(SELO, 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400')}
+            title="Confirma a entrada com o código do aplicativo autenticador"
+          >
+            Segundo fator
+          </span>
+        )}
         {u.mustChangePassword && (
           <span
             className={cn(SELO, 'bg-amber-500/10 text-amber-700 dark:text-amber-400')}
@@ -185,6 +196,9 @@ export default function UsuariosPage() {
   const [target, setTarget] = useState<UserRow | null>(null)
   const [transfer, setTransfer] = useState<UserRow | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
+  /* S-08: redefinir o segundo fator de quem perdeu o celular */
+  const [redefinir, setRedefinir] = useState<UserRow | null>(null)
+  const [falha, setFalha] = useState<string | null>(null)
 
   const [search, setSearch] = useState('')
   const [sort, setSort] = useState<SortState | null>({ col: 'nome', dir: 'asc' })
@@ -251,6 +265,19 @@ export default function UsuariosPage() {
   function openPassword(u: UserRow) {
     setTarget(u)
     setModal('password')
+  }
+  async function redefinirSegundoFator(u: UserRow) {
+    const res = await apiFetch(`/api/users/${u.id}/segundo-fator/redefinir`, { method: 'POST' })
+    if (!res.ok) {
+      setFalha(await motivoDoErro(res, 'Não foi possível redefinir o segundo fator.'))
+      return
+    }
+    setAviso(
+      `Segundo fator de ${u.name} redefinido. No próximo acesso, a pessoa entra com a senha${
+        u.role === 'admin' ? ' e cadastra o aplicativo de novo' : ''
+      }.`,
+    )
+    void load()
   }
   function close(reload?: boolean) {
     setModal(null)
@@ -594,6 +621,12 @@ export default function UsuariosPage() {
                           rotulo={`Mais ações de ${u.name}`}
                           acoes={[
                             { rotulo: 'Redefinir senha', onClick: () => openPassword(u) },
+                            {
+                              rotulo: 'Redefinir segundo fator',
+                              onClick: () => setRedefinir(u),
+                              desabilitada: !u.segundoFatorAtivadoEm,
+                              motivo: 'não ativo',
+                            },
                             /* férias/afastamento/desligamento: o trabalho pendente precisa
                            de dono, senão o processo inteiro para junto com a pessoa */
                             {
@@ -623,6 +656,27 @@ export default function UsuariosPage() {
       {modal === 'create' && <UserFormModal onClose={close} />}
       {modal === 'edit' && target && <UserFormModal user={target} onClose={close} />}
       {modal === 'password' && target && <PasswordModal user={target} onClose={close} />}
+      <ConfirmDialog
+        open={!!redefinir}
+        title="Redefinir o segundo fator"
+        tone="danger"
+        confirmLabel="Redefinir"
+        description={
+          redefinir && (
+            <>
+              Use quando {redefinir.name} perdeu ou trocou o celular. O aplicativo e os códigos de
+              recuperação deixam de valer e as sessões abertas são encerradas. No próximo acesso, a
+              pessoa entra só com a senha
+              {redefinir.role === 'admin'
+                ? ' e, por ser administradora, precisa cadastrar o aplicativo de novo antes de usar o sistema.'
+                : '.'}
+            </>
+          )
+        }
+        onConfirm={() => (redefinir ? redefinirSegundoFator(redefinir) : undefined)}
+        onClose={() => setRedefinir(null)}
+      />
+      <NoticeDialog open={!!falha} message={falha} onClose={() => setFalha(null)} />
       {transfer && (
         <TransferTasksModal
           fromUserId={transfer.id}

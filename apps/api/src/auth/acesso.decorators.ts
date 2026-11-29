@@ -11,6 +11,7 @@ import { SetMetadata } from '@nestjs/common'
 
 export const AUTENTICADO_KEY = 'nxt:autenticado'
 export const SENHA_PROVISORIA_KEY = 'nxt:senha-provisoria'
+export const SEM_SEGUNDO_FATOR_KEY = 'nxt:sem-segundo-fator'
 
 /** Liberada para qualquer usuário autenticado da organização. */
 export const Autenticado = () => SetMetadata(AUTENTICADO_KEY, true)
@@ -18,3 +19,7 @@ export const Autenticado = () => SetMetadata(AUTENTICADO_KEY, true)
 /** Continua liberada enquanto o usuário tem senha provisória (troca obrigatória).
  *  Só a troca da própria senha e o `/auth/me` usam; todo o resto responde 403. */
 export const PermiteSenhaProvisoria = () => SetMetadata(SENHA_PROVISORIA_KEY, true)
+
+/** Continua liberada para o administrador que ainda não cadastrou o segundo fator (S-08).
+ *  Só o `/auth/me`, a troca da própria senha e o cadastro do segundo fator usam. */
+export const PermiteSemSegundoFator = () => SetMetadata(SEM_SEGUNDO_FATOR_KEY, true)

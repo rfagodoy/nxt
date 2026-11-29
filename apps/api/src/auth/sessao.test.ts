@@ -8,6 +8,7 @@ const estado: EstadoDaSessao = {
   papel: 'user',
   organizationId: 'org_a',
   trocarSenha: false,
+  segundoFatorAtivo: false,
 }
 const claims = { sv: 3, role: 'user', org_id: 'org_a' }
 const agora = new Date('2026-11-30T12:00:00Z')

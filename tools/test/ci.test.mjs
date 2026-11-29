@@ -55,6 +55,29 @@ test('banco: SQL Server do zero, migrações 2x e migrate diff', () => {
   assert.match(j, /smoke-rollback/)
 })
 
+test('banco: roteiro do segundo fator numa API com a obrigação ligada (S-08)', () => {
+  const j = jobs.banco
+  assert.match(j, /AUTH_MFA_ADMIN_OBRIGATORIO: "false"/, 'a API dos outros roteiros desliga')
+  assert.match(j, /smoke-segundo-fator\.mjs/)
+  const passo = j.slice(j.indexOf('Roteiro — segundo fator'))
+  assert.ok(passo.includes('SMOKE_API: http://localhost:3002'), 'o roteiro usa a API da porta 3002')
+  const api = j.slice(
+    j.indexOf('name: Subir a API com o segundo fator obrigatório'),
+    j.indexOf('Preparar o admin'),
+  )
+  assert.ok(api.includes('PORT: "3002"'), 'a API do roteiro sobe na 3002')
+  assert.doesNotMatch(
+    api,
+    /AUTH_MFA_ADMIN_OBRIGATORIO/,
+    'a API do roteiro fica com o padrão (true)',
+  )
+})
+
+test('e2e: a API roda com o segundo fator desligado, fora de produção (S-08)', () => {
+  const j = jobs.e2e
+  assert.match(j, /NODE_ENV=test AUTH_MFA_ADMIN_OBRIGATORIO=false PORT=3001/)
+})
+
 test('segredos: gitleaks no histórico inteiro, binário conferido', () => {
   const j = jobs.segredos
   assert.ok(j, 'job segredos ausente')

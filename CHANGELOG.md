@@ -15,6 +15,7 @@ A 3.0 leva o Nxt ao padrão de qualidade e segurança do sistema de referência 
 - **"Excluir" virou "Arquivar"** em contratos, parceiros e workflows. O administrador arquiva e pode restaurar; nada é apagado. As listas ganharam a chave "Mostrar arquivados". Um workflow ativo precisa ser inativado antes de arquivar e volta inativo ao ser restaurado.
 - **Senha nova para todos na primeira entrada** depois da atualização. Senha criada ou redefinida pelo administrador vale só para o primeiro acesso. Senhas comuns ou óbvias são recusadas.
 - **Dados pessoais de parceiros** (CPF, RG, nascimento, contatos, endereços, dados bancários e sócios) só aparecem para quem tem a permissão "ver dados pessoais"; para os demais aparecem como "(oculto)" na tela, na lista, nos filtros, no histórico e no Excel. O administrador vê sempre. **Quem já usava o sistema começa sem a permissão**: o administrador libera em Configurações › Usuários.
+- **Administradores passam a confirmar a entrada com um código do aplicativo autenticador** no celular (Google Authenticator, Microsoft Authenticator ou outro), além da senha. No primeiro acesso, o sistema mostra o QR Code para cadastrar o aplicativo e 10 códigos de recuperação, para guardar fora do celular. Quem perdeu o celular pede a outro administrador para "Redefinir segundo fator" em Configurações › Usuários.
 - **Sessão:** inativar uma pessoa, trocar o papel dela ou redefinir a senha encerra na hora as sessões abertas; a sessão dura no máximo 12 horas desde a entrada.
 - **Arquivar contrato ou parceiro e definir os Responsáveis de empresa, unidade e globais** passam a ser só do administrador. Os Responsáveis de contrato e de parceiro continuam com quem edita o cadastro.
 - **Importação:** a planilha confere os campos obrigatórios da tela padrão. A planilha de parceiros ganhou colunas de endereço (CEP, logradouro, número, complemento, bairro, cidade e UF; para estrangeiro, linhas 1 e 2 e país) e de país de origem: parceiro ativo precisa do endereço, como na tela; CEP e UF escritos errado são recusados, e reimportar sem endereço mantém o já cadastrado. Planilha acima de 10 MB é recusada antes de abrir.
@@ -26,6 +27,8 @@ A 3.0 leva o Nxt ao padrão de qualidade e segurança do sistema de referência 
 - **Configurações das listas** de Contratos e Parceiros (campos e seções, que valem para todos) passam a ser só do administrador.
 
 ### Adicionado
+
+- **Segurança da conta** (menu do usuário): qualquer pessoa pode ativar o segundo fator — o código do aplicativo autenticador na entrada — e desativá-lo com a senha e um código.
 
 - **Edição simultânea:** se duas pessoas salvam o mesmo contrato ou parceiro, a segunda é avisada de quem alterou e quando; nada se perde em silêncio.
 - **Importações feitas:** cada importação fica registrada (quem, quando, arquivo, quantos) e o administrador pode **desfazê-la**.

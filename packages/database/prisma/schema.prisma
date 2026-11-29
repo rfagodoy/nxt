@@ -67,12 +67,23 @@ model User {
   // endereços, bancos, sócios). O admin vê sempre, com ou sem a marca; os usuários que
   // já existiam começam SEM (decisão do PO, 29/11/2026). Concedida em Usuários, com registro.
   podeVerDadosPessoais Boolean  @default(false)
+  // Segundo fator (S-08, PO 29/11/2026: obrigatório para admin, opcional para os demais).
+  // O segredo TOTP fica CIFRADO com o secret-box (AES-256-GCM, chave MAIL_ENCRYPTION_KEY):
+  // precisa voltar em claro para conferir o código, então hash não serve. `Pendente` é o
+  // segredo do cadastro ainda não confirmado; o ativo só existe depois de um código certo.
+  // `UltimoPasso` é o último passo de 30 s aceito: o mesmo código não vale duas vezes.
+  segundoFatorSegredo     String?
+  segundoFatorPendente    String?
+  segundoFatorAtivadoEm   DateTime?
+  segundoFatorUltimoPasso Int?
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
 
   organization   Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   refreshTokens  RefreshToken[]
   passwordResets PasswordResetToken[]
+  codigosDeRecuperacao   CodigoDeRecuperacao[]
+  desafiosDeSegundoFator DesafioDeSegundoFator[]
 
   @@unique([organizationId, email])
   @@index([organizationId])
@@ -122,13 +133,48 @@ model RefreshToken {
 // Trilha de usuários: criação, mudança de papel, de status e redefinição de senha pelo
 // admin. Sem FK de propósito, como LoginEvent: o registro sobrevive ao usuário. Nunca
 // guarda senha nem hash, só a marca de que a senha foi redefinida.
+// Códigos de recuperação do segundo fator (S-08): dez por ativação, de uso único, para
+// quem perdeu o celular. Só o hash scrypt (como as senhas); o código em claro aparece
+// uma vez, na ativação. Reativar ou redefinir apaga os anteriores.
+model CodigoDeRecuperacao {
+  id         String    @id @default(cuid())
+  userId     String
+  codigoHash String
+  usadoEm    DateTime?
+  createdAt  DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("codigos_de_recuperacao")
+}
+
+// Desafio do login em dois passos (S-08): a senha certa de quem tem segundo fator não
+// emite sessão; emite isto, que vale 5 minutos e uma vez, e é trocado pelos tokens junto
+// com o código. Como o refresh, só o hash sha256 fica no banco.
+model DesafioDeSegundoFator {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usadoEm   DateTime?
+  ipAddress String?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("desafios_segundo_fator")
+}
+
 model UserAuditLog {
   id             String   @id @default(cuid())
   organizationId String
   userId         String // usuário alterado
   autorId        String? // quem fez (id da sessão)
   autor          String // nome do autor no momento da ação
-  evento         String // CRIADO | PAPEL_ALTERADO | STATUS_ALTERADO | ALTERADO | SENHA_REDEFINIDA
+  evento         String // CRIADO | PAPEL_ALTERADO | STATUS_ALTERADO | ALTERADO | SENHA_REDEFINIDA | SEGUNDO_FATOR_REDEFINIDO
   changes        String   @default("[]") @db.NVarChar(Max) // [JSON] [{ campo, antes, depois }]
   createdAt      DateTime @default(now())
 

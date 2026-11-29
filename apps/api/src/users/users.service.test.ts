@@ -157,3 +157,58 @@ describe('UsersService.changePassword pelo admin (S-05, S-15)', () => {
     expect(JSON.stringify(trilha)).not.toContain('Provisoria-forte-2')
   })
 })
+
+describe('UsersService.redefinirSegundoFator (S-08, L-08)', () => {
+  const comSegundoFator = {
+    id: 'u1',
+    organizationId: 'org_a',
+    email: 'ana@empresa.com.br',
+    name: 'Ana',
+    role: 'admin',
+    status: 'ATIVO',
+    segundoFatorSegredo: 'v1:cifrado',
+    segundoFatorAtivadoEm: new Date(),
+    segundoFatorPendente: null,
+  }
+
+  function comTabelas(alvo: Record<string, unknown>) {
+    const m = montar({ alvo })
+    m.prisma.codigoDeRecuperacao = { deleteMany: vi.fn(async () => ({ count: 10 })) }
+    m.prisma.desafioDeSegundoFator = { deleteMany: vi.fn(async () => ({ count: 0 })) }
+    return m
+  }
+
+  it('apaga segredo e códigos, derruba as sessões e grava a trilha sem segredo', async () => {
+    const { prisma, service } = comTabelas(comSegundoFator)
+    await service.redefinirSegundoFator('org_a', 'u1', autor)
+    const data = prisma.user.update.mock.calls[0][0].data
+    expect(data).toMatchObject({
+      segundoFatorSegredo: null,
+      segundoFatorPendente: null,
+      segundoFatorAtivadoEm: null,
+      segundoFatorUltimoPasso: null,
+      sessionVersion: { increment: 1 },
+    })
+    expect(prisma.codigoDeRecuperacao.deleteMany).toHaveBeenCalledWith({ where: { userId: 'u1' } })
+    expect(prisma.refreshToken.updateMany).toHaveBeenCalled()
+    const trilha = prisma.userAuditLog.create.mock.calls[0][0].data
+    expect(trilha).toMatchObject({ evento: 'SEGUNDO_FATOR_REDEFINIDO', autorId: 'admin1' })
+    expect(JSON.stringify(trilha)).not.toContain('cifrado')
+  })
+
+  it('quem não tem segundo fator: 400, sem gravar nada', async () => {
+    const { prisma, service } = comTabelas({ ...comSegundoFator, segundoFatorAtivadoEm: null })
+    await expect(service.redefinirSegundoFator('org_a', 'u1', autor)).rejects.toBeInstanceOf(
+      BadRequestException,
+    )
+    expect(prisma.user.update).not.toHaveBeenCalled()
+    expect(prisma.userAuditLog.create).not.toHaveBeenCalled()
+  })
+
+  it('pessoa de outra organização não é encontrada', async () => {
+    const { service } = montar({ alvo: null })
+    await expect(service.redefinirSegundoFator('org_a', 'u9', autor)).rejects.toThrow(
+      'Usuário não encontrado',
+    )
+  })
+})

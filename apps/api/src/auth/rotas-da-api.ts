@@ -3,6 +3,7 @@ import { RequestMethod } from '@nestjs/common'
 import { METHOD_METADATA, MODULE_METADATA, PATH_METADATA } from '@nestjs/common/constants'
 import {
   declaracaoDeAcesso,
+  permiteSemSegundoFator,
   permiteSenhaProvisoria,
   type DeclaracaoDeAcesso,
 } from './declaracao-de-acesso'
@@ -17,6 +18,8 @@ export interface RotaDaApi {
   caminho: string
   acesso: DeclaracaoDeAcesso | null
   senhaProvisoria: boolean
+  /** liberada para o admin que ainda não cadastrou o segundo fator (S-08) */
+  semSegundoFator: boolean
 }
 
 /** Módulo importado pode vir como classe, como módulo dinâmico (`forRoot`) ou como
@@ -90,6 +93,7 @@ export function rotasDaApi(raiz: Function, prefixo = 'api'): RotaDaApi[] {
             caminho: juntar(prefixo, b, s),
             acesso: declaracaoDeAcesso(handler, classe),
             senhaProvisoria: permiteSenhaProvisoria(handler, classe),
+            semSegundoFator: permiteSemSegundoFator(handler, classe),
           })
         }
       }

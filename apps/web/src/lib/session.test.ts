@@ -25,3 +25,20 @@ describe('decodeToken — senha provisória (S-05)', () => {
     expect(decodeToken(token({ ...base, trocar_senha: false }))?.user.trocarSenha).toBe(false)
   })
 })
+
+describe('decodeToken — segundo fator pendente (S-08)', () => {
+  const base = { sub: 'a1', org_id: 'org_a', role: 'admin', exp: 9999999999 }
+
+  it('com segundo_fator_pendente → a sessão abre o cadastro', () => {
+    expect(
+      decodeToken(token({ ...base, segundo_fator_pendente: true }))?.user.segundoFatorPendente,
+    ).toBe(true)
+  })
+
+  it('sem o claim (token antigo) ou falso → não abre', () => {
+    expect(decodeToken(token(base))?.user.segundoFatorPendente).toBe(false)
+    expect(
+      decodeToken(token({ ...base, segundo_fator_pendente: false }))?.user.segundoFatorPendente,
+    ).toBe(false)
+  })
+})

@@ -5,6 +5,7 @@ import { JWT_ISSUER, SESSION_MAX_HOURS } from './jwt.constants'
 import { PrismaService } from '../prisma.service'
 import { cacheDeSessao } from './cache-de-sessao'
 import { motivoDeRecusa, type EstadoDaSessao } from './sessao'
+import { segundoFatorPendente } from './segundo-fator/obrigatoriedade'
 
 /**
  * Claims do access token emitido pela própria aplicação (HS256, assinado com
@@ -14,7 +15,8 @@ import { motivoDeRecusa, type EstadoDaSessao } from './sessao'
  *
  * `sv` é a versão da sessão do usuário, `auth_time` o início da sessão (segundos) e
  * `trocar_senha` a marca de senha provisória. Depois da conferência, `trocar_senha`
- * passa a refletir o BANCO, não o token.
+ * passa a refletir o BANCO, não o token. `segundo_fator_pendente` (S-08) também: admin
+ * sem segundo fator ativo, com a obrigação ligada — o SegundoFatorGuard o prende ao cadastro.
  */
 export interface JwtPayload {
   sub: string
@@ -27,6 +29,7 @@ export interface JwtPayload {
   sv?: number
   auth_time?: number
   trocar_senha?: boolean
+  segundo_fator_pendente?: boolean
   [claim: string]: unknown
 }
 
@@ -43,6 +46,7 @@ export async function carregarEstadoDaSessao(
       role: true,
       organizationId: true,
       mustChangePassword: true,
+      segundoFatorAtivadoEm: true,
     },
   })
   if (!u) return null
@@ -52,6 +56,7 @@ export async function carregarEstadoDaSessao(
     papel: u.role,
     organizationId: u.organizationId,
     trocarSenha: u.mustChangePassword,
+    segundoFatorAtivo: !!u.segundoFatorAtivadoEm,
   }
 }
 
@@ -83,6 +88,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     if (motivoDeRecusa(payload, estado, new Date(), SESSION_MAX_HOURS)) {
       throw new UnauthorizedException('Sessão encerrada. Entre novamente.')
     }
-    return { ...payload, trocar_senha: estado!.trocarSenha }
+    return {
+      ...payload,
+      trocar_senha: estado!.trocarSenha,
+      segundo_fator_pendente: segundoFatorPendente(estado!.papel, estado!.segundoFatorAtivo),
+    }
   }
 }

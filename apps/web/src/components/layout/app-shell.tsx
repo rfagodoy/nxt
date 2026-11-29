@@ -8,6 +8,7 @@ import { Sidebar } from './sidebar'
 import { WorkspaceBar } from './workspace-bar'
 import { WorkspaceHost } from './workspace-host'
 import { TrocaObrigatoriaDeSenha } from './troca-obrigatoria-de-senha'
+import { CadastroObrigatorioDoSegundoFator } from './cadastro-obrigatorio-do-segundo-fator'
 import { useSession } from '@/lib/session-context'
 
 /* Ao navegar entre módulos pelo menu, volta a mostrar a lista roteada
@@ -52,6 +53,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
      isto a tela abriria e cada chamada falharia, sem dizer o que fazer. */
   const { data: sessao } = useSession()
   if (sessao?.user.trocarSenha) return <TrocaObrigatoriaDeSenha nome={sessao.user.name} />
+  /* Admin sem segundo fator (S-08): depois da senha, só o cadastro do aplicativo. */
+  if (sessao?.user.segundoFatorPendente)
+    return <CadastroObrigatorioDoSegundoFator nome={sessao.user.name} />
 
   return (
     <SidebarProvider>

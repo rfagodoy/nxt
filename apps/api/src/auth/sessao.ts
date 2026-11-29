@@ -8,6 +8,8 @@ export interface EstadoDaSessao {
   papel: string
   organizationId: string
   trocarSenha: boolean
+  /** segundo fator ativo (S-08): o admin sem ele só cadastra (SegundoFatorGuard) */
+  segundoFatorAtivo: boolean
 }
 
 export type MotivoDeRecusa =

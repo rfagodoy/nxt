@@ -62,6 +62,21 @@ describe('validarAmbiente (A-05, D-04)', () => {
     }
   })
 
+  it('AUTH_MFA_ADMIN_OBRIGATORIO=false só fora de produção (S-08)', () => {
+    expect(validarAmbiente({ ...BASE, AUTH_MFA_ADMIN_OBRIGATORIO: 'false' })).toEqual([])
+    expect(
+      validarAmbiente({ ...BASE, NODE_ENV: 'test', AUTH_MFA_ADMIN_OBRIGATORIO: 'false' }),
+    ).toEqual([])
+    const producao = { ...BASE, NODE_ENV: 'production', MAIL_ENCRYPTION_KEY: CHAVE }
+    expect(validarAmbiente({ ...producao, AUTH_MFA_ADMIN_OBRIGATORIO: 'true' })).toEqual([])
+    expect(validarAmbiente({ ...producao, AUTH_MFA_ADMIN_OBRIGATORIO: 'false' })[0]).toMatch(
+      /^AUTH_MFA_ADMIN_OBRIGATORIO: .*produção/,
+    )
+    expect(validarAmbiente({ ...BASE, AUTH_MFA_ADMIN_OBRIGATORIO: 'nao' })[0]).toMatch(
+      /^AUTH_MFA_ADMIN_OBRIGATORIO: use um destes valores/,
+    )
+  })
+
   it('produção sem MAIL_ENCRYPTION_KEY não sobe (S-40c)', () => {
     expect(validarAmbiente({ ...BASE, NODE_ENV: 'production' })[0]).toMatch(/^MAIL_ENCRYPTION_KEY/)
   })

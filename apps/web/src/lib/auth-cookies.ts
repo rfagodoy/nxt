@@ -37,6 +37,32 @@ export function clearAuthCookies(store: CookieStore): void {
   store.delete(REFRESH_COOKIE)
 }
 
+/** Desafio do login em dois passos (S-08). Fica num cookie httpOnly próprio, como os
+ *  tokens (decisão 001): o JavaScript da página nunca o vê e só envia o código. Vale o
+ *  mesmo que o desafio na API e só viaja para as rotas de login. */
+export const DESAFIO_COOKIE = 'nxt_desafio'
+const CAMINHO_DO_DESAFIO = '/api/auth/login'
+
+export function setDesafioCookie(store: CookieStore, desafio: string, minutos: number): void {
+  store.set(DESAFIO_COOKIE, desafio, {
+    httpOnly: true,
+    sameSite: 'strict' as const,
+    secure: process.env.NODE_ENV === 'production',
+    path: CAMINHO_DO_DESAFIO,
+    maxAge: Math.max(1, Math.round(minutos * 60)),
+  })
+}
+
+export function clearDesafioCookie(store: CookieStore): void {
+  store.set(DESAFIO_COOKIE, '', {
+    httpOnly: true,
+    sameSite: 'strict' as const,
+    secure: process.env.NODE_ENV === 'production',
+    path: CAMINHO_DO_DESAFIO,
+    maxAge: 0,
+  })
+}
+
 type RefreshResult = { accessToken: string; refreshToken: string; user: unknown }
 
 /**
