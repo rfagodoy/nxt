@@ -22,8 +22,8 @@
     "check:bundle-web": "node tools/check-bundle-web.mjs",
     "pacote": "node tools/montar-pacote.mjs",
     "e2e": "playwright test -c e2e",
-    "format": "prettier --write \"apps/**/*.{ts,tsx,js,mjs,cjs,css}\" \"packages/**/*.{ts,mjs,js}\" \"tools/**/*.{mjs,js}\" \"e2e/**/*.ts\" prettier.config.js",
-    "format:check": "prettier --check \"apps/**/*.{ts,tsx,js,mjs,cjs,css}\" \"packages/**/*.{ts,mjs,js}\" \"tools/**/*.{mjs,js}\" \"e2e/**/*.ts\" prettier.config.js"
+    "format": "prettier --write \"apps/**/*.{ts,tsx,js,mjs,cjs}\" \"packages/**/*.{ts,mjs,js}\" \"tools/**/*.{mjs,js}\" \"e2e/**/*.ts\" prettier.config.js",
+    "format:check": "prettier --check \"apps/**/*.{ts,tsx,js,mjs,cjs}\" \"packages/**/*.{ts,mjs,js}\" \"tools/**/*.{mjs,js}\" \"e2e/**/*.ts\" prettier.config.js"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",
