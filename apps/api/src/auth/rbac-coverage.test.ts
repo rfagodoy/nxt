@@ -8,7 +8,9 @@
  *
  * De fora, POR DECISÃO (não por esquecimento):
  * - role-assignments (Responsáveis): editado por usuário comum DENTRO dos cadastros
- *   de Contrato/Parceiro (PR #13) — gatear quebraria a rotina operacional.
+ *   de Contrato/Parceiro (PR #13) — gatear quebraria a rotina operacional. Por isso a
+ *   regra fica no próprio controller: só CONTRATO/PARCEIRO com id passam para o
+ *   usuário comum; globais, empresa e unidade exigem admin (regras-dos-responsaveis).
  * - screen-values: é o usuário preenchendo campos custom no formulário da entidade.
  * - GETs: os selects do app (papéis, unidades, telas) são de leitura para todos.
  */

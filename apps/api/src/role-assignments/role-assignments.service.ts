@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common'
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common'
 import { PrismaService } from '../prisma.service'
 import { AssignmentItemDto } from './dto/set-assignments.dto'
 import type { CurrentUserData } from '../auth/current-user.decorator'
@@ -39,6 +39,7 @@ export class RoleAssignmentsService {
   ): Promise<HydratedAssignment[]> {
     // ignora linhas incompletas (papel ou usuário em branco)
     const clean = (items ?? []).filter((i) => i.papelId && i.userId)
+    await this.conferirAlvo(organizationId, entityType, entityId, clean)
 
     // estado ANTES (para o diff da auditoria)
     const before = await this.prisma.roleAssignment.findMany({
@@ -62,6 +63,45 @@ export class RoleAssignmentsService {
 
     await this.audit(organizationId, entityType, entityId, before, clean, actor)
     return this.listByEntity(organizationId, entityType, entityId)
+  }
+
+  /** Antes de gravar: o cadastro é desta organização, cada responsável é usuário
+   *  desta organização e cada papel existe no catálogo. Sem isso, quem conhecesse um
+   *  id trocava os Responsáveis de outra organização ou nomeava gente de fora. */
+  private async conferirAlvo(
+    organizationId: string,
+    entityType: string,
+    entityId: string | undefined,
+    items: Array<{ papelId: string; userId: string }>,
+  ): Promise<void> {
+    if (entityId) {
+      const onde = { where: { id: entityId, organizationId } }
+      const contagem =
+        entityType === 'CONTRATO' ? await this.prisma.contract.count(onde)
+        : entityType === 'PARCEIRO' ? await this.prisma.partner.count(onde)
+        : entityType === 'EMPRESA' ? await this.prisma.groupCompany.count(onde)
+        : entityType === 'UNIDADE' ? await this.prisma.orgUnit.count(onde)
+        : 0
+      if (contagem === 0) throw new NotFoundException('Cadastro não encontrado.')
+    }
+
+    const userIds = [...new Set(items.map((i) => i.userId))]
+    if (userIds.length) {
+      const daOrganizacao = await this.prisma.user.count({ where: { id: { in: userIds }, organizationId } })
+      if (daOrganizacao !== userIds.length) {
+        throw new BadRequestException('Há responsável que não é usuário desta organização.')
+      }
+    }
+
+    // Catálogo ainda não gravado (instalação nova): a lista padrão vive só na tela e é
+    // gravada quando um admin abre a tabela de papéis; até lá, não há o que comparar.
+    const catalogo = await this.catalogoDePapeis(organizationId)
+    if (items.length && catalogo.length) {
+      const papeis = new Set(catalogo.map((p) => p.id))
+      if (items.some((i) => !papeis.has(i.papelId))) {
+        throw new BadRequestException('Há papel que não existe no catálogo.')
+      }
+    }
   }
 
   /** Escreve na auditoria da entidade (só CONTRATO→ContractAuditLog e PARCEIRO→
