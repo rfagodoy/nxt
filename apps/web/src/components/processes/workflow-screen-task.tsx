@@ -16,6 +16,7 @@ import PartnerNewForm from '@/components/partners/partner-new-form'
 import { ContractDetailView, SIT_CLS, SIT_LABEL, SIT_DOT_CLS, type ContratoNaTarefa, type EstadoDaGravacao } from '@/components/contracts/contract-detail-view'
 import { PartnerDetailView } from '@/components/partners/partner-detail-view'
 import { effectiveSituacao } from '@/lib/contract-options'
+import { focarDepoisDeAbrir } from '@/lib/foco-no-erro'
 
 type ContractRow = Parameters<typeof ContractDetailView>[0]['row']
 type PartnerRow = Parameters<typeof PartnerDetailView>[0]['partner']
@@ -138,6 +139,8 @@ export function WorkflowScreenTask({ taskId, step, entityId, onEntity, onEntityG
     if (!comFalta.length) return
     setAbertas((a) => new Set([...a, ...comFalta]))
     requestAnimationFrame(() => document.getElementById(`tela-${comFalta[0]}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+    // F-02: depois de a tela abrir, o foco vai ao primeiro campo que falta nela
+    focarDepoisDeAbrir(() => document.getElementById(`tela-${comFalta[0]}`))
   }, [revelar]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /* Destino de cada resposta, para os campos de lista curta que decidem a escolha à frente. */

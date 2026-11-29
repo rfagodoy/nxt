@@ -3,6 +3,7 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
 import { Plus, Trash2, Loader2, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useCampoLigado } from '@/components/forms/campo'
 import { apiJson, apiFetch } from '@/lib/http'
 import { FloatingMenu } from '@/components/ui/floating-menu'
 import { isValidCPF, isValidCNPJ } from '@nxt/contracts-core'
@@ -215,9 +216,10 @@ const inputCls = 'flex h-[var(--campo-altura)] w-full rounded-md border border-i
 const readCls  = 'flex min-h-[var(--leitura-altura)] w-full items-center bg-transparent px-0 text-[length:var(--leitura-fonte)] font-medium text-foreground'
 
 export function Field({ label, required, span2, hint, children }: { label: string; required?: boolean; span2?: boolean; hint?: string; children: React.ReactNode }) {
+  const { ref, campoId, rotuloId, invalido } = useCampoLigado(label)
   return (
-    <div className={cn('space-y-0.5', span2 && 'col-span-2')}>
-      <label className="block text-[length:var(--rotulo-fonte)] font-normal text-muted-foreground">{label}{required && <span className="text-red-500 ml-1">*</span>}</label>
+    <div ref={ref} data-invalido={invalido ? 'true' : undefined} className={cn('space-y-0.5', span2 && 'col-span-2')}>
+      <label id={rotuloId} htmlFor={campoId} className="block text-[length:var(--rotulo-fonte)] font-normal text-muted-foreground">{label}{required && <span className="text-red-500 ml-1">*</span>}</label>
       {children}
       {hint && <p className="text-[10px] text-muted-foreground normal-case">{hint}</p>}
     </div>

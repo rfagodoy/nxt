@@ -26,6 +26,8 @@ import { cacheRead, pullSetting } from '@/lib/settings-store'
 import { CONTRACT_NUMBERING_KEY, previewNumero, type NumberingCfg } from '@nxt/contracts-core'
 import { faltantesContrato, camposDaSecao, rotuloDeSecao, SECOES_CONTRATO, type AcaoSalvar } from '@/lib/campos-obrigatorios'
 import { AvisoCamposFaltantes } from '@/components/forms/aviso-campos-faltantes'
+import { CamposComErroContexto } from '@/components/forms/campo'
+import { camposComErro, focarDepoisDeAbrir } from '@/lib/foco-no-erro'
 
 /* ─── seção colapsável ───────────────────────────────────── */
 function Section({ secao, icon: Icon, title, isOpen, onToggle, faltando, children }: {
@@ -187,6 +189,7 @@ export default function ContractNewForm({ embedded = false, onSaved, onCancel, s
     if (itens.length > 0) {
       setTentativa(acao); setSaveError(null)
       setOpen(prev => new Set([...prev, ...itens.map(i => i.secao)]))
+      focarDepoisDeAbrir(() => formRef.current) // F-02: o foco vai ao 1º campo que falta
       return false
     }
     setTentativa(null)
@@ -237,6 +240,7 @@ export default function ContractNewForm({ embedded = false, onSaved, onCancel, s
      mínimo de um rascunho (Número e Título). Antes disso, nada é gravado e a tarefa diz o
      que falta para começar. Criado, a tarefa passa a mostrá-lo em edição. */
   const criadoRef = useRef(false)
+  const formRef = useRef<HTMLFormElement>(null)
   const inicialRef = useRef<string | null>(null)
   const retrato = JSON.stringify({ v, screenValues })
   if (inicialRef.current === null) inicialRef.current = retrato
@@ -288,7 +292,8 @@ export default function ContractNewForm({ embedded = false, onSaved, onCancel, s
         </nav>
       )}
 
-      <form className="space-y-2" onSubmit={e => e.preventDefault()}>
+      <form ref={formRef} className="space-y-2" onSubmit={e => e.preventDefault()}>
+        <CamposComErroContexto.Provider value={camposComErro(faltantes)}>
         {screenDriven ? (
           screenSections.map(s => (
             <Section key={s.id} secao={s.key} icon={s.icon} title={s.label}
@@ -385,6 +390,7 @@ export default function ContractNewForm({ embedded = false, onSaved, onCancel, s
           </div>
           )}
         </div>}
+        </CamposComErroContexto.Provider>
       </form>
 
       {searchModal && (
