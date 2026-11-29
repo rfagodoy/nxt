@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common'
 import { PrismaService } from '../prisma.service'
+import { dinheiroParaGravar } from '../contracts/dinheiro-do-contrato'
 import {
   avaliarContrato,
   avaliarParceiro,
@@ -313,13 +314,13 @@ export class ImportService {
     if (acao === 'ATUALIZAR') {
       const alvo = await this.prisma.contract.findFirst({ where: { organizationId, numero: c.numero }, select: { id: true } })
       if (alvo) {
-        await this.prisma.contract.update({ where: { id: alvo.id }, data: dados as never })
+        await this.prisma.contract.update({ where: { id: alvo.id }, data: dinheiroParaGravar(dados) as never })
         await this.auditarContrato(alvo.id, autor, 'ALTERADO', 'Atualizado por importação de planilha')
         return 'ATUALIZADO'
       }
     }
 
-    const criado = await this.prisma.contract.create({ data: { ...dados, organizationId } as never })
+    const criado = await this.prisma.contract.create({ data: { ...dinheiroParaGravar(dados), organizationId } as never })
     await this.auditarContrato(criado.id, autor, 'CRIADO', 'Criado por importação de planilha')
     return 'CRIADO'
   }

@@ -452,8 +452,8 @@ model Contract {
   renovacaoDias       Int?
   dataAssinatura      String?
   moeda               String   @default("BRL")
-  valorTotal          Float    @default(0)
-  valorParcela        Float?
+  valorTotal          Decimal  @default(0) @db.Decimal(18, 2) // dinheiro em decimal fixo (B-04): nunca Float
+  valorParcela        Decimal? @db.Decimal(18, 2)
   qtdParcelas         Int?     // nº de parcelas (parcelados de prazo determinado); base p/ reajuste de parcela
   condicaoPagamento   String?
   formaPagamento      String?  // forma de pagamento padrao (id da lookup); dirige geracao de cronograma/renovacao

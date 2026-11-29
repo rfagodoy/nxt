@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common'
-import { contractFromApi, effectiveSituacao, partesVigentes, terminoVigente, todayISO, valorVigente, type CoreContract } from '@nxt/contracts-core'
+import { centavos, somar, contractFromApi, effectiveSituacao, partesVigentes, terminoVigente, todayISO, valorVigente, type CoreContract } from '@nxt/contracts-core'
 import { concentracaoPorParceiro, vencimentosPorMes } from './dashboard-carteira'
 import { PrismaService } from '../prisma.service'
 import { InstancesService } from '../instances/instances.service'
@@ -137,13 +137,14 @@ export class DashboardService {
       .filter(({ d }) => d.situacao !== 'CANCELADO')
 
     const contractsByStatus: Record<string, number> = {}
-    let valorAtivos = 0
+    let valorAtivosExato = 0n
     for (const { d } of carteira) {
       contractsByStatus[d.situacao] = (contractsByStatus[d.situacao] ?? 0) + 1
       /* VENCIDO é um VIGENTE cujo término passou (derivado, nunca gravado). No somatório do
          card ele conta como vigente: o contrato segue em vigor até ser renovado/encerrado. */
-      if (d.situacao === 'VIGENTE' || d.situacao === 'VENCIDO') valorAtivos += d.valor
+      if (d.situacao === 'VIGENTE' || d.situacao === 'VENCIDO') valorAtivosExato += somar(d.valor)
     }
+    const valorAtivos = centavos(valorAtivosExato)
     const contractSeries = buildSeries(carteira.map(({ c }) => c.createdAt))
 
     /* ── Vencimentos por mês e concentração por parceiro (opção C, PO 11/10/2026) ──

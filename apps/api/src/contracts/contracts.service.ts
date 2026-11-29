@@ -1,6 +1,6 @@
 import { Injectable, Logger, NotFoundException, BadRequestException, ServiceUnavailableException } from '@nestjs/common'
 import {
-  aditivoAtivo, parcelaVigente, terminoVigente, valorVigente,
+  aditivoAtivo, parcelaVigente, terminoVigente, valorVigente, num,
   lancPago, lancPrevisto, lancRealizado, lancDesvio,
   type CoreAditivo, type CoreContract,
 } from '@nxt/contracts-core'
@@ -11,6 +11,7 @@ import { CreateContractDto } from './dto/create-contract.dto'
 import { UpdateContractDto } from './dto/update-contract.dto'
 import { QueryContractsDto } from './dto/query-contracts.dto'
 import { applyQuery, computeStats, type ListRow } from './list-query'
+import { dinheiroParaGravar } from './dinheiro-do-contrato'
 import type { CustomFieldMeta } from '../partners/custom-field-query'
 
 /* ─── Numeração automática de contratos (Parâmetros gerais) ───────────────────
@@ -35,7 +36,7 @@ type ContractRecord = {
   id: string; numero: string; titulo: string; tipo: string
   situacao: string; inicioVigencia: string | null; terminoVigencia: string | null
   maoDeObra?: boolean | null; maoDeObraLocal?: string | null
-  dataAssinatura: string | null; moeda: string; valorTotal: number; valorParcela: number | null
+  dataAssinatura: string | null; moeda: string; valorTotal: unknown; valorParcela: unknown
   condicaoPagamento: string | null
   objeto: unknown
   partes: unknown
@@ -56,14 +57,14 @@ function toRow(c: ContractRecord) {
     parte_principal:    p0.nome ?? '',
     inicio:             c.inicioVigencia ?? '',
     termino:            c.terminoVigencia ?? null,
-    valor_total:        c.valorTotal ?? 0,
+    valor_total:        num(c.valorTotal as never),
     situacao:           c.situacao,
     documento:          p0.documento ?? '',
     papel:              p0.papel ?? '',
     data_assinatura:    c.dataAssinatura ?? '',
     mao_de_obra:        c.maoDeObra == null ? '' : (c.maoDeObra ? 'Sim' : 'Não'),
     moeda:              c.moeda ?? '',
-    valor_parcela:      c.valorParcela ?? 0,
+    valor_parcela:      num(c.valorParcela as never),
     condicao_pagamento: c.condicaoPagamento ?? '',
     objeto:             (c.objeto as string[]) ?? [],
     contratante_nome:   ctn?.nome ?? '',
@@ -293,7 +294,7 @@ export class ContractsService {
        `user` é o snapshot do nome; `userId` resolve o nome ATUAL na leitura (renome reflete). */
     const { user: _clientUser, ...data } = dto
     const numero = await this.resolveNumero(organizationId, (data as { numero?: string }).numero)
-    const created = await this.prisma.contract.create({ data: { ...data, numero, organizationId } as never })
+    const created = await this.prisma.contract.create({ data: { ...dinheiroParaGravar(data), numero, organizationId } as never })
     await this.prisma.contractAuditLog.create({
       data: {
         contractId: created.id,
@@ -480,7 +481,7 @@ export class ContractsService {
     if (!old) throw new NotFoundException('Contrato não encontrado')
     /* `user` do payload é descartado — o autor vem do token (`actor`), não do cliente */
     const { user: _clientUser, motivo, ...data } = dto
-    const updated = await this.prisma.contract.update({ where: { id }, data: data as never })
+    const updated = await this.prisma.contract.update({ where: { id }, data: dinheiroParaGravar(data) as never })
 
     const changes = diffContract(old as CRec, updated as CRec, await this.loadMaps(organizationId))
     if (changes.length) {

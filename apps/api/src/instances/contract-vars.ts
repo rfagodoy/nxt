@@ -10,13 +10,16 @@
  * tarefa humana — decisão auditável, não valor "vivo".
  */
 
+import { num } from '@nxt/contracts-core'
+
 export interface ContratoParaVars {
   situacao?: string | null
   tipo?: string | null
   natureza?: string | null
   moeda?: string | null
-  valorTotal?: number | null
-  valorParcela?: number | null
+  /** DECIMAL(18,2): chega como Decimal do Prisma — a condição do workflow compara número */
+  valorTotal?: unknown
+  valorParcela?: unknown
   qtdParcelas?: number | null
   prazoIndeterminado?: boolean | null
   maoDeObra?: boolean | null
@@ -37,8 +40,8 @@ export function montarVariavelContrato(
     tipo:               contrato.tipo ?? '',
     natureza:           contrato.natureza ?? '',
     moeda:              contrato.moeda ?? '',
-    valorTotal:         contrato.valorTotal ?? 0,
-    valorParcela:       contrato.valorParcela ?? 0,
+    valorTotal:         num(contrato.valorTotal as never),
+    valorParcela:       num(contrato.valorParcela as never),
     qtdParcelas:        contrato.qtdParcelas ?? 0,
     prazoIndeterminado: !!contrato.prazoIndeterminado,
     maoDeObra:          !!contrato.maoDeObra,

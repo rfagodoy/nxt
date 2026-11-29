@@ -14,7 +14,10 @@ import {
   effectiveSituacao,
   terminoVigente,
   valorVigente,
+  centavos,
+  somar,
   type CoreContract,
+  type Decimal,
 } from '@nxt/contracts-core'
 
 export interface FiltroRelatorio {
@@ -159,23 +162,24 @@ export function filtrar(linhas: LinhaRelatorio[], f: FiltroRelatorio, parceiroPo
 }
 
 export function totalizar(linhas: LinhaRelatorio[]): TotaisRelatorio {
-  const porSituacao = new Map<string, { contratos: number; valor: number }>()
-  const porNatureza = new Map<string, { contratos: number; valor: number }>()
-  let valorTotal = 0
+  /* somas em decimal exato (B-04): somar Float de muitos contratos errava centavos */
+  const porSituacao = new Map<string, { contratos: number; valor: Decimal }>()
+  const porNatureza = new Map<string, { contratos: number; valor: Decimal }>()
+  let valorTotal: Decimal = 0n
 
   for (const l of linhas) {
-    valorTotal += l.valor
-    const s = porSituacao.get(l.situacao) ?? { contratos: 0, valor: 0 }
-    s.contratos++; s.valor += l.valor
+    valorTotal += somar(l.valor)
+    const s = porSituacao.get(l.situacao) ?? { contratos: 0, valor: 0n }
+    s.contratos++; s.valor += somar(l.valor)
     porSituacao.set(l.situacao, s)
 
     const chaveNat = l.natureza || '(não informada)'
-    const n = porNatureza.get(chaveNat) ?? { contratos: 0, valor: 0 }
-    n.contratos++; n.valor += l.valor
+    const n = porNatureza.get(chaveNat) ?? { contratos: 0, valor: 0n }
+    n.contratos++; n.valor += somar(l.valor)
     porNatureza.set(chaveNat, n)
   }
 
-  const arred = (v: number) => Math.round(v * 100) / 100
+  const arred = (v: Decimal) => centavos(v)
   return {
     contratos: linhas.length,
     valorTotal: arred(valorTotal),

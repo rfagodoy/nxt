@@ -1,5 +1,6 @@
 import { IsString, IsOptional, IsArray, IsBoolean, IsNumber, IsObject } from 'class-validator'
 import { ApiPropertyOptional } from '@nestjs/swagger'
+import { EhDinheiro } from '../dinheiro-do-contrato'
 
 export class UpdateContractDto {
   @ApiPropertyOptional()
@@ -94,13 +95,13 @@ export class UpdateContractDto {
 
   @ApiPropertyOptional()
   @IsOptional()
-  @IsNumber()
-  valorTotal?: number
+  @EhDinheiro()
+  valorTotal?: number | string
 
   @ApiPropertyOptional()
   @IsOptional()
-  @IsNumber()
-  valorParcela?: number
+  @EhDinheiro()
+  valorParcela?: number | string | null
 
   @ApiPropertyOptional({ description: 'Quantidade de parcelas (parcelados de prazo determinado)' })
   @IsOptional()

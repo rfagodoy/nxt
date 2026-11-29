@@ -1,7 +1,7 @@
 import {
   aditivoAtivo, parcelaVigente, proximoDiaISO, somaLancamentos, somaLancamentosPagos, somaDesvios,
   terminoVigente, valorVigente, lancPago, lancPrevisto, lancRealizado, lancDesvio,
-  normalizeSituacao, todayISO, effectiveSituacao as coreEffectiveSituacao,
+  normalizeSituacao, todayISO, effectiveSituacao as coreEffectiveSituacao, somar, subtrair, textoDinheiro,
 } from '@nxt/contracts-core'
 import type { LookupEntry } from '@/hooks/use-lookup-table'
 import { temPagamentos, temRecebimentos, type ContractFormValues, type CAditivo } from '@nxt/contracts-core'
@@ -391,7 +391,8 @@ export function periodosVigencia(v: ContractFormValues): PeriodoVigencia[] {
 export interface RenegMudanca { campo: string; de: string; para: string; kind: 'money' | 'condicao' | 'texto'; delta?: string }
 export interface RenegEvento { aditivo: string; data: string; mudancas: RenegMudanca[] }
 export function historicoRenegociacao(v: ContractFormValues): RenegEvento[] {
-  let total   = parseFloat(v.valorTotal) || 0
+  /* em decimal exato (B-04): o histórico mostra a soma, e soma de Float erra centavo */
+  let total   = somar(v.valorTotal)
   let parcela = v.valorParcela
   let cond    = v.condicaoPagamento
   let comp    = v.complementoValor
@@ -399,15 +400,15 @@ export function historicoRenegociacao(v: ContractFormValues): RenegEvento[] {
   v.aditivos.forEach((a, idx) => {
     if (!aditivoAtivo(a) || !a.alteraValor) return
     const m: RenegMudanca[] = []
-    const acr = parseFloat(a.novoValor) || 0
-    if (a.novoValor && acr !== 0) {
+    const acr = somar(a.novoValor)
+    if (a.novoValor && acr !== 0n) {
       const novo = total + acr
-      m.push({ campo: 'Valor total', de: String(total), para: String(novo), kind: 'money', delta: String(acr) })
+      m.push({ campo: 'Valor total', de: textoDinheiro(total), para: textoDinheiro(novo), kind: 'money', delta: textoDinheiro(acr) })
       total = novo
     }
     if (a.novaParcela && a.novaParcela !== parcela) {
-      const d = (parseFloat(a.novaParcela) || 0) - (parseFloat(parcela) || 0)
-      m.push({ campo: 'Parcela', de: parcela, para: a.novaParcela, kind: 'money', delta: String(d) }); parcela = a.novaParcela
+      const d = subtrair(a.novaParcela, parcela)
+      m.push({ campo: 'Parcela', de: parcela, para: a.novaParcela, kind: 'money', delta: textoDinheiro(d) }); parcela = a.novaParcela
     }
     if (a.novaCondicaoPagamento && a.novaCondicaoPagamento !== cond) {
       m.push({ campo: 'Condição', de: cond, para: a.novaCondicaoPagamento, kind: 'condicao' }); cond = a.novaCondicaoPagamento
