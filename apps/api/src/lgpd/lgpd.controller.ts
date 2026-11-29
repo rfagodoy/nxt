@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Query, UseGuards } from '@nestjs/common'
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Put, Query, UseGuards } from '@nestjs/common'
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger'
 import { CurrentOrg } from '../auth/current-org.decorator'
 import { CurrentUser, type CurrentUserData } from '../auth/current-user.decorator'
@@ -7,6 +7,8 @@ import { RolesGuard } from '../auth/roles.guard'
 import { LgpdUsuariosService } from './lgpd-usuarios.service'
 import { RegistroLgpdService, type AutorLgpd } from './registro-lgpd.service'
 import { PermissaoDadosPessoaisDto } from './dto/permissao.dto'
+import { PrazosRetencaoDto } from './dto/retencao.dto'
+import { RetencaoService } from './retencao.service'
 
 const autorDe = (a: CurrentUserData): AutorLgpd => ({ id: a.sub, nome: a.name })
 
@@ -23,6 +25,7 @@ export class LgpdController {
   constructor(
     private readonly usuarios: LgpdUsuariosService,
     private readonly registro: RegistroLgpdService,
+    private readonly retencao: RetencaoService,
   ) {}
 
   @Patch('usuarios/:id/dados-pessoais')
@@ -40,5 +43,26 @@ export class LgpdController {
   @ApiOperation({ summary: 'Registro das operações de LGPD (mais recentes primeiro)' })
   registros(@CurrentOrg() organizationId: string, @Query('limite') limite?: string) {
     return this.registro.listar(organizationId, Number(limite) || 200)
+  }
+
+  @Get('retencao')
+  @ApiOperation({ summary: 'Prazos de retenção da organização (vazio = desligado)' })
+  obterRetencao(@CurrentOrg() organizationId: string) {
+    return this.retencao.obter(organizationId)
+  }
+
+  @Put('retencao')
+  @ApiOperation({ summary: 'Grava os prazos de retenção (com registro)' })
+  salvarRetencao(@CurrentOrg() organizationId: string, @Body() dto: PrazosRetencaoDto, @CurrentUser() actor: CurrentUserData) {
+    return this.retencao.salvar(organizationId, {
+      parceiroInativoDias: dto.parceiroInativoDias ?? null, trilhaDias: dto.trilhaDias ?? null, anexosDias: dto.anexosDias ?? null,
+    }, autorDe(actor))
+  }
+
+  @Post('retencao/executar')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Roda a retenção agora (o mesmo que a rotina diária faz)' })
+  executarRetencao(@CurrentOrg() organizationId: string, @CurrentUser() actor: CurrentUserData) {
+    return this.retencao.executar(organizationId, autorDe(actor))
   }
 }
