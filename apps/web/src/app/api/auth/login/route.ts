@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server'
+import { urlDaApi, cabecalhoDeIp } from '@/lib/api-interna'
 import { cookies } from 'next/headers'
 import { setAuthCookies } from '@/lib/auth-cookies'
 
-const API = process.env.NEXT_PUBLIC_API_URL ?? ''
 
 /**
  * Login: encaminha credenciais à API e, em sucesso, guarda o access token e o
@@ -15,12 +15,11 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Informe e-mail e senha.' }, { status: 400 })
   }
 
-  const clientIp = req.headers.get('x-forwarded-for') ?? undefined
   let res: Response
   try {
-    res = await fetch(`${API}/api/auth/login`, {
+    res = await fetch(`${urlDaApi()}/api/auth/login`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(clientIp ? { 'x-forwarded-for': clientIp } : {}) },
+      headers: { 'Content-Type': 'application/json', ...cabecalhoDeIp(req.headers) },
       body: JSON.stringify({ email: body.email, password: body.password }),
     })
   } catch {

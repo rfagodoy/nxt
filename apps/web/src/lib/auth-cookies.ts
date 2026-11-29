@@ -1,7 +1,6 @@
 import 'server-only'
 import { SESSION_COOKIE, REFRESH_COOKIE } from './session'
-
-const API = process.env.NEXT_PUBLIC_API_URL ?? ''
+import { urlDaApi } from './api-interna'
 
 // Tipo mínimo do cookie store (await cookies()) que usamos nos route handlers.
 type CookieStore = {
@@ -48,7 +47,7 @@ const inflight = new Map<string, Promise<RefreshResult | null>>()
 
 async function callRefresh(oldToken: string, clientIp?: string): Promise<RefreshResult | null> {
   try {
-    const res = await fetch(`${API}/api/auth/refresh`, {
+    const res = await fetch(`${urlDaApi()}/api/auth/refresh`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(clientIp ? { 'x-forwarded-for': clientIp } : {}) },
       body: JSON.stringify({ refreshToken: oldToken }),

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { tryRefresh } from '@/lib/auth-cookies'
+import { ipDoCliente } from '@/lib/api-interna'
 
 /**
  * Renova o access token a partir do refresh (cookie httpOnly), com rotação. NÃO
@@ -9,7 +10,7 @@ import { tryRefresh } from '@/lib/auth-cookies'
  */
 export async function POST(req: Request) {
   const store = await cookies()
-  const result = await tryRefresh(store, req.headers.get('x-forwarded-for') ?? undefined)
+  const result = await tryRefresh(store, ipDoCliente(req.headers))
   if (!result) return NextResponse.json({ ok: false }, { status: 401 })
   return NextResponse.json({ ok: true })
 }

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
+import { urlDaApi, cabecalhoDeIp } from '@/lib/api-interna'
 
-const API = process.env.NEXT_PUBLIC_API_URL ?? ''
 
 /**
  * Aplica a nova senha a partir do token do e-mail.
@@ -16,12 +16,11 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Link inválido ou senha não informada.' }, { status: 400 })
   }
 
-  const clientIp = req.headers.get('x-forwarded-for') ?? undefined
   let res: Response
   try {
-    res = await fetch(`${API}/api/auth/reset-password`, {
+    res = await fetch(`${urlDaApi()}/api/auth/reset-password`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(clientIp ? { 'x-forwarded-for': clientIp } : {}) },
+      headers: { 'Content-Type': 'application/json', ...cabecalhoDeIp(req.headers) },
       body: JSON.stringify({ token: body.token, newPassword: body.newPassword }),
     })
   } catch {

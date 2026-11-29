@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
+import { urlDaApi, cabecalhoDeIp } from '@/lib/api-interna'
 
-const API = process.env.NEXT_PUBLIC_API_URL ?? ''
 
 /**
  * Pede o link de redefinição. Repassa para a API e devolve SEMPRE a mesma resposta —
@@ -17,11 +17,10 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => null)
   if (!body?.email) return NextResponse.json({ error: 'Informe o e-mail.' }, { status: 400 })
 
-  const clientIp = req.headers.get('x-forwarded-for') ?? undefined
   try {
-    await fetch(`${API}/api/auth/forgot-password`, {
+    await fetch(`${urlDaApi()}/api/auth/forgot-password`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(clientIp ? { 'x-forwarded-for': clientIp } : {}) },
+      headers: { 'Content-Type': 'application/json', ...cabecalhoDeIp(req.headers) },
       body: JSON.stringify({ email: body.email }),
     })
   } catch {

@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers'
 import { SESSION_COOKIE, decodeToken, isExpired } from '@/lib/session'
 import { tryRefresh } from '@/lib/auth-cookies'
+import { urlDaApi, cabecalhoDeIp, ipDoCliente } from '@/lib/api-interna'
 
 /**
  * BFF (Backend-for-Frontend). Único ponto por onde o cliente fala com a API: o
@@ -9,8 +10,6 @@ import { tryRefresh } from '@/lib/auth-cookies'
  * NUNCA chega ao JavaScript — um XSS não consegue exfiltrá-lo. O refresh (com
  * rotação) também acontece aqui, de forma transparente.
  */
-const API = process.env.NEXT_PUBLIC_API_URL ?? ''
-
 // Cabeçalhos de resposta que fazem sentido repassar ao browser (downloads etc.).
 const PASS_RESPONSE_HEADERS = ['content-type', 'content-disposition', 'content-length', 'cache-control']
 
@@ -47,9 +46,9 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
   }
 
   const search = new URL(req.url).search
-  const target = `${API}/${path.join('/')}${search}`
+  const target = `${urlDaApi()}/${path.join('/')}${search}`
   const store = await cookies()
-  const clientIp = req.headers.get('x-forwarded-for') ?? undefined
+  const clientIp = ipDoCliente(req.headers)
 
   // Token do cookie; se ausente/expirado, tenta renovar ANTES da 1ª chamada.
   let token = store.get(SESSION_COOKIE)?.value
@@ -70,6 +69,8 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
     const accept = req.headers.get('accept')
     if (accept) headers.set('accept', accept)
     if (bearer) headers.set('authorization', `Bearer ${bearer}`)
+    /* IP real (do nginx): a auditoria da API vê quem fez cada chamada, não o Next */
+    for (const [h, v] of Object.entries(cabecalhoDeIp(req.headers))) headers.set(h, v)
     /* gravação de dentro de uma tarefa: a API aplica a tela e as travas da etapa */
     for (const h of ['x-nxt-tarefa', 'x-nxt-tela']) {
       const v = req.headers.get(h)
