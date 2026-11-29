@@ -98,7 +98,7 @@ describe.skipIf(!ATIVA)('IDOR entre organizações (S-25b)', () => {
         await prisma.partner.create({
           data: {
             organizationId: org,
-            categoria: 'FORNECEDOR',
+            categoria: 'PJ_BR',
             razaoSocial: `${MARCA}-${lado} parceiro`,
           },
         })
@@ -164,8 +164,7 @@ describe.skipIf(!ATIVA)('IDOR entre organizações (S-25b)', () => {
       () => prisma.groupCompany.deleteMany({ where: orgs }),
       () => prisma.contract.deleteMany({ where: orgs }),
       () => prisma.partner.deleteMany({ where: orgs }),
-      () => prisma.userAuditLog.deleteMany({ where: orgs }),
-      () => prisma.loginEvent.deleteMany({ where: { email: { in: [EMAIL_A, EMAIL_B] } } }),
+      /* user_audit_logs e login_events ficam: são imutáveis por gatilho (L-06). */
       () => prisma.organization.deleteMany({ where: { id: { in: [ORG_A, ORG_B] } } }),
     ]
     for (const passo of passos) await passo().catch((e) => console.warn('limpeza IDOR:', String(e)))
@@ -249,6 +248,13 @@ describe.skipIf(!ATIVA)('IDOR entre organizações (S-25b)', () => {
       `/workflow-roles/${b.papel}`,
     ]) {
       recusado(await chamar('DELETE', caminho), `DELETE ${caminho}`)
+    }
+    /* contrato e parceiro não se excluem mais: arquivam (L-04) */
+    for (const caminho of [
+      `/partners/${b.parceiro}/arquivar`,
+      `/contracts/${b.contrato}/arquivar`,
+    ]) {
+      recusado(await chamar('POST', caminho, {}), `POST ${caminho}`)
     }
   })
 

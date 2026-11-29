@@ -85,7 +85,14 @@ if (powershell) {
     '-Command',
     script,
   ])
-  for (const t of ps1.filter((f) => f.endsWith('.testes.ps1'))) {
+  /* As funções dos instaladores do Windows chamam cmd.exe, Event Log, icacls…: só fazem
+     sentido no Windows. No pwsh do Linux (o CI) vale a sintaxe; os testes das funções
+     rodam na máquina Windows (Git Bash) e no job pacote-windows. */
+  if (process.platform !== 'win32')
+    console.log('\n- fora do Windows: testes das funções dos .ps1 pulados (só a sintaxe vale aqui)')
+  for (const t of process.platform === 'win32'
+    ? ps1.filter((f) => f.endsWith('.testes.ps1'))
+    : []) {
     rodar(`testes ${rel(t)}`, powershell, [
       '-NoProfile',
       '-NonInteractive',

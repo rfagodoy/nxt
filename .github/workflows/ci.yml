@@ -292,6 +292,12 @@ jobs:
           node-version-file: .nvmrc
           cache: "npm"
 
+      # Os testes das funções dos instaladores do Windows (cmd.exe, Event Log, ACL) só rodam
+      # aqui; o job Linux confere só a sintaxe dos .ps1.
+      - name: Scripts de implantação do Windows (sintaxe e funções)
+        shell: pwsh
+        run: node tools/testar-deploy.mjs
+
       - name: Montar o pacote (build limpo, só dependências de produção)
         run: node tools/montar-pacote.mjs
 
