@@ -73,8 +73,9 @@ export class RetencaoService {
       const candidatos = await this.prisma.partner.findMany({
         where: {
           organizationId, anonimizadoEm: null, updatedAt: { lt: plano.parceiros },
-          // ARQUIVADO: a exclusão lógica da Etapa 4; inativo ou arquivado sem alteração no prazo
-          status: { in: ['INATIVO', 'ARQUIVADO'] },
+          // inativo, ou arquivado (exclusão lógica da Etapa 4, marcada em `arquivadoEm`), sem
+          // alteração no prazo
+          OR: [{ status: 'INATIVO' }, { arquivadoEm: { not: null } }],
         },
         select: { id: true, categoria: true },
         orderBy: { updatedAt: 'asc' },
