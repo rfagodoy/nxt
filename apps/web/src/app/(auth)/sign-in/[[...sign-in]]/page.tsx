@@ -5,10 +5,12 @@ import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { LogIn, Loader2, AlertCircle } from 'lucide-react'
 import { Logo } from '@/components/layout/logo'
+import { destinoInterno } from '@/lib/destino-interno'
 
 function SignInForm() {
   const params = useSearchParams()
-  const callbackUrl = params.get('callbackUrl') || '/dashboard'
+  // Só caminho do próprio sistema: o valor vem da URL e pode ter sido forjado.
+  const callbackUrl = destinoInterno(params.get('callbackUrl'))
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
