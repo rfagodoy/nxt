@@ -1,5 +1,8 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common'
+import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common'
 import { PrismaService } from '../prisma.service'
+import { ConferenciaTelaService, type OrigemDaGravacao } from '../screens/conferencia-tela.service'
+import type { CurrentUserData } from '../auth/current-user.decorator'
+import type { ConferenciaDaGravacao } from '../contracts/contracts.service'
 import { CreatePartnerDto } from './dto/create-partner.dto'
 import { UpdatePartnerDto } from './dto/update-partner.dto'
 import { QueryPartnersDto } from './dto/query-partners.dto'
@@ -339,15 +342,29 @@ const PARTNER_SELECT = {
 
 @Injectable()
 export class PartnersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    /* opcional só para os testes de unidade; no Nest sempre vem (ScreensModule) */
+    @Optional() private readonly conferencia?: ConferenciaTelaService,
+  ) {}
 
-  async create(dto: CreatePartnerDto, organizationId: string, actor?: string, actorId?: string) {
+  /** Regras da tela antes de gravar (S-22) — da tela que vale, ou do sistema. */
+  private conferir(organizationId: string, entidadeId: string | null, antes: Record<string, unknown> | null, depois: Record<string, unknown>, c?: ConferenciaDaGravacao) {
+    return this.conferencia?.conferir({
+      organizationId, subject: 'FORNECEDOR', entidadeId, antes, depois,
+      actor: c?.actor ?? ({ sub: '', name: 'Sistema', roles: [] } as unknown as CurrentUserData), origem: c?.origem ?? {}, customDepois: c?.customDepois,
+      modo: c ? 'tela' : 'sistema',
+    })
+  }
+
+  async create(dto: CreatePartnerDto, organizationId: string, actor?: string, actorId?: string, conferencia?: ConferenciaDaGravacao) {
     if (!isDocumentoValido(dto.categoria, dto.documento ?? '')) {
       throw new BadRequestException('Documento (CPF/CNPJ) inválido')
     }
     /* `user` do payload é descartado — o autor vem do token (`actor`/`actorId`), não do cliente.
        `user` = snapshot do nome; `userId` resolve o nome ATUAL na leitura (renome reflete). */
     const { user: _clientUser, ...data } = dto
+    await this.conferir(organizationId, null, null, data as Record<string, unknown>, conferencia)
     /* parceiro + trilha na MESMA transação (B-10/L-05); a trilha da criação traz o
        "depois" de cada campo preenchido (L-04) — o mesmo diff da alteração, a partir do vazio */
     return this.prisma.$transaction(async (tx) => {
@@ -396,7 +413,7 @@ export class PartnersService {
     return partner
   }
 
-  async update(id: string, dto: UpdatePartnerDto, organizationId: string, actor?: string, actorId?: string) {
+  async update(id: string, dto: UpdatePartnerDto, organizationId: string, actor?: string, actorId?: string, conferencia?: ConferenciaDaGravacao) {
     const old = await this.findOne(id, organizationId)
     conferirNaoArquivado('parceiro', old)
     // valida o documento efetivo (o que vier no payload, senão o já gravado)
@@ -410,6 +427,7 @@ export class PartnersService {
     /* edição simultânea (B-16): a tela diz qual versão leu; outra gravação no meio = 409 */
     const versao = versaoDoPedido(versaoLida)
     if (versao && !mesmaVersao((old as { updatedAt: Date }).updatedAt, versao)) throw conflitoDeEdicao('parceiro', await this.ultimaAlteracao(id))
+    await this.conferir(organizationId, id, old as Record<string, unknown>, data as Record<string, unknown>, conferencia)
     /* gravação + trilha na MESMA transação (B-10/L-05): sem rastro, nada muda */
     return this.prisma.$transaction(async (tx) => {
       const updated = versao

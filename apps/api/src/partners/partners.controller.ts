@@ -17,15 +17,13 @@ import { RolesGuard } from '../auth/roles.guard'
 export class PartnersController {
   constructor(
     private readonly partnersService: PartnersService,
-    private readonly conferencia: ConferenciaTelaService,
     private readonly screens: ScreensService,
   ) {}
 
-  /* As Telas valem AQUI, no pedido da tela — antes de gravar qualquer coisa, a gravação
-     (registro + personalizados que vêm junto) é conferida contra a tela que vale: a padrão,
-     ou a da aba da tarefa (cabeçalhos x-nxt-tarefa/x-nxt-tela). Travas e obrigatórios são
-     os do @nxt/screens-core, os mesmos da tela. Importação, rotina automática e conectores
-     do workflow chamam o service direto e não passam por aqui. */
+  /* As Telas valem no SERVICE (S-22): a gravação (registro + personalizados que vêm junto)
+     é conferida contra a tela que vale — a padrão, ou a da aba da tarefa (cabeçalhos
+     x-nxt-tarefa/x-nxt-tela) — antes de gravar qualquer coisa. Daqui vai a origem do pedido;
+     importação e conectores do workflow conferem pelo mesmo service, no modo 'sistema'. */
   private async gravarPersonalizados(organizationId: string, id: string, valores: Record<string, string> | undefined, actor: CurrentUserData) {
     if (!valores) return
     await this.screens.putValues(organizationId, 'PARTNER', id,
@@ -37,11 +35,8 @@ export class PartnersController {
   @ApiOperation({ summary: 'Cria um novo parceiro' })
   async create(@Body() dto: CreatePartnerDto, @CurrentOrg() organizationId: string, @CurrentUser() actor: CurrentUserData, @Headers() headers: Record<string, unknown>) {
     const { valoresPersonalizados, ...dados } = dto
-    await this.conferencia.conferir({
-      organizationId, subject: 'FORNECEDOR', actor, origem: ConferenciaTelaService.origemDe(headers),
-      entidadeId: null, antes: null, depois: dados, customDepois: valoresPersonalizados,
-    })
-    const criado = await this.partnersService.create(dados, organizationId, actor.name, actor.sub)
+    const criado = await this.partnersService.create(dados, organizationId, actor.name, actor.sub,
+      { actor, origem: ConferenciaTelaService.origemDe(headers), customDepois: valoresPersonalizados })
     await this.gravarPersonalizados(organizationId, criado.id, valoresPersonalizados, actor)
     return criado
   }
@@ -74,12 +69,8 @@ export class PartnersController {
   @ApiOperation({ summary: 'Atualiza parceiro' })
   async update(@Param('id') id: string, @Body() dto: UpdatePartnerDto, @CurrentOrg() organizationId: string, @CurrentUser() actor: CurrentUserData, @Headers() headers: Record<string, unknown>) {
     const { valoresPersonalizados, ...dados } = dto
-    const antes = await this.conferencia.registro(organizationId, 'FORNECEDOR', id)
-    await this.conferencia.conferir({
-      organizationId, subject: 'FORNECEDOR', actor, origem: ConferenciaTelaService.origemDe(headers),
-      entidadeId: id, antes, depois: dados, customDepois: valoresPersonalizados,
-    })
-    const salvo = await this.partnersService.update(id, dados, organizationId, actor.name, actor.sub)
+    const salvo = await this.partnersService.update(id, dados, organizationId, actor.name, actor.sub,
+      { actor, origem: ConferenciaTelaService.origemDe(headers), customDepois: valoresPersonalizados })
     await this.gravarPersonalizados(organizationId, id, valoresPersonalizados, actor)
     return salvo
   }

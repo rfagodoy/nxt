@@ -1,10 +1,12 @@
-import { Injectable, Logger, NotFoundException, BadRequestException, ServiceUnavailableException } from '@nestjs/common'
+import { Injectable, Logger, NotFoundException, Optional, BadRequestException, ServiceUnavailableException } from '@nestjs/common'
 import {
   aditivoAtivo, parcelaVigente, terminoVigente, valorVigente, num,
   lancPago, lancPrevisto, lancRealizado, lancDesvio,
   type CoreAditivo, type CoreContract,
 } from '@nxt/contracts-core'
 import { PrismaService } from '../prisma.service'
+import { ConferenciaTelaService, type OrigemDaGravacao } from '../screens/conferencia-tela.service'
+import type { CurrentUserData } from '../auth/current-user.decorator'
 import { StorageService } from '../files/storage.service'
 import { collectAttachmentKeys } from '../files/attachment-keys'
 import { CreateContractDto } from './dto/create-contract.dto'
@@ -267,10 +269,34 @@ function classifyChange(c: AuditChange, novaSituacao: string): string {
 }
 const isTransitionEvent = (ev: string) => ['ATIVADO', 'EM_REVISAO', 'ENCERRADO', 'RESCINDIDO'].includes(ev)
 
+
+/** De onde vem a gravação (S-22). Ausente = sistema (importação, conector do workflow):
+ *  valem os obrigatórios da tela padrão, não as travas. */
+export interface ConferenciaDaGravacao {
+  actor: CurrentUserData
+  origem: OrigemDaGravacao
+  customDepois?: Record<string, string>
+}
+const ATOR_DO_SISTEMA: CurrentUserData = { sub: '', name: 'Sistema', roles: [] } as unknown as CurrentUserData
+
 @Injectable()
 export class ContractsService {
   private readonly logger = new Logger('ContractsService')
-  constructor(private readonly prisma: PrismaService, private readonly storage: StorageService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storage: StorageService,
+    /* opcional só para os testes de unidade; no Nest sempre vem (ScreensModule) */
+    @Optional() private readonly conferencia?: ConferenciaTelaService,
+  ) {}
+
+  /** Regras da tela antes de gravar (S-22) — da tela que vale, ou do sistema. */
+  private conferir(organizationId: string, entidadeId: string | null, antes: Record<string, unknown> | null, depois: Record<string, unknown>, c?: ConferenciaDaGravacao) {
+    return this.conferencia?.conferir({
+      organizationId, subject: 'CONTRATO', entidadeId, antes, depois,
+      actor: c?.actor ?? ATOR_DO_SISTEMA, origem: c?.origem ?? {}, customDepois: c?.customDepois,
+      modo: c ? 'tela' : 'sistema',
+    })
+  }
 
   /* Resolve nome/documento das partes "ao vivo" a partir da entidade referenciada
      (parceiro/empresa/unidade) pelo ref_id — assim o contrato sempre reflete os
@@ -302,11 +328,12 @@ export class ContractsService {
     }
   }
 
-  async create(dto: CreateContractDto, organizationId: string, actor?: string, actorId?: string) {
+  async create(dto: CreateContractDto, organizationId: string, actor?: string, actorId?: string, conferencia?: ConferenciaDaGravacao) {
     /* `user` do payload é DESCARTADO (só serve para não vazar como coluna): o autor da
        auditoria vem do token autenticado (`actor`/`actorId`), que o cliente não consegue forjar.
        `user` é o snapshot do nome; `userId` resolve o nome ATUAL na leitura (renome reflete). */
     const { user: _clientUser, ...data } = dto
+    await this.conferir(organizationId, null, null, data as Record<string, unknown>, conferencia)
     const numero = await this.resolveNumero(organizationId, (data as { numero?: string }).numero)
     const maps = await this.loadMaps(organizationId)
     /* contrato + trilha na MESMA transação (B-10/L-05): se a trilha falhar, o contrato não
@@ -495,7 +522,7 @@ export class ContractsService {
     return contract
   }
 
-  async update(id: string, dto: UpdateContractDto, organizationId: string, actor?: string, actorId?: string) {
+  async update(id: string, dto: UpdateContractDto, organizationId: string, actor?: string, actorId?: string, conferencia?: ConferenciaDaGravacao) {
     /* busca o BRUTO (sem resolvePartesLive) para o diff comparar estado gravado vs novo */
     const old = await this.prisma.contract.findFirst({ where: { id, organizationId } })
     if (!old) throw new NotFoundException('Contrato não encontrado')
@@ -505,6 +532,7 @@ export class ContractsService {
     /* edição simultânea (B-16): a tela diz qual versão leu; outra gravação no meio = 409 */
     const versao = versaoDoPedido(versaoLida)
     if (versao && !mesmaVersao(old.updatedAt, versao)) throw conflitoDeEdicao('contrato', await this.ultimaAlteracao(id))
+    await this.conferir(organizationId, id, old as Record<string, unknown>, data as Record<string, unknown>, conferencia)
     const maps = await this.loadMaps(organizationId)
 
     /* gravação + trilha na MESMA transação (B-10/L-05): se a trilha falhar, a alteração
