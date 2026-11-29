@@ -256,7 +256,7 @@ export default function EmailConfigPage() {
                   <div className="flex items-center gap-1.5">
                     <input disabled={!isAdmin || !cfg.podeGuardarSenha} type={verSenha ? 'text' : 'password'} className={input}
                       value={senha} onChange={(e) => setSenha(e.target.value)} placeholder="senha ou senha de aplicativo" autoComplete="new-password" />
-                    <button type="button" onClick={() => setVerSenha((v) => !v)} className="h-8 px-2 rounded-md border text-muted-foreground hover:text-foreground">
+                    <button aria-label={verSenha ? 'Esconder a senha' : 'Mostrar a senha'} type="button" onClick={() => setVerSenha((v) => !v)} className="h-8 px-2 rounded-md border text-muted-foreground hover:text-foreground">
                       {verSenha ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                     </button>
                   </div>

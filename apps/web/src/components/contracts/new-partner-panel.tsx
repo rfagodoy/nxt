@@ -30,7 +30,7 @@ export function NewPartnerPanel({ onCreated, onClose }: {
             <h2 className="text-sm font-semibold">Cadastrar novo parceiro</h2>
             <p className="text-[11px] text-muted-foreground">Ao salvar, o parceiro entra nas Partes envolvidas deste contrato</p>
           </div>
-          <button type="button" onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors"><X className="h-4 w-4" /></button>
+          <button aria-label="Fechar" type="button" onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors"><X className="h-4 w-4" /></button>
         </div>
         <div className="flex-1 overflow-y-auto p-4">
           <PartnerNewForm

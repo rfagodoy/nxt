@@ -277,9 +277,9 @@ export default function CalendarioPage() {
             <CalendarDays className="h-4 w-4 text-muted-foreground" />
             <h2 className="text-sm font-semibold">Dias não úteis</h2>
             <div className="flex items-center gap-1 ml-2">
-              <button type="button" onClick={() => setYear((y) => y - 1)} className="h-6 w-6 rounded-md hover:bg-muted flex items-center justify-center"><ChevronLeft className="h-3.5 w-3.5" /></button>
+              <button aria-label="Ano anterior" type="button" onClick={() => setYear((y) => y - 1)} className="h-6 w-6 rounded-md hover:bg-muted flex items-center justify-center"><ChevronLeft className="h-3.5 w-3.5" /></button>
               <span className="text-xs font-semibold tabular-nums w-10 text-center">{year}</span>
-              <button type="button" onClick={() => setYear((y) => y + 1)} className="h-6 w-6 rounded-md hover:bg-muted flex items-center justify-center"><ChevronRight className="h-3.5 w-3.5" /></button>
+              <button aria-label="Próximo ano" type="button" onClick={() => setYear((y) => y + 1)} className="h-6 w-6 rounded-md hover:bg-muted flex items-center justify-center"><ChevronRight className="h-3.5 w-3.5" /></button>
             </div>
           </div>
           {isAdmin && (
@@ -348,7 +348,7 @@ export default function CalendarioPage() {
                 <h2 className="text-sm font-semibold">{editando.novo ? 'Marcar dia não útil' : 'Editar dia não útil'}</h2>
                 <p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">{fmtBR(editando.date)}</p>
               </div>
-              <button type="button" onClick={() => setEditando(null)} className="text-muted-foreground hover:text-foreground transition-colors"><X className="h-4 w-4" /></button>
+              <button aria-label="Fechar" type="button" onClick={() => setEditando(null)} className="text-muted-foreground hover:text-foreground transition-colors"><X className="h-4 w-4" /></button>
             </div>
 
             <div className="mt-3 space-y-3">

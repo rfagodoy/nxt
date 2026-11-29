@@ -69,7 +69,7 @@ export function TableToolbar({
                 </select>
                 <input value={f.value} onChange={(e) => upd(f.id, 'value', e.target.value)} placeholder="Valor..."
                   className="h-7 flex-1 rounded-md border border-input bg-background px-2.5 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring" />
-                <button onClick={() => rm(f.id)} className="text-muted-foreground hover:text-destructive transition-colors"><X className="h-3.5 w-3.5" /></button>
+                <button aria-label="Remover filtro" onClick={() => rm(f.id)} className="text-muted-foreground hover:text-destructive transition-colors"><X className="h-3.5 w-3.5" /></button>
               </div>
             ))}
           </div>

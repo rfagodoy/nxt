@@ -71,7 +71,7 @@ export function UncancelInstanceButton({ instanceId, processName, onDone, compac
                   {processName ? `"${processName}" ` : 'O processo '}volta de onde parou e as tarefas retornam para os responsáveis.
                 </p>
               </div>
-              <button type="button" onClick={() => !submitting && setOpen(false)} className="text-muted-foreground hover:text-foreground transition-colors"><X className="h-4 w-4" /></button>
+              <button aria-label="Fechar" type="button" onClick={() => !submitting && setOpen(false)} className="text-muted-foreground hover:text-foreground transition-colors"><X className="h-4 w-4" /></button>
             </div>
 
             <p className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">

@@ -156,7 +156,7 @@ export function ContractHistory({ contractId, reloadKey }: { contractId: string;
                 <select value={f.col} onChange={e => updateFilter(f.id, 'col', e.target.value)} className={cn(selCls, 'w-36')}>{HIST_COLUMNS.map(c => <option key={c.key} value={c.key}>{c.label}</option>)}</select>
                 <select value={f.op} onChange={e => updateFilter(f.id, 'op', e.target.value)} className={cn(selCls, 'w-36')}>{OPERATORS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
                 <input value={f.value} onChange={e => updateFilter(f.id, 'value', e.target.value)} placeholder="Valor..." className="h-7 flex-1 rounded-md border border-input bg-background px-2.5 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring" />
-                <button type="button" onClick={() => removeFilter(f.id)} className="text-muted-foreground hover:text-destructive transition-colors"><X className="h-3.5 w-3.5" /></button>
+                <button aria-label="Remover filtro" type="button" onClick={() => removeFilter(f.id)} className="text-muted-foreground hover:text-destructive transition-colors"><X className="h-3.5 w-3.5" /></button>
               </div>
             ))}
           </div>

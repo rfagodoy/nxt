@@ -616,7 +616,7 @@ export function PartnerDetailView({ partner, onSaved, onDirtyChange, screen, rea
                         </select>
                         <input value={f.value} onChange={e => updateHistFilter(f.id, 'value', e.target.value)} placeholder="Valor..."
                           className="h-7 flex-1 rounded-md border border-input bg-background px-2.5 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring" />
-                        <button type="button" onClick={() => removeHistFilter(f.id)} className="text-muted-foreground hover:text-destructive transition-colors">
+                        <button aria-label="Remover filtro" type="button" onClick={() => removeHistFilter(f.id)} className="text-muted-foreground hover:text-destructive transition-colors">
                           <X className="h-3.5 w-3.5" />
                         </button>
                       </div>

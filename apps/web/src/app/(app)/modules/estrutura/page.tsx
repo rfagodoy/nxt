@@ -82,7 +82,7 @@ function Modal({ title, onClose, wide, children }: { title: string; onClose: () 
       <div className={cn('glass rounded-2xl w-full overflow-hidden flex flex-col max-h-[90vh]', wide ? 'max-w-3xl' : 'max-w-md')}>
         <div className="flex items-center justify-between px-4 py-3 border-b shrink-0">
           <h2 className="text-sm font-semibold">{title}</h2>
-          <button type="button" onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors"><X className="h-4 w-4" /></button>
+          <button aria-label="Fechar" type="button" onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors"><X className="h-4 w-4" /></button>
         </div>
         <div className="p-4 space-y-3 overflow-y-auto">{children}</div>
       </div>
@@ -371,7 +371,7 @@ function UnitRow({ row, flatMode, typeMap, onToggle, onAddChild, onEdit, onMove,
         {flatMode ? (
           <span className={cn('h-1.5 w-1.5 rounded-full shrink-0', view.dot)} />
         ) : (
-          <button type="button" onClick={() => onToggle(u)}
+          <button aria-label={expanded ? 'Recolher' : 'Expandir'} aria-expanded={expanded} type="button" onClick={() => onToggle(u)}
             className={cn('flex h-4 w-4 items-center justify-center text-muted-foreground shrink-0 hover:text-foreground', !hasKids && 'invisible')}>
             {expanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
           </button>
@@ -665,7 +665,7 @@ export default function EmpresasPage() {
               </div>
               <div className="flex items-center gap-1 shrink-0">
                 <button type="button" onClick={() => setCompanyModal({ initial: selected })} className="inline-flex items-center gap-1 h-[var(--campo-altura)] rounded-md border px-2.5 text-xs hover:bg-muted transition-colors"><Pencil className="h-3 w-3" />Editar</button>
-                <button type="button" onClick={() => removeCompany(selected)} className="inline-flex items-center justify-center h-[var(--campo-altura)] w-[var(--campo-altura)] rounded-md border text-muted-foreground hover:text-destructive hover:bg-muted transition-colors"><Trash2 className="h-3.5 w-3.5" /></button>
+                <button aria-label="Excluir empresa" type="button" onClick={() => removeCompany(selected)} className="inline-flex items-center justify-center h-[var(--campo-altura)] w-[var(--campo-altura)] rounded-md border text-muted-foreground hover:text-destructive hover:bg-muted transition-colors"><Trash2 className="h-3.5 w-3.5" /></button>
               </div>
             </div>
             <OrgChart companyId={selected.id} onChanged={loadCompanies} />

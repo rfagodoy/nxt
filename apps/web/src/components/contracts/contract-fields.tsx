@@ -350,7 +350,7 @@ export function IdentificacaoFields({ form, ro, autoNumero = false, numeroPrevie
               {v.objeto.map((id, i) => (
                 <div key={id} className="flex items-center justify-between rounded-md border bg-muted/20 px-3 min-h-[var(--campo-altura)]">
                   <div className="flex items-center gap-2"><span className="text-[10px] font-medium text-muted-foreground w-4 shrink-0 text-right">{i + 1}.</span><span className="text-[length:var(--leitura-fonte)]">{labelOf(objetos.entries, id)}</span></div>
-                  <button type="button" onClick={() => form.set('objeto', v.objeto.filter(x => x !== id))} className="text-muted-foreground hover:text-destructive transition-colors ml-2"><Trash2 className="h-3 w-3" /></button>
+                  <button aria-label="Remover objeto" type="button" onClick={() => form.set('objeto', v.objeto.filter(x => x !== id))} className="text-muted-foreground hover:text-destructive transition-colors ml-2"><Trash2 className="h-3 w-3" /></button>
                 </div>
               ))}
               <select value="" onChange={e => addObjeto(e.target.value)} className={cn(inputCls)}>
@@ -2582,7 +2582,7 @@ function AditivoCard({ a, idx, form, open, onToggle, ro, onOpenCessaoSearch, onA
                     {a.novoObjeto.map((id, i) => (
                       <div key={id} className="flex items-center justify-between rounded-md border bg-background px-3 py-1.5">
                         <span className="text-xs">{i + 1}. {labelOf(objetos.entries, id)}</span>
-                        {!lock && <button type="button" onClick={() => form.patchAditivo(a.id, { novoObjeto: a.novoObjeto.filter(x => x !== id) })} className="text-muted-foreground hover:text-destructive"><Trash2 className="h-3 w-3" /></button>}
+                        {!lock && <button aria-label="Remover objeto" type="button" onClick={() => form.patchAditivo(a.id, { novoObjeto: a.novoObjeto.filter(x => x !== id) })} className="text-muted-foreground hover:text-destructive"><Trash2 className="h-3 w-3" /></button>}
                       </div>
                     ))}
                     {!lock && (
@@ -2615,13 +2615,13 @@ function AditivoCard({ a, idx, form, open, onToggle, ro, onOpenCessaoSearch, onA
                             <option value="">Parte que será cedida...</option>
                             {v.partes.map(p => <option key={p.id} value={p.id}>{labelOf(papeis.entries, p.papel)} — {p.nome || '(sem nome)'}</option>)}
                           </select>
-                          <button type="button" onClick={() => form.remCessao(a.id, c.id)} className="text-muted-foreground hover:text-destructive"><Trash2 className="h-3.5 w-3.5" /></button>
+                          <button aria-label="Remover cessão" type="button" onClick={() => form.remCessao(a.id, c.id)} className="text-muted-foreground hover:text-destructive"><Trash2 className="h-3.5 w-3.5" /></button>
                         </div>
                         <div className="flex gap-2">
                           <input readOnly value={c.nome} onClick={() => { if (c.parteId) onOpenCessaoSearch(a.id, c.id, origem) }}
                             placeholder={c.parteId ? 'Selecionar nova entidade (cessionária)' : 'Escolha a parte primeiro'}
                             className={cn(inputCls, 'flex-1', c.parteId ? 'cursor-pointer' : 'opacity-60 cursor-not-allowed')} />
-                          <button type="button" disabled={!c.parteId} onClick={() => onOpenCessaoSearch(a.id, c.id, origem)} className="flex h-[var(--campo-altura)] w-[var(--campo-altura)] shrink-0 items-center justify-center rounded-md border hover:bg-muted disabled:opacity-50"><Search className="h-3 w-3 text-muted-foreground" /></button>
+                          <button aria-label="Buscar a entidade cessionária" type="button" disabled={!c.parteId} onClick={() => onOpenCessaoSearch(a.id, c.id, origem)} className="flex h-[var(--campo-altura)] w-[var(--campo-altura)] shrink-0 items-center justify-center rounded-md border hover:bg-muted disabled:opacity-50"><Search className="h-3 w-3 text-muted-foreground" /></button>
                         </div>
                       </div>
                     )

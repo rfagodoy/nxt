@@ -330,7 +330,7 @@ export default function PartnerNewForm({ embedded = false, onSaved, onCancel, sc
       {!embedded && (
         <div className="flex items-center gap-3">
           {onCancel ? (
-            <button type="button" onClick={onCancel} className="text-muted-foreground hover:text-foreground transition-colors">
+            <button aria-label="Voltar" type="button" onClick={onCancel} className="text-muted-foreground hover:text-foreground transition-colors">
               <ArrowLeft className="h-4 w-4" />
             </button>
           ) : (

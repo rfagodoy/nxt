@@ -725,7 +725,7 @@ export function SociosFields({ form, ro, isVisible = always, isLocked = never, c
               {isVisible('soc_participacao') && <div className="col-span-2"><input value={s.participacao} onChange={e => form.updSoc(s.id, 'participacao', e.target.value)} disabled={lk('soc_participacao')} placeholder="0,00 %" className={inputCls} /></div>}
               {isVisible('soc_cargo')        && <div className="col-span-2"><input value={s.cargo} onChange={e => form.updSoc(s.id, 'cargo', e.target.value)} disabled={lk('soc_cargo')} placeholder="Ex: Sócio-Diretor" className={inputCls} /></div>}
               <div className="col-span-1 flex justify-center">
-                {!(ro || travada || presa(s)) && <button type="button" onClick={() => form.remSoc(s.id)} className="text-muted-foreground hover:text-destructive transition-colors"><Trash2 className="h-3.5 w-3.5" /></button>}
+                {!(ro || travada || presa(s)) && <button aria-label="Remover sócio" type="button" onClick={() => form.remSoc(s.id)} className="text-muted-foreground hover:text-destructive transition-colors"><Trash2 className="h-3.5 w-3.5" /></button>}
               </div>
             </div>
           ))}
@@ -828,7 +828,7 @@ export function CnaeFields({ form, ro, isVisible = always, isLocked = never }: {
     <div className="flex items-center gap-2 rounded-md border bg-muted/20 px-2.5 min-h-[var(--campo-altura)] text-[length:var(--leitura-fonte)]">
       <span className="font-mono tabular-nums text-primary">{code}</span>
       <span className="min-w-0 flex-1 truncate">{label(code)}</span>
-      {onRemove && <button type="button" onClick={onRemove} className="text-muted-foreground hover:text-destructive"><X className="h-3.5 w-3.5" /></button>}
+      {onRemove && <button aria-label={`Remover ${code}`} type="button" onClick={onRemove} className="text-muted-foreground hover:text-destructive"><X className="h-3.5 w-3.5" /></button>}
     </div>
   )
 

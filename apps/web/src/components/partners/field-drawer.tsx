@@ -107,7 +107,7 @@ export function FieldDrawer({ targetSection, initialField, onClose, onSave }: {
               {isEdit ? `Editando: ${initialField.label}` : 'Defina as propriedades do campo'}
             </p>
           </div>
-          <button type="button" onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors">
+          <button aria-label="Fechar" type="button" onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -153,7 +153,7 @@ export function FieldDrawer({ targetSection, initialField, onClose, onSave }: {
                     <input value={opt.label}
                       onChange={e => updateOption(opt.id, 'label', e.target.value)}
                       placeholder="Rótulo" className={cn(inputCls, 'flex-1')} />
-                    <button type="button" onClick={() => removeOption(opt.id)}
+                    <button aria-label="Remover opção" type="button" onClick={() => removeOption(opt.id)}
                       className="text-muted-foreground hover:text-destructive transition-colors shrink-0">
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -268,11 +268,11 @@ function NewSectionRow({ onSave, onCancel, existingLabels }: {
           autoFocus placeholder="Nome da seção (ex: Fiscal)" className={inputCls} />
         {err && <p className="text-[11px] text-red-500">{err}</p>}
       </div>
-      <button type="button" onClick={save}
+      <button aria-label="Confirmar" type="button" onClick={save}
         className="shrink-0 text-primary hover:text-primary/80 transition-colors">
         <Check className="h-3.5 w-3.5" />
       </button>
-      <button type="button" onClick={onCancel}
+      <button aria-label="Cancelar" type="button" onClick={onCancel}
         className="shrink-0 text-muted-foreground hover:text-foreground transition-colors">
         <X className="h-3.5 w-3.5" />
       </button>
@@ -402,7 +402,7 @@ export function FieldManagerDrawer({ onClose }: { onClose: () => void }) {
             <h2 className="text-sm font-semibold">Configurar campos</h2>
             <p className="text-[11px] text-muted-foreground">Campos e seções personalizados</p>
           </div>
-          <button type="button" onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors">
+          <button aria-label="Fechar" type="button" onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -510,11 +510,11 @@ export function FieldManagerDrawer({ onClose }: { onClose: () => void }) {
                               onClick={() => updateField(field.id, { ...field, visible: nextVisible(!inForm, inTable) })} />
                             <VisBadge char="T" active={inTable} fixed={false} title={inTable ? 'Remover da tabela'     : 'Adicionar na tabela'}
                               onClick={() => updateField(field.id, { ...field, visible: nextVisible(inForm, !inTable) })} />
-                            <button type="button" onClick={() => setEditing(field)}
+                            <button aria-label="Editar campo" type="button" onClick={() => setEditing(field)}
                               className="shrink-0 text-muted-foreground hover:text-foreground transition-colors opacity-0 group-hover/row:opacity-100">
                               <Pencil className="h-3.5 w-3.5" />
                             </button>
-                            <button type="button" onClick={() => removeField(field.id)}
+                            <button aria-label="Remover campo" type="button" onClick={() => removeField(field.id)}
                               className="shrink-0 text-muted-foreground hover:text-destructive transition-colors opacity-0 group-hover/row:opacity-100">
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -607,22 +607,22 @@ export function FieldManagerDrawer({ onClose }: { onClose: () => void }) {
 
                           {isEditing && customSection ? (
                             <>
-                              <button type="button" onClick={saveEdit}
+                              <button aria-label="Salvar seção" type="button" onClick={saveEdit}
                                 className="shrink-0 text-primary hover:text-primary/80 transition-colors">
                                 <Check className="h-3.5 w-3.5" />
                               </button>
-                              <button type="button" onClick={cancelEdit}
+                              <button aria-label="Cancelar" type="button" onClick={cancelEdit}
                                 className="shrink-0 text-muted-foreground hover:text-foreground transition-colors">
                                 <X className="h-3.5 w-3.5" />
                               </button>
                             </>
                           ) : !isNative && customSection ? (
                             <>
-                              <button type="button" onClick={() => startEdit(customSection)}
+                              <button aria-label="Renomear seção" type="button" onClick={() => startEdit(customSection)}
                                 className="shrink-0 text-muted-foreground hover:text-foreground transition-colors opacity-0 group-hover/row:opacity-100">
                                 <Pencil className="h-3.5 w-3.5" />
                               </button>
-                              <button type="button" onClick={() => handleRemoveSection(customSection.id)}
+                              <button aria-label="Remover seção" type="button" onClick={() => handleRemoveSection(customSection.id)}
                                 className="shrink-0 text-muted-foreground hover:text-destructive transition-colors opacity-0 group-hover/row:opacity-100">
                                 <Trash2 className="h-3.5 w-3.5" />
                               </button>
@@ -779,7 +779,7 @@ export function SettingsDrawer({ onClose }: { onClose: () => void }) {
             <h2 className="text-sm font-semibold">Configurações</h2>
             <p className="text-[11px] text-muted-foreground">Visibilidade das colunas na tabela</p>
           </div>
-          <button type="button" onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors">
+          <button aria-label="Fechar" type="button" onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors">
             <X className="h-4 w-4" />
           </button>
         </div>
