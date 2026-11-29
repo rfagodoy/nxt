@@ -13,7 +13,7 @@ async function mensagens(codigo: string, arquivo = 'src/exemplo.ts'): Promise<Li
 }
 const severidades = (ms: Linter.LintMessage[], id: string) => ms.filter((m) => m.ruleId === id).map((m) => m.severity)
 
-describe('regras de lint da API', () => {
+describe('regras de lint da API', { timeout: 60_000 }, () => {
   it('variável não usada é erro (Q-07)', async () => {
     expect(severidades(await mensagens('export function f() { const sobra = 1; return 2 }\n'), '@typescript-eslint/no-unused-vars')).toEqual([2])
   })

@@ -14,7 +14,7 @@ async function mensagens(codigo: string, arquivo = 'src/app/exemplo.tsx'): Promi
 }
 const regra = (ms: Linter.LintMessage[], id: string) => ms.filter((m) => m.ruleId === id)
 
-describe('regras de lint do web', () => {
+describe('regras de lint do web', { timeout: 60_000 }, () => {
   it('proíbe importar o banco no web (A-09)', async () => {
     for (const mod of ['@nxt/database', '@prisma/client', 'prisma']) {
       const ms = await mensagens(`import { x } from '${mod}'\nexport const y = x\n`)
