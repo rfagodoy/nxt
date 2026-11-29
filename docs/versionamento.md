@@ -49,7 +49,24 @@ As tags antigas por data (`v2026.10.18.6` e anteriores) ficam como histórico. A
 ## Onde fica a versão
 
 - `version` no `package.json` da raiz **e** de todos os workspaces (`apps/*`, `packages/*`), sempre iguais.
-- `CHANGELOG.md` na raiz, no formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), em português.
+- `CHANGELOG.md` na raiz, no formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), em português, escrito para **quem usa** o sistema.
+- `docs/versoes/X.Y.Z.md`: a **nota técnica** da versão, para **quem instala e mantém** (o que muda, dados e migrações, como atualizar, o que conferir, limitações, o que não foi testado). Modelo em [docs/versoes/MODELO.md](versoes/MODELO.md).
+
+## Ambientes
+
+O Nxt roda em três ambientes separados. Cada um tem o **próprio banco, os próprios segredos** (`AUTH_JWT_SECRET`, `MAIL_ENCRYPTION_KEY`, senha do banco) e a própria pasta de anexos; nada é compartilhado entre eles.
+
+| Ambiente | Para quê | Banco | Quem usa | Dados |
+|---|---|---|---|---|
+| **Desenvolvimento** | Escrever e testar o código; testes automáticos e smokes | Local (SQL Server da máquina ou `docker-compose`), um por branch/worktree quando preciso | Quem desenvolve | Seed e `tools/seed-demo.mjs`; **nunca** dado real |
+| **Homologação** | Validar a versão candidata **instalada pelo mesmo instalador e pacote** que irão para produção, antes da tag | Próprio, separado do de produção | PO e quem vai validar no cliente | Fictícios ou uma cópia **anonimizada** de produção |
+| **Produção** | Uso real | Do cliente | Usuários | Reais |
+
+Regras:
+
+- Teste automático, smoke e varredura de segurança rodam em desenvolvimento ou homologação, **nunca** em produção.
+- Uma versão só vai para produção depois de **instalada e validada na homologação** (passo 7 abaixo).
+- Produção e homologação são instaladas pelo `deploy/` (`deploy/README.md`), nunca copiando pastas à mão.
 
 ## Como gerar uma versão
 
@@ -58,7 +75,9 @@ As tags antigas por data (`v2026.10.18.6` e anteriores) ficam como histórico. A
 3. **Atualizar a versão** em todos os `package.json` de uma vez, sem criar tag:
    `npm version X.Y.Z --workspaces --include-workspace-root --no-git-tag-version`
 4. **CHANGELOG.md:** nova seção `## [X.Y.Z] — Codinome — AAAA-MM-DD`, com as subseções do Keep a Changelog (Adicionado, Alterado, Corrigido, Removido, Segurança) escritas para quem usa o sistema.
-5. **Em uma MAJOR nova:** um parágrafo curto sobre o homenageado no CHANGELOG e nas notas da release.
-6. **Commit e tag locais.** Como o master é protegido, a mudança entra por PR; depois do merge, a tag vai no commit do master:
+5. **Nota técnica:** `docs/versoes/X.Y.Z.md`, a partir de [docs/versoes/MODELO.md](versoes/MODELO.md). Toda versão que muda instalação, dados ou comportamento tem a sua; uma PATCH só de texto pode dizer isso numa linha.
+6. **Em uma MAJOR nova:** um parágrafo curto sobre o homenageado no CHANGELOG e nas notas da release.
+7. **Instalar e validar na homologação**, com o pacote e o instalador da versão, seguindo a seção "Como atualizar" da nota técnica (inclui o backup antes de migrar). Conferir a seção "O que conferir depois" e registrar na nota quem validou e quando. Problema encontrado volta para o passo 2; a versão só segue com a homologação aprovada pelo PO.
+8. **Commit e tag locais.** Como o master é protegido, a mudança entra por PR; depois do merge, a tag vai no commit do master:
    `git tag -a vX.Y.Z-codinome -m "Versão X.Y — Codinome"`.
    **Não envie** (`git push --tags`, `gh release create`) sem confirmação do PO.
