@@ -17,7 +17,8 @@ import { PrismaClient } from '@prisma/client'
 import { novoRegistro, apagarCriados, exigirMarcaLivre } from './registro-de-criados.mjs'
 
 const API = `${process.env.SMOKE_API ?? 'http://localhost:3001'}/api`
-const PASS = process.env.SMOKE_PASS || 'Nxt@2026'
+import { senhaDoSmoke } from './ambiente.mjs'
+const PASS = senhaDoSmoke()
 const prisma = new PrismaClient()
 
 /* CNPJs válidos (dígito verificador confere) reservados para o teste. */

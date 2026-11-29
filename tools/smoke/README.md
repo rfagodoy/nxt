@@ -58,8 +58,8 @@ endereço inventado geraria quique e sujaria a reputação do remetente.
 ele carrega o `DATABASE_URL` de `apps/api/.env` antes de chamar o script. Os smokes
 que só falam HTTP (2 e 4) dispensam esse embrulho.
 
-A senha do usuário de teste vem de `SMOKE_PASS` (padrão: a do ambiente local de
-desenvolvimento). **Não** aponte estes scripts para uma base real: eles criam,
+A senha do admin vem de `SMOKE_PASS`, **sem padrão** (a senha publicada `Nxt@2026` deixou de existir: o seed gera a do admin). Sem ela o roteiro para. Banco novo, com a senha provisória do seed e troca obrigatória: rode antes `SENHA_INICIAL=<a do seed> SMOKE_PASS=<a dos roteiros> node tools/smoke/preparar-admin.mjs`, que troca a senha uma vez.
+**Não** aponte estes scripts para uma base real: eles criam,
 cancelam e apagam registros.
 
 ## Limpeza

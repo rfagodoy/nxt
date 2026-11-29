@@ -1,4 +1,5 @@
 /* Smoke do item 2: ativar workflow exige TIPO (contrato/aditivo/parceiro). */
+import { senhaDoSmoke } from './ambiente.mjs'
 const API = `${process.env.SMOKE_API ?? 'http://localhost:3001'}/api`
 let pass = 0, fail = 0
 const check = (ok, label, extra = '') => { if (ok) { pass++; console.log(`  OK   ${label}`) } else { fail++; console.log(`  FALHA ${label} ${extra}`) } }
@@ -26,7 +27,7 @@ const bpmn = `<?xml version="1.0" encoding="UTF-8"?>
 const run = async () => {
   const r = await fetch(`${API}/auth/login`, {
     method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ email: 'admin@nxt.local', password: process.env.SMOKE_PASS || 'Nxt@2026' }),
+    body: JSON.stringify({ email: 'admin@nxt.local', password: senhaDoSmoke() }),
   })
   const token = (await r.json()).accessToken
   const A = async (path, init = {}) => {
