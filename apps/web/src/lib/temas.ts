@@ -26,7 +26,7 @@ export const TEMAS: readonly Tema[] = [
     id: 'nxt-claro',
     nome: 'Nxt-Claro',
     base: 'light',
-    amostra: ['#E3E9E4', '#2E3B33', '#169E62', '#D9F26B'],
+    amostra: ['#E3E9E4', '#2E3B33', '#128251', '#D9F26B'],
   },
   {
     id: 'nxt-escuro',

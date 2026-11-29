@@ -29,12 +29,8 @@ const PARES: Array<[texto: string, fundo: string]> = [
 /* Exceções conhecidas, com o mínimo que ainda se exige e o motivo. Cada uma está no
    registro de riscos residuais (SECURITY.md) até a decisão do PO. */
 const EXCECOES: Record<string, { minimo: number; motivo: string }> = {
-  'nxt-claro:primary-foreground/primary': {
-    minimo: 3,
-    motivo:
-      'verde da marca (Emerald) com texto branco: 3,48:1 — passa só para texto grande e componentes (AA 1.4.11); trocar o tom é decisão de identidade visual',
-  },
-  'nxt-claro:acao-tinta/acao': { minimo: 3, motivo: 'mesmo verde da marca usado como cor de ação' },
+  /* vazia: o verde da marca no Nxt-Claro foi escurecido de 35% para 29% de luminosidade
+     (3,48:1 → 4,83:1 com texto branco), decisão do PO de 29/11/2026 */
 }
 
 describe('contraste dos 8 temas (F-09)', () => {

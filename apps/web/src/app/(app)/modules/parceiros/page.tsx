@@ -36,6 +36,7 @@ import {
 } from '@/components/list/filtro-coluna'
 import { buscarTodasAsPaginas, TETO_DA_PAGINA } from '@/lib/buscar-todas-as-paginas'
 import { MostrarArquivados } from '@/components/list/mostrar-arquivados'
+import { useSession } from '@/lib/session-context'
 
 const STATUS_CLS: Record<string, string> = {
   ATIVO: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
@@ -344,6 +345,10 @@ export default function ParceirosPage() {
   const [mostrarArquivados, setMostrarArquivados] = useState(false)
   const [pageSize, setPageSize] = useState(25)
   const [showFields, setShowFields] = useState(false)
+  /* A gaveta Configurações define campos e seções da lista para a ORGANIZAÇÃO inteira:
+     só admin (decisão do PO de 29/11/2026; a API também recusa, S-45). */
+  const { data: sessao } = useSession()
+  const ehAdmin = sessao?.user.role === 'admin'
   /* indicador clicado = filtro de um clique pelo status; filtro na coluna = "contém" em E */
   const [statusFiltro, setStatusFiltro] = useState<string | null>(null)
   const filtroCol = useFiltroColuna('parceiros')
@@ -776,13 +781,15 @@ export default function ParceirosPage() {
           configSlot={
             <>
               <BotaoFiltroColuna ligado={filtroCol.ligado} onClick={filtroCol.alternar} />
-              <button
-                onClick={() => setShowFields(true)}
-                className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md border text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-              >
-                <Settings2 className="h-3.5 w-3.5" />
-                Configurações
-              </button>
+              {ehAdmin && (
+                <button
+                  onClick={() => setShowFields(true)}
+                  className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md border text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                >
+                  <Settings2 className="h-3.5 w-3.5" />
+                  Configurações
+                </button>
+              )}
             </>
           }
           filteredCount={serverTotal}
@@ -903,7 +910,7 @@ export default function ParceirosPage() {
         </div>
       </div>
 
-      {showFields && <SettingsDrawer onClose={() => setShowFields(false)} />}
+      {showFields && ehAdmin && <SettingsDrawer onClose={() => setShowFields(false)} />}
     </>
   )
 }

@@ -14,6 +14,10 @@ describe('regraDaChave', () => {
     'nxt:settings:contratos:papeis:v2',
     'nxt:settings:parametros:contrato-numeracao',
     'nxt:settings:smtpx',
+    // definição de campos e seções da organização (decisão do PO, 29/11/2026)
+    'nxt:sections:parceiros:order',
+    'nxt:fields:contratos',
+    'nxt:fields:contratos:nativevis',
   ])('%s: todos leem, só admin grava', (chave) => {
     expect(regraDaChave(chave)).toEqual({ leitura: 'todos', gravacao: 'admin' })
   })
@@ -22,8 +26,6 @@ describe('regraDaChave', () => {
     'nxt:me:densidade',
     'nxt:me:lista:filtro-coluna:contratos',
     'nxt:columns:contratos',
-    'nxt:sections:parceiros:order',
-    'nxt:fields:contratos',
     'nxt:views:contratos',
   ])('%s: todos leem e gravam', (chave) => {
     expect(regraDaChave(chave)).toEqual({ leitura: 'todos', gravacao: 'todos' })

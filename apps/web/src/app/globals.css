@@ -98,7 +98,7 @@
     --input: 150 14% 88%;
 
     /* Emerald — acento primário da marca (botões/ações/ativos) */
-    --primary: 154 76% 35%;
+    --primary: 154 76% 29%;
     --primary-foreground: 0 0% 100%;
 
     --secondary: 150 16% 92%;
@@ -116,7 +116,7 @@
     --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 100%;
 
-    --ring: 154 76% 35%;
+    --ring: 154 76% 29%;
     --radius: 0.5rem;
 
     /* sidebar: ILHA de Forest Ink fumê nos DOIS temas (vidro). O texto é claro sempre —
@@ -170,9 +170,9 @@
     --dash-barra-fraca: #CDE8D9;
     --dash-item: #F4F7F5;
     --dash-item-hover: #EAF0EC;
-    --acao: hsl(154 76% 35%);
+    --acao: hsl(154 76% 29%);
     --acao-tinta: #FFFFFF;
-    --acao-hover: hsl(154 76% 35% / 0.9);
+    --acao-hover: hsl(154 76% 29% / 0.9);
     /* painel da marca no login (cada tema troca) */
     --login-de: hsl(156 40% 10%);
     --login-ate: hsl(150 46% 5%);

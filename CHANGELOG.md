@@ -22,7 +22,8 @@ A 3.0 leva o Nxt ao padrão de qualidade e segurança do sistema de referência 
 - **Anexos** são conferidos pelo conteúdo; SVG, HTML e XML não são mais aceitos, mesmo renomeados.
 - **Mesmo e-mail em duas organizações** não é mais aceito.
 - **Lista de Processos** mostra as 1.000 instâncias mais recentes; a lista de contratos abre mais rápido com muitos registros e não repete nem pula linhas entre páginas.
-- O texto secundário e o vermelho de excluir ficaram um pouco mais escuros nos temas claros, para leitura melhor.
+- O texto secundário, o vermelho de excluir e o verde dos botões (tema Nxt-Claro) ficaram um pouco mais escuros, para leitura melhor.
+- **Configurações das listas** de Contratos e Parceiros (campos e seções, que valem para todos) passam a ser só do administrador.
 
 ### Adicionado
 
