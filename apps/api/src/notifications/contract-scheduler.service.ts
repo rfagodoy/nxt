@@ -217,9 +217,7 @@ export class ContractSchedulerService implements OnModuleInit {
          nada (formato de key mudou? base ilegível?). Na dúvida, não apaga.
       3. Janela de graça: só reapa blob comprovadamente mais velho que `graceHours`. Um upload
          recém-feito cujo contrato ainda não foi salvo fica protegido até o dono desistir. */
-  async sweepOrphans(
-    graceHours = 48,
-  ): Promise<{
+  async sweepOrphans(graceHours = 48): Promise<{
     blobs: number
     referenciados: number
     orfaos: number

@@ -19,14 +19,12 @@ export class RealtimeInterceptor implements NestInterceptor {
 
   intercept(ctx: ExecutionContext, next: CallHandler): Observable<unknown> {
     if (ctx.getType() !== 'http') return next.handle()
-    const req = ctx
-      .switchToHttp()
-      .getRequest<{
-        method: string
-        originalUrl?: string
-        url: string
-        user?: Record<string, unknown>
-      }>()
+    const req = ctx.switchToHttp().getRequest<{
+      method: string
+      originalUrl?: string
+      url: string
+      user?: Record<string, unknown>
+    }>()
     const topicos = topicosDaRota(req.method, req.originalUrl ?? req.url)
     const org = req.user?.[ORG_CLAIM]
     if (topicos.length === 0 || typeof org !== 'string' || !org) return next.handle()
