@@ -1,5 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common'
 import { PrismaService } from '../prisma.service'
+import { fraseDoErro } from '../erros/frase-do-erro'
+import { requestIdAtual } from '../observability/structured-logger'
 import {
   avaliarContrato,
   avaliarParceiro,
@@ -220,7 +222,8 @@ export class ImportService {
       } catch (e) {
         falhas++
         r.acao = 'ERRO'
-        r.problemas = [{ linha: r.linha, mensagem: `Falhou ao gravar: ${e instanceof Error ? e.message : String(e)}` }]
+        // A tela mostra a frase da regra ou a genérica com a referência; o texto do banco só no log (S-43).
+        r.problemas = [{ linha: r.linha, mensagem: fraseDoErro(e, requestIdAtual()) }]
         this.logger.error(`import ${tipo} linha ${r.linha}: ${String(e)}`)
       }
     }
