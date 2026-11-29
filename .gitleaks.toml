@@ -12,3 +12,9 @@ regexes = ['''Ci_Dummy_Pw_1234''']
 [[allowlists]]
 description = "Falso positivo: URL JDBC do Keycloak de desenvolvimento (host:porta/banco, sem senha), removido do docker-compose"
 commits = ["b67673a63e2c6bbf86f3fb0f1c2949559a377c5b"]
+
+[[allowlists]]
+description = "Senhas fictícias dos testes de segurança (E2, 29/11/2026): o roteiro e a suíte de IDOR criam usuários de prova num banco de TESTE e tentam usar estas senhas; não abrem nada fora dele"
+condition = "AND"
+paths = ['''tools/smoke/provar-seguranca\.mjs''', '''apps/api/src/seguranca/idor\.integracao\.test\.ts''']
+regexes = ['''^[A-Z][A-Za-z-]+-2026$''']

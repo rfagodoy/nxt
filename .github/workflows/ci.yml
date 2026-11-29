@@ -70,6 +70,10 @@ jobs:
       - name: Scripts de implantação (encoding)
         run: node tools/check-deploy-scripts.mjs
 
+      # Sintaxe de todo .ps1 e .sh de deploy/ e os testes das funções dos instaladores (E3).
+      - name: Scripts de implantação (sintaxe e funções)
+        run: node tools/testar-deploy.mjs
+
       # Gate de segurança do RUNTIME (produção; devdeps ficam de fora — CVE de
       # ferramenta de build não chega ao cliente).
       #
@@ -182,6 +186,9 @@ jobs:
           WEB_URL: http://localhost:3000
           STORAGE_DRIVER: local
           STORAGE_DIR: ${{ runner.temp }}/storage
+          # todos os roteiros saem do mesmo IP: sem isto, o limite de login por IP (20/min)
+          # recusaria os roteiros seguintes com 429
+          AUTH_IP_MAX: "1000"
         run: |
           nohup node dist/apps/api/src/main > "$RUNNER_TEMP/api.log" 2>&1 &
           for i in $(seq 1 60); do curl -sf http://localhost:3001/api/health && exit 0; sleep 2; done
@@ -192,6 +199,17 @@ jobs:
           SENHA_INICIAL: ${{ env.ADMIN_PASSWORD }}
         run: node tools/smoke/preparar-admin.mjs
 
+      # S-25c/S-25b: chamadas diretas sem token, papel errado, outra organização, campo fora da
+      # lista branca — e o banco conferido sem alteração. Depois, a suíte de IDOR do vitest.
+      - name: Prova de segurança (chamada direta ao servidor)
+        run: node tools/smoke/provar-seguranca.mjs
+      - name: Suíte de IDOR contra o banco
+        working-directory: apps/api
+        env:
+          NXT_TESTE_API: http://localhost:3001/api
+        run: npx vitest run src/seguranca
+      - name: Prova de integridade dos dados
+        run: node tools/smoke/provar-integridade-dos-dados.mjs
       - name: Roteiro — importação
         run: node tools/smoke/smoke-import.mjs
       - name: Roteiro — recuperação de senha
