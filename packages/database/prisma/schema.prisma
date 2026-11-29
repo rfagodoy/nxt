@@ -47,6 +47,10 @@ model User {
   // Anti-brute-force: bloqueio temporário da conta após falhas seguidas.
   failedLoginAttempts Int       @default(0)
   lockedUntil         DateTime?
+  // LGPD (P-03): pode ver os dados pessoais de parceiros (CPF, RG, nascimento, contatos,
+  // endereços, bancos, sócios). O admin vê sempre, com ou sem a marca; os usuários que
+  // já existiam começam SEM (decisão do PO, 29/11/2026). Concedida em Usuários, com registro.
+  podeVerDadosPessoais Boolean  @default(false)
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
 
@@ -385,6 +389,8 @@ model Partner {
   enderecos      String   @default("[]") @db.NVarChar(Max) // [JSON]
   bancos         String   @default("[]") @db.NVarChar(Max) // [JSON]
   socios         String   @default("[]") @db.NVarChar(Max) // [JSON]
+  // LGPD (P-02, P-08): quando os dados pessoais foram eliminados (retenção ou pedido do titular)
+  anonimizadoEm  DateTime?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
@@ -749,4 +755,42 @@ model OrgUnit {
   @@index([organizationId])
   @@index([groupCompanyId])
   @@map("org_units")
+}
+
+// ─── LGPD (Etapa 6 da aderência) ─────────────────────────────────────────────
+// Registro das operações de LGPD: permissão de ver dados pessoais concedida/retirada,
+// pedidos do titular (exportar, corrigir, eliminar), rodadas da retenção e mudança de
+// prazos. NÃO guarda o dado pessoal — só o alvo (id) e o que foi feito. Imutável: um
+// trigger recusa UPDATE e DELETE (migração 20261130060000_lgpd). Sem FK de propósito,
+// como as trilhas: o registro sobrevive ao que ele descreve.
+model RegistroLgpd {
+  id             String   @id @default(cuid())
+  organizationId String
+  // PERMISSAO_CONCEDIDA | PERMISSAO_RETIRADA | TITULAR_EXPORTACAO | TITULAR_CORRECAO |
+  // TITULAR_ELIMINACAO | RETENCAO_EXECUCAO | RETENCAO_CONFIGURADA
+  tipo           String
+  autorId        String?  // null = rotina automática
+  autorNome      String
+  alvoTipo       String   // USUARIO | PARCEIRO | SISTEMA
+  alvoId         String?
+  detalhe        String   @default("{}") @db.NVarChar(Max) // [JSON] protocolo, solicitante, contagens…
+  createdAt      DateTime @default(now())
+
+  @@index([organizationId, createdAt])
+  @@index([alvoTipo, alvoId])
+  @@map("lgpd_registros")
+}
+
+// Prazos de retenção por organização (P-02). Nulo = desligado: sem prazo, a rotina não
+// altera nada e só registra que não fez nada. Os prazos são do encarregado de dados
+// (docs/lgpd/decisoes.md); por isso nascem em branco.
+model RetencaoLgpd {
+  organizationId      String   @id
+  parceiroInativoDias Int?     // anonimizar parceiro INATIVO sem alteração há X dias
+  trilhaDias          Int?     // trilhas com mais de Y dias (eliminação pelo DBA)
+  anexosDias          Int?     // anexos de contrato encerrado há Z dias (eliminação pelo DBA)
+  atualizadoPor       String?
+  updatedAt           DateTime @updatedAt
+
+  @@map("lgpd_retencao")
 }
