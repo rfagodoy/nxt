@@ -178,6 +178,28 @@ Deve 'sem contas de serviço (instalação com -PularServicos): só Administrado
   @($sem | ForEach-Object { $_.Conceder } | Where-Object { $_ -like 'NT SERVICE\*' }).Count -eq 0
 }
 
+Write-Host 'Ler-ConexaoSql'
+Deve 'porta vira vírgula (sintaxe do sqlcmd) e a senha perde as chaves do Prisma' {
+  $c = Ler-ConexaoSql 'sqlserver://srv:1433;database=nxt;user=nxt_migrate;password={a;b};encrypt=true'
+  $c.Servidor -eq 'srv,1433' -and $c.Banco -eq 'nxt' -and $c.Usuario -eq 'nxt_migrate' -and $c.Senha -eq 'a;b'
+}
+Deve 'instância nomeada e username' {
+  $c = Ler-ConexaoSql 'sqlserver://srv\INST;database=x;username=u;password=p'
+  $c.Servidor -eq 'srv\INST' -and $c.Usuario -eq 'u' -and $c.Senha -eq 'p'
+}
+Deve 'aceita aspas em volta' { (Ler-ConexaoSql '"sqlserver://s;database=d;user=u;password=p"').Banco -eq 'd' }
+DeveLancar 'recusa URL sem banco' { Ler-ConexaoSql 'sqlserver://s;user=u;password=p' }
+
+Write-Host 'Gravar-Estado'
+Deve 'grava JSON com resultado, quando e os extras' {
+  $arq = Join-Path (Nova-PastaTemporaria) 'estado.json'
+  Gravar-Estado $arq 'falha' 'Backup falhou' @{ arquivo = 'x.bak'; cifrado = $false }
+  $j = Get-Content -Raw -Encoding UTF8 $arq | ConvertFrom-Json
+  $j.resultado -eq 'falha' -and $j.mensagem -eq 'Backup falhou' -and $j.arquivo -eq 'x.bak' -and $j.quando -match '^\d{4}-\d{2}-\d{2}T'
+}
+DeveLancar 'recusa resultado fora de ok/aviso/falha' { Gravar-Estado (Join-Path (Nova-PastaTemporaria) 'e.json') 'talvez' 'x' @{} }
+DeveLancar 'recusa extra com nome de senha' { Gravar-Estado (Join-Path (Nova-PastaTemporaria) 'e.json') 'ok' 'x' @{ senha = '1' } }
+
 Write-Host ''
 if ($script:falhas -gt 0) {
   Write-Host "REPROVADO: $($script:falhas) de $($script:total) teste(s)" -ForegroundColor Red

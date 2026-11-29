@@ -59,7 +59,9 @@ param(
   [string]$WebUrl = 'http://localhost:3000',
   [string]$WinSwPath,
   [switch]$PularServicos,
+  [string]$DatabaseUrlMigracao,
   [string]$BackupCopiaPara = '',
+  [string]$CertificadoBackup = '',
   [switch]$PularBackup
 )
 
@@ -167,8 +169,23 @@ foreach ($k in (Ajustar-WebEnv $web $api['PORT'])) { Aviso "web.env: $k removida
 Escrever-Env "$Root\config\web.env" $web
 Ok 'config\web.env escrito'
 
+# backup.env: credencial de MANUTENÇÃO (nxt_migrate: migrações, seed, backup, teste de
+# restauração, volta) e a configuração do backup. Só Administradores e SYSTEM leem —
+# o serviço da API nunca vê esta credencial (B-18).
+$bkp = Ler-Env "$Root\config\backup.env"
+if ($DatabaseUrlMigracao) { $bkp['DATABASE_URL_MIGRACAO'] = $DatabaseUrlMigracao }
+if (-not $bkp['DATABASE_URL_MIGRACAO']) {
+  throw 'Falta a conexão de manutenção (login nxt_migrate). Crie os logins com deploy\sql\criar-usuarios-do-banco.sql e passe -DatabaseUrlMigracao.'
+}
+if ($BackupCopiaPara)   { $bkp['BACKUP_COPIA_PARA'] = $BackupCopiaPara }
+if ($CertificadoBackup) { $bkp['BACKUP_CERTIFICADO'] = $CertificadoBackup }
+if (-not $bkp['BACKUP_DIAS']) { $bkp['BACKUP_DIAS'] = '14' }
+Escrever-Env "$Root\config\backup.env" $bkp
+Ok 'config\backup.env escrito (somente SYSTEM e Administradores)'
+
 Passo 'Banco de dados'
-$env:DATABASE_URL = $api['DATABASE_URL']
+# Migração e seed com o login de manutenção: o da aplicação não tem DDL.
+$env:DATABASE_URL = $bkp['DATABASE_URL_MIGRACAO']
 Push-Location $Root
 try {
   & npx prisma migrate deploy --schema packages\database\prisma\schema.prisma
@@ -202,14 +219,12 @@ if (-not $PularServicos) {
 }
 
 Passo 'Permissões da pasta'
-# Depois dos serviços: o icacls só reconhece NT SERVICE
-xt-api quando o serviço existe.
+# Depois dos serviços: o icacls só reconhece NT SERVICE\nxt-api quando o serviço existe.
 $servicosExistem = (Get-Service nxt-api -ErrorAction SilentlyContinue) -and (Get-Service nxt-web -ErrorAction SilentlyContinue)
 $contasSql = @(Contas-DoSqlServerLocal)
 if ($servicosExistem) {
   Aplicar-Acl (Regras-DeAcl $Root $contasSql)
-  Ok "$Root sem herança: Administradores e SYSTEM controlam; NT SERVICE
-xt-* leem, gravam só em logs, storage e cache do web"
+  Ok "$Root sem herança: Administradores e SYSTEM controlam; NT SERVICE\nxt-* leem, gravam só em logs, storage e cache do web"
 } else {
   Aplicar-Acl (Regras-DeAcl $Root $contasSql -SemContasDosServicos)
   Aviso 'Serviços não registrados: a pasta ficou só para Administradores e SYSTEM. Registre os serviços e rode o instalador de novo para as contas deles ganharem acesso.'
@@ -220,7 +235,7 @@ if (-not $PularBackup) {
   Passo 'Backup agendado'
   # Sem agendamento, o backup existe e nunca roda — foi assim até aqui. O script é
   # idempotente, então reinstalar apenas reescreve as tarefas.
-  & (Join-Path $Root 'deploy\backup\agendar-backup.ps1') -Root $Root -CopiaPara $BackupCopiaPara
+  & (Join-Path $Root 'deploy\backup\agendar-backup.ps1') -Root $Root
 }
 
 Passo 'Instalação concluída'

@@ -124,6 +124,33 @@ deve 'backup sem o usuário do serviço; com o grupo do SQL Server local' t_perm
 deve 'backup.env só root' t_perm_backup_env
 deve 'nada para outros fora a raiz' t_perm_outros
 
+echo 'ler_conexao_sql'
+t_conexao() {
+  ler_conexao_sql 'sqlserver://srv:1433;database=nxt;user=nxt_migrate;password={a;b};encrypt=true'
+  [[ "$SQL_SERVIDOR" == "srv,1433" && "$SQL_BANCO" == "nxt" && "$SQL_USUARIO" == "nxt_migrate" && "$SQL_SENHA" == "a;b" ]]
+}
+t_conexao_inst() {
+  ler_conexao_sql 'sqlserver://srv\INST;database=x;username=u;password=p'
+  [[ "$SQL_SERVIDOR" == 'srv\INST' && "$SQL_USUARIO" == "u" && "$SQL_SENHA" == "p" ]]
+}
+t_conexao_sem_banco() { ler_conexao_sql 'sqlserver://s;user=u;password=p'; }
+deve 'porta vira vírgula e a senha perde as chaves do Prisma' t_conexao
+deve 'instância nomeada e username' t_conexao_inst
+nao_deve 'recusa URL sem banco' t_conexao_sem_banco
+
+echo 'gravar_estado'
+t_estado() {
+  local f="$TMP_TESTES/estado.json"
+  gravar_estado "$f" falha 'Backup "falhou"' arquivo=x.bak cifrado=nao
+  grep -q '"resultado": "falha"' "$f" && grep -q '"mensagem": "Backup \\"falhou\\""' "$f" &&
+    grep -q '"arquivo": "x.bak"' "$f" && grep -Eq '"quando": "[0-9]{4}-[0-9]{2}-[0-9]{2}T' "$f"
+}
+t_estado_invalido() { gravar_estado "$TMP_TESTES/e2.json" talvez x; }
+t_estado_senha() { gravar_estado "$TMP_TESTES/e3.json" ok x senha=1; }
+deve 'grava JSON com resultado, quando e os extras (com escape)' t_estado
+nao_deve 'recusa resultado fora de ok/aviso/falha' t_estado_invalido
+nao_deve 'recusa extra com nome de senha' t_estado_senha
+
 echo 'units do systemd'
 UNITS="$AQUI/.."
 t_unit_web_host() { grep -q '^ExecStart=/usr/bin/npm run start -- -H 127.0.0.1$' "$UNITS/nxt-web.service"; }

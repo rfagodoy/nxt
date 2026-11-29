@@ -243,3 +243,83 @@ function Contas-DoSqlServerLocal {
   }
   return $contas
 }
+
+# ── Banco ──────────────────────────────────────────────────────────────────────
+
+# Lê a DATABASE_URL do Prisma (sqlserver://host:porta;database=…;user=…;password=…)
+# no formato que o sqlcmd entende. Duas armadilhas que este parser resolve:
+#  · porta: o Prisma usa "host:1433", o sqlcmd usa "host,1433" (com dois-pontos ele
+#    procura uma instância chamada 1433);
+#  · senha com ";" ou "=": o Prisma exige {chaves} em volta — que não fazem parte da
+#    senha.
+function Ler-ConexaoSql([string]$url) {
+  $u = $url.Trim().Trim('"')
+  if ($u -notmatch '^sqlserver://([^;]+)(;.*)?$') { throw 'A conexão não é do SQL Server (esperado sqlserver://servidor;database=...).' }
+  $alvo = $Matches[1]
+  $resto = [string]$Matches[2]
+  $campos = @{}
+  $nome = ''; $valor = ''; $lendoValor = $false; $chave = 0
+  foreach ($ch in ($resto.TrimStart(';') + ';').ToCharArray()) {
+    if ($chave -gt 0) {
+      if ($ch -eq '}') { $chave-- } else { $valor += $ch }
+      continue
+    }
+    if ($ch -eq ';') {
+      if ($nome) { $campos[$nome.Trim().ToLowerInvariant()] = $valor }
+      $nome = ''; $valor = ''; $lendoValor = $false
+    } elseif (-not $lendoValor -and $ch -eq '=') {
+      $lendoValor = $true
+    } elseif ($lendoValor -and $ch -eq '{' -and $valor -eq '') {
+      $chave++
+    } elseif ($lendoValor) {
+      $valor += $ch
+    } else {
+      $nome += $ch
+    }
+  }
+  $servidor = $alvo
+  if ($alvo -match '^(.+):(\d+)$') { $servidor = "$($Matches[1]),$($Matches[2])" }
+  $usuario = $campos['user']
+  if (-not $usuario) { $usuario = $campos['username'] }
+  if (-not $campos['database']) { throw 'A conexão não informa o banco (database=...).' }
+  return @{ Servidor = $servidor; Banco = $campos['database']; Usuario = $usuario; Senha = $campos['password'] }
+}
+
+# ── Estado das rotinas (backup, restauração) ───────────────────────────────────
+
+# Grava o resultado da última execução em JSON (logs\backup-estado.json etc.). É o que
+# o verificar-instalacao lê e o que um monitoramento externo pode olhar: falha de
+# backup que só aparece num .log que ninguém abre não é aviso.
+function Gravar-Estado([string]$arquivo, [string]$resultado, [string]$mensagem, [hashtable]$extra) {
+  if (@('ok', 'aviso', 'falha') -notcontains $resultado) { throw "Resultado inválido: $resultado" }
+  $dados = [ordered]@{ resultado = $resultado; quando = (Get-Date).ToString('o'); mensagem = $mensagem }
+  if ($extra) {
+    foreach ($k in ($extra.Keys | Sort-Object)) {
+      if ($k -match 'senha|password|secret|chave') { throw "O estado não guarda credencial ($k)." }
+      $dados[$k] = $extra[$k]
+    }
+  }
+  $pasta = Split-Path -Parent $arquivo
+  if ($pasta -and -not (Test-Path $pasta)) { New-Item -ItemType Directory -Path $pasta -Force | Out-Null }
+  [IO.File]::WriteAllText($arquivo, (New-Object PSObject -Property $dados | ConvertTo-Json), (New-Object Text.UTF8Encoding $false))
+}
+
+# Roda o sqlcmd com a conexão lida por Ler-ConexaoSql. Senha e variáveis do script vão
+# pelo AMBIENTE, nunca pela linha de comando:
+#  · senha (SQLCMDPASSWORD): com -P ela aparece na lista de processos;
+#  · variáveis $(X) do .sql: o sqlcmd também as lê do ambiente. Pela linha de comando
+#    (-v X="..."), um caminho com espaço ou terminado em \ chega cortado — o
+#    PowerShell 5.1 e o parser do sqlcmd não concordam sobre aspas.
+# Devolve @{ Codigo; Saida } (ver Invocar-Externo).
+function Invocar-Sqlcmd([string]$sqlcmd, [hashtable]$conexao, [string[]]$argumentos, [hashtable]$variaveis) {
+  $nomes = @('SQLCMDPASSWORD')
+  $env:SQLCMDPASSWORD = $conexao.Senha
+  if ($variaveis) {
+    foreach ($k in $variaveis.Keys) { Set-Item -Path "Env:\$k" -Value ([string]$variaveis[$k]); $nomes += $k }
+  }
+  try {
+    return Invocar-Externo $sqlcmd (@('-S', $conexao.Servidor, '-U', $conexao.Usuario, '-C', '-b', '-f', 'i:65001') + $argumentos)
+  } finally {
+    foreach ($k in $nomes) { Remove-Item -Path "Env:\$k" -ErrorAction SilentlyContinue }
+  }
+}

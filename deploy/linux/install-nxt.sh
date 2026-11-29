@@ -30,6 +30,8 @@ USUARIO=nxt
 PULAR_SERVICOS=0
 PULAR_BACKUP=0
 BACKUP_COPIA_PARA=""
+DATABASE_URL_MIGRACAO_ARG=""
+CERTIFICADO_BACKUP_ARG=""
 
 passo() { printf '\n=== %s\n' "$1"; }
 ok()    { printf '  OK  %s\n' "$1"; }
@@ -49,6 +51,8 @@ while [[ $# -gt 0 ]]; do
     --pular-servicos) PULAR_SERVICOS=1; shift ;;
     --pular-backup)   PULAR_BACKUP=1; shift ;;
     --backup-copia-para) BACKUP_COPIA_PARA="$2"; shift 2 ;;
+    --database-url-migracao) DATABASE_URL_MIGRACAO_ARG="$2"; shift 2 ;;
+    --certificado-backup) CERTIFICADO_BACKUP_ARG="$2"; shift 2 ;;
     -h|--help)        sed -n '2,20p' "$0"; exit 0 ;;
     *) erro "Opção desconhecida: $1" ;;
   esac
@@ -158,6 +162,18 @@ done < <(ajustar_web_env "$CONFIG_DIR/web.env" 3001)
 chown root:"$USUARIO" "$CONFIG_DIR/web.env"; chmod 640 "$CONFIG_DIR/web.env"
 ok 'web.env escrito'
 
+# backup.env: credencial de MANUTENÇÃO (nxt_migrate: migrações, seed, backup, teste de
+# restauração, volta) e a configuração do backup. 600 root: o serviço nunca a vê (B-18).
+BACKUP_ENV="$CONFIG_DIR/backup.env"
+touch "$BACKUP_ENV"; chown root:root "$BACKUP_ENV"; chmod 600 "$BACKUP_ENV"
+[[ -z "$DATABASE_URL_MIGRACAO_ARG" ]] || definir_env "$BACKUP_ENV" DATABASE_URL_MIGRACAO "$DATABASE_URL_MIGRACAO_ARG"
+DATABASE_URL_MIGRACAO="$(ler_env "$BACKUP_ENV" DATABASE_URL_MIGRACAO)"
+[[ -n "$DATABASE_URL_MIGRACAO" ]] || erro 'Falta a conexão de manutenção (login nxt_migrate). Crie os logins com deploy/sql/criar-usuarios-do-banco.sql e passe --database-url-migracao.'
+[[ -z "$BACKUP_COPIA_PARA" ]] || definir_env "$BACKUP_ENV" BACKUP_COPIA_PARA "$BACKUP_COPIA_PARA"
+[[ -z "$CERTIFICADO_BACKUP_ARG" ]] || definir_env "$BACKUP_ENV" BACKUP_CERTIFICADO "$CERTIFICADO_BACKUP_ARG"
+[[ -n "$(ler_env "$BACKUP_ENV" BACKUP_DIAS)" ]] || definir_env "$BACKUP_ENV" BACKUP_DIAS 14
+ok 'backup.env escrito (só root lê)'
+
 passo 'Permissões'
 # Mesma tabela que o verificar-instalacao.sh confere (permissoes_esperadas, em
 # nxt-comum.sh). Com SQL Server local, o grupo mssql grava o .bak na pasta de backup.
@@ -174,14 +190,15 @@ ok "aplicação só root grava; $USUARIO grava em storage e no cache do web${GRU
 
 passo 'Banco de dados'
 cd "$ROOT"
-DATABASE_URL="$DATABASE_URL_ATUAL" npx prisma migrate deploy --schema packages/database/prisma/schema.prisma \
+# Migração e seed com o login de manutenção: o da aplicação não tem DDL.
+DATABASE_URL="$DATABASE_URL_MIGRACAO" npx prisma migrate deploy --schema packages/database/prisma/schema.prisma \
   || erro 'Falha ao aplicar as migrações. A API não sobe com migração pendente — resolva antes de seguir.'
 ok 'migrações aplicadas'
 
 if [[ $PRIMEIRA_VEZ -eq 1 ]]; then
   [[ -n "$ADMIN_EMAIL_ARG" && -n "$ADMIN_PASSWORD_ARG" ]] \
     || erro 'Primeira instalação exige --admin-email e --admin-password (o seed recusa os valores de exemplo em produção).'
-  DATABASE_URL="$DATABASE_URL_ATUAL" NODE_ENV=production \
+  DATABASE_URL="$DATABASE_URL_MIGRACAO" NODE_ENV=production \
   ADMIN_EMAIL="$ADMIN_EMAIL_ARG" ADMIN_PASSWORD="$ADMIN_PASSWORD_ARG" ORG_NAME="$ORG_NAME_ARG" \
     node packages/database/prisma/seed.mjs || erro 'Falha ao provisionar o administrador inicial.'
   ok "administrador provisionado: $ADMIN_EMAIL_ARG"
@@ -206,7 +223,7 @@ if [[ $PULAR_BACKUP -eq 0 ]]; then
   # Sem agendamento, o backup existe e nunca roda — foi assim até aqui. O script é
   # idempotente: reinstalar apenas reescreve o /etc/cron.d/nxt-backup.
   chmod +x "$ROOT"/deploy/backup/*.sh
-  RAIZ="$ROOT" CONFIG="$API_ENV" COPIA_PARA="$BACKUP_COPIA_PARA" LOGS="$ROOT/logs" \
+  RAIZ="$ROOT" CONFIG="$BACKUP_ENV" LOGS="$ROOT/logs" \
     "$ROOT/deploy/backup/agendar-backup.sh"
 fi
 

@@ -101,3 +101,71 @@ permissoes_esperadas() {
   printf '%s root:%s 640\n' "$config/web.env" "$usuario"
   printf '%s root:root 600\n' "$config/backup.env"
 }
+
+# ── Banco ──────────────────────────────────────────────────────────────────────
+
+# Lê a DATABASE_URL do Prisma (sqlserver://host:porta;database=…;user=…;password=…)
+# para SQL_SERVIDOR, SQL_BANCO, SQL_USUARIO e SQL_SENHA, no formato do sqlcmd:
+#  · porta: "host:1433" vira "host,1433" (com dois-pontos o sqlcmd procura instância);
+#  · senha com ";" ou "=": as {chaves} que o Prisma exige não fazem parte da senha.
+ler_conexao_sql() {
+  local u="$1"
+  u="${u#\"}"; u="${u%\"}"
+  [[ "$u" == sqlserver://* ]] || { echo 'A conexão não é do SQL Server (esperado sqlserver://...).' >&2; return 2; }
+  u="${u#sqlserver://}"
+  local alvo="${u%%;*}" resto=""
+  [[ "$u" == *";"* ]] && resto="${u#*;}"
+  SQL_SERVIDOR="$alvo"; SQL_BANCO=""; SQL_USUARIO=""; SQL_SENHA=""
+  [[ "$alvo" =~ ^(.+):([0-9]+)$ ]] && SQL_SERVIDOR="${BASH_REMATCH[1]},${BASH_REMATCH[2]}"
+  local nome="" valor="" lendo=0 chave=0 i ch
+  resto="$resto;"
+  for (( i = 0; i < ${#resto}; i++ )); do
+    ch="${resto:$i:1}"
+    if (( chave > 0 )); then
+      if [[ "$ch" == "}" ]]; then chave=$((chave - 1)); else valor+="$ch"; fi
+      continue
+    fi
+    if [[ "$ch" == ";" ]]; then
+      case "${nome,,}" in
+        database) SQL_BANCO="$valor" ;;
+        user|username) SQL_USUARIO="$valor" ;;
+        password) SQL_SENHA="$valor" ;;
+      esac
+      nome=""; valor=""; lendo=0
+    elif (( lendo == 0 )) && [[ "$ch" == "=" ]]; then
+      lendo=1
+    elif (( lendo == 1 )) && [[ "$ch" == "{" && -z "$valor" ]]; then
+      chave=$((chave + 1))
+    elif (( lendo == 1 )); then
+      valor+="$ch"
+    else
+      nome+="$ch"
+    fi
+  done
+  [[ -n "$SQL_BANCO" ]] || { echo 'A conexão não informa o banco (database=...).' >&2; return 2; }
+}
+
+# ── Estado das rotinas (backup, restauração) ───────────────────────────────────
+
+json_texto() {
+  # Barra invertida e aspas escapadas; quebras de linha e tabulação viram espaço (a
+  # mensagem é de uma linha só, e assim o JSON nunca fica inválido).
+  printf '"%s"' "$(printf '%s' "$1" | tr '\r\n\t' '   ' | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g')"
+}
+
+# gravar_estado ARQUIVO ok|aviso|falha MENSAGEM [chave=valor ...]
+# Resultado da última execução em JSON — o que o verificar-instalacao lê e o que um
+# monitoramento externo pode olhar. Falha que só aparece num .log não é aviso.
+gravar_estado() {
+  local arquivo="$1" resultado="$2" mensagem="$3"; shift 3
+  case "$resultado" in ok|aviso|falha) ;; *) echo "Resultado inválido: $resultado" >&2; return 2 ;; esac
+  local par k v corpo nl=$'\n'
+  corpo="  \"resultado\": $(json_texto "$resultado"),$nl  \"quando\": $(json_texto "$(date '+%Y-%m-%dT%H:%M:%S%z')"),$nl  \"mensagem\": $(json_texto "$mensagem")"
+  for par in "$@"; do
+    k="${par%%=*}"; v="${par#*=}"
+    [[ "${k,,}" =~ senha|password|secret|chave ]] && { echo "O estado não guarda credencial ($k)." >&2; return 2; }
+    corpo+=",$nl  $(json_texto "$k"): $(json_texto "$v")"
+  done
+  mkdir -p "$(dirname "$arquivo")"
+  printf '{\n%s\n}\n' "$corpo" > "$arquivo"
+}
