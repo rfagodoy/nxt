@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { SESSION_COOKIE, REFRESH_COOKIE, decodeToken, isExpired } from '@/lib/session'
+import { cspComNonce, novoNonce } from '@/lib/csp'
 
 /**
  * Protege o app. Considera autenticado se o access token está válido OU se há um
@@ -24,15 +25,29 @@ export function middleware(req: NextRequest) {
      mandar a pessoa para o dashboard esconderia a única tela que ela quer. */
   const isRecuperacao = pathname.startsWith('/esqueci-senha') || pathname.startsWith('/redefinir-senha')
 
+  /* CSP com nonce novo a cada requisição (S-26): vai no cabeçalho da REQUISIÇÃO, de onde
+     o Next lê o nonce para os próprios scripts (e o layout o lê para o script de tema),
+     e no da RESPOSTA, que é o que o navegador obedece. Ver lib/csp.ts. */
+  const nonce = novoNonce()
+  const csp = cspComNonce(nonce, process.env.NODE_ENV !== 'production')
+
   if (!isAuthed && !isEntrada && !isRecuperacao) {
     const url = new URL('/sign-in', origin)
     url.searchParams.set('callbackUrl', pathname)
-    return NextResponse.redirect(url)
+    return comCsp(NextResponse.redirect(url), csp)
   }
   if (isAuthed && isEntrada) {
-    return NextResponse.redirect(new URL('/dashboard', origin))
+    return comCsp(NextResponse.redirect(new URL('/dashboard', origin)), csp)
   }
-  return NextResponse.next()
+  const cabecalhos = new Headers(req.headers)
+  cabecalhos.set('x-nonce', nonce)
+  cabecalhos.set('content-security-policy', csp)
+  return comCsp(NextResponse.next({ request: { headers: cabecalhos } }), csp)
+}
+
+function comCsp(res: NextResponse, csp: string): NextResponse {
+  res.headers.set('Content-Security-Policy', csp)
+  return res
 }
 
 export const config = {
