@@ -47,6 +47,26 @@ describe('sanear', () => {
     expect(s?.usuarioId).toBe('u1')
   })
 
+  it('oculta o segredo, o código e o desafio do segundo fator (S-08)', () => {
+    expect(
+      sanear({
+        segredo: 'S',
+        codigo: '123456',
+        desafio: 'd',
+        codigosDeRecuperacao: ['x'],
+        uri: 'u',
+        usuarioId: 'u1',
+      }),
+    ).toEqual({
+      segredo: '[oculto]',
+      codigo: '[oculto]',
+      desafio: '[oculto]',
+      codigosDeRecuperacao: '[oculto]',
+      uri: '[oculto]',
+      usuarioId: 'u1',
+    })
+  })
+
   it('não se engana com a caixa da chave', () => {
     expect(sanear({ Password: 'x', REFRESHTOKEN: 'y' })).toEqual({
       Password: '[oculto]',
@@ -104,6 +124,11 @@ describe('sanearTexto (mensagem livre também é filtrada)', () => {
     ['documento 12345678909 duplicado', '12345678909'],
     ['documento 12345678000195 duplicado', '12345678000195'],
     ['secret="abc def"', 'abc def'],
+    // segundo fator (S-08)
+    ['otpauth://totp/Nxt:a%40b.com?secret=JBSWY3DPEHPK3PXP&issuer=Nxt', 'JBSWY3DPEHPK3PXP'],
+    ['etapa 2 recusada codigo=123456', '123456'],
+    ['desafio: 9f2c4e7a1b recusado', '9f2c4e7a1b'],
+    ["codigos='abcde-fgh23'", 'abcde-fgh23'],
   ])('%s', (texto, segredo) => {
     const s = sanearTexto(texto)
     expect(s).not.toContain(segredo)

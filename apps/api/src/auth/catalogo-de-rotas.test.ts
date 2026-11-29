@@ -28,6 +28,7 @@ describe('catálogo de rotas e permissões (C-08)', () => {
         caminho: '/api/b',
         acesso: { tipo: 'autenticado' },
         senhaProvisoria: false,
+        semSegundoFator: true,
       },
       {
         controlador: 'A',
@@ -36,6 +37,7 @@ describe('catálogo de rotas e permissões (C-08)', () => {
         caminho: '/api/a',
         acesso: { tipo: 'publica' },
         senhaProvisoria: false,
+        semSegundoFator: false,
       },
       {
         controlador: 'A',
@@ -44,12 +46,14 @@ describe('catálogo de rotas e permissões (C-08)', () => {
         caminho: '/api/a/:id',
         acesso: { tipo: 'papeis', papeis: ['admin'] },
         senhaProvisoria: false,
+        semSegundoFator: false,
       },
     ]
     const md = catalogoEmMarkdown(rotas)
     expect(md.indexOf('## A')).toBeLessThan(md.indexOf('## B'))
-    expect(md).toContain('| POST | `/api/a` | Pública (sem sessão) | sim |')
-    expect(md).toContain('| DELETE | `/api/a/:id` | Só administrador | não |')
+    expect(md).toContain('| POST | `/api/a` | Pública (sem sessão) | sim | sim |')
+    expect(md).toContain('| DELETE | `/api/a/:id` | Só administrador | não | não |')
+    expect(md).toContain('| GET | `/api/b` | Qualquer usuário autenticado | não | sim |')
     expect(md).toContain('Total: 3 rotas.')
   })
 

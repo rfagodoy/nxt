@@ -1,7 +1,7 @@
 import 'reflect-metadata'
 import { IS_PUBLIC_KEY } from './public.decorator'
 import { ROLES_KEY } from './roles.decorator'
-import { AUTENTICADO_KEY, SENHA_PROVISORIA_KEY } from './acesso.decorators'
+import { AUTENTICADO_KEY, SEM_SEGUNDO_FATOR_KEY, SENHA_PROVISORIA_KEY } from './acesso.decorators'
 
 export type DeclaracaoDeAcesso =
   { tipo: 'publica' } | { tipo: 'autenticado' } | { tipo: 'papeis'; papeis: string[] }
@@ -36,5 +36,13 @@ export function permiteSenhaProvisoria(handler: Alvo, classe: Alvo): boolean {
   return (
     Reflect.getMetadata(SENHA_PROVISORIA_KEY, handler) === true ||
     Reflect.getMetadata(SENHA_PROVISORIA_KEY, classe) === true
+  )
+}
+
+/** A rota continua liberada para o admin que ainda não cadastrou o segundo fator? */
+export function permiteSemSegundoFator(handler: Alvo, classe: Alvo): boolean {
+  return (
+    Reflect.getMetadata(SEM_SEGUNDO_FATOR_KEY, handler) === true ||
+    Reflect.getMetadata(SEM_SEGUNDO_FATOR_KEY, classe) === true
   )
 }

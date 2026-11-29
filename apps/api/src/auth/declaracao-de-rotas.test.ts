@@ -25,7 +25,7 @@ describe('declaração de acesso em todas as rotas', () => {
     expect(sem, `rotas sem @Public/@Autenticado/@Roles:\n${sem.join('\n')}`).toEqual([])
   })
 
-  it('as públicas são só as de entrar, sair, recuperar senha e saúde', () => {
+  it('as públicas são só as de entrar (com a etapa do segundo fator), sair, recuperar senha e saúde', () => {
     expect(
       rotas
         .filter((r) => r.acesso?.tipo === 'publica')
@@ -36,6 +36,7 @@ describe('declaração de acesso em todas as rotas', () => {
       'GET /api/health/ready',
       'POST /api/auth/forgot-password',
       'POST /api/auth/login',
+      'POST /api/auth/login/segundo-fator',
       'POST /api/auth/logout',
       'POST /api/auth/refresh',
       'POST /api/auth/reset-password',
@@ -49,6 +50,26 @@ describe('declaração de acesso em todas as rotas', () => {
         .map(chave)
         .sort(),
     ).toEqual(['GET /api/auth/me', 'POST /api/auth/change-password'])
+  })
+
+  it('admin sem segundo fator só usa o /auth/me, a troca de senha e o cadastro (S-08)', () => {
+    expect(
+      rotas
+        .filter((r) => r.semSegundoFator)
+        .map(chave)
+        .sort(),
+    ).toEqual([
+      'GET /api/auth/me',
+      'GET /api/auth/segundo-fator',
+      'POST /api/auth/change-password',
+      'POST /api/auth/segundo-fator/cadastro',
+      'POST /api/auth/segundo-fator/confirmar',
+    ])
+  })
+
+  it('redefinir o segundo fator de outra pessoa é só de admin (S-08)', () => {
+    const r = rotas.find((x) => chave(x) === 'POST /api/users/:id/segundo-fator/redefinir')
+    expect(r?.acesso).toEqual({ tipo: 'papeis', papeis: ['admin'] })
   })
 
   it('arquivar e restaurar contrato e parceiro é só de admin, e não há rota de excluir (decisão do PO)', () => {

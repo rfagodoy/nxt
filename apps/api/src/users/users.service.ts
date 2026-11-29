@@ -10,6 +10,7 @@ import { hashPassword } from '../auth/password'
 import { assertStrongPassword } from '../auth/password-policy'
 import { normalizeEmail } from '../auth/auth.service'
 import { cacheDeSessao } from '../auth/cache-de-sessao'
+import { SEM_SEGUNDO_FATOR } from '../auth/segundo-fator/segundo-fator.service'
 import { CreateUserDto } from './dto/create-user.dto'
 import { UpdateUserDto } from './dto/update-user.dto'
 import { consultaDeSelecionaveis, type ParametrosSelecionaveis } from './usuarios-selecionaveis'
@@ -33,6 +34,8 @@ const USER_SELECT = {
   lastLoginAt: true,
   // LGPD (P-03, Etapa 6): a tela de Usuários mostra a chave "ver dados pessoais"
   podeVerDadosPessoais: true,
+  // S-08: a tela mostra quem tem segundo fator (a data, nunca o segredo)
+  segundoFatorAtivadoEm: true,
   createdAt: true,
   updatedAt: true,
 } as const
@@ -196,6 +199,29 @@ export class UsersService {
       })
       await this.revogarRefresh(tx, id)
       await this.registrar(tx, organizationId, id, autor, 'SENHA_REDEFINIDA')
+    })
+    cacheDeSessao.esquecer(id)
+    return { ok: true }
+  }
+
+  /** Redefine o segundo fator de outra pessoa (perdeu o celular, S-08): apaga o segredo e
+   *  os códigos de recuperação e derruba as sessões, tudo na transação da trilha. No
+   *  próximo login a pessoa entra só com a senha e, se for admin, é obrigada a cadastrar
+   *  de novo antes de qualquer outra coisa. */
+  async redefinirSegundoFator(organizationId: string, id: string, autor: AutorDaAlteracao) {
+    const alvo = await this.getOwned(organizationId, id)
+    if (!alvo.segundoFatorAtivadoEm && !alvo.segundoFatorPendente) {
+      throw new BadRequestException('Esta pessoa não tem segundo fator cadastrado.')
+    }
+    await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id },
+        data: { ...SEM_SEGUNDO_FATOR, sessionVersion: { increment: 1 } },
+      })
+      await tx.codigoDeRecuperacao.deleteMany({ where: { userId: id } })
+      await tx.desafioDeSegundoFator.deleteMany({ where: { userId: id } })
+      await this.revogarRefresh(tx, id)
+      await this.registrar(tx, organizationId, id, autor, 'SEGUNDO_FATOR_REDEFINIDO')
     })
     cacheDeSessao.esquecer(id)
     return { ok: true }

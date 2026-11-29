@@ -1,4 +1,14 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common'
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common'
 import { UsersService } from './users.service'
 import { CreateUserDto } from './dto/create-user.dto'
 import { UpdateUserDto } from './dto/update-user.dto'
@@ -50,6 +60,17 @@ export class UsersController {
     @CurrentUser() autor: CurrentUserData,
   ) {
     return this.users.update(organizationId, id, dto, autor)
+  }
+
+  /** O admin apaga o segundo fator de outra pessoa (perdeu o celular, S-08). */
+  @Post(':id/segundo-fator/redefinir')
+  @HttpCode(200)
+  redefinirSegundoFator(
+    @CurrentOrg() organizationId: string,
+    @Param('id') id: string,
+    @CurrentUser() autor: CurrentUserData,
+  ) {
+    return this.users.redefinirSegundoFator(organizationId, id, autor)
   }
 
   @Patch(':id/password')

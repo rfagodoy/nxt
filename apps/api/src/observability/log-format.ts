@@ -38,6 +38,18 @@ const PROIBIDAS = new Set([
   'documento',
   'cpf',
   'cnpj',
+  // segundo fator (S-08): segredo TOTP, código digitado, desafio do login e recuperação
+  'segredo',
+  'codigo',
+  'codigos',
+  'desafio',
+  'codigosderecuperacao',
+  'segundofatorsegredo',
+  'segundofatorpendente',
+  'codigohash',
+  'tokenhash',
+  'otp',
+  'uri',
 ])
 
 export function sanear(
@@ -59,9 +71,12 @@ const OCULTO = '[oculto]'
 const PADROES_SECRETOS: Array<[RegExp, string]> = [
   [/\bBearer\s+[\w.~+/=-]+/gi, `Bearer ${OCULTO}`],
   [/\beyJ[\w-]{5,}\.[\w-]{5,}\.[\w-]*/g, OCULTO],
+  // URI do aplicativo autenticador (S-08): carrega o segredo TOTP inteiro
+  [/\botpauth:\/\/[^\s"']+/gi, OCULTO],
   // chave=valor e chave: valor (com ou sem aspas). O valor vai até ; , espaço ou aspa.
+  // codigo/desafio/otp: o código digitado e o desafio do segundo fator (S-08).
   [
-    /(?<![A-Za-z])(password|senha|secret|segredo|token|pass|pwd|api[_-]?key)(\s*[=:]\s*)("[^"]*"|'[^']*'|[^\s;,&"']+)/gi,
+    /(?<![A-Za-z])(password|senha|secret|segredo|token|pass|pwd|api[_-]?key|codigos?|desafio|otp)(\s*[=:]\s*)("[^"]*"|'[^']*'|[^\s;,&"']+)/gi,
     `$1$2${OCULTO}`,
   ],
   // CPF e CNPJ formatados

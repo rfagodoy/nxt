@@ -35,6 +35,8 @@ import {
 } from './password-reset'
 import { MailerService, layout, escapeHtml } from '../notifications/mailer.service'
 import { isDeliverableEmail } from '../notifications/email-address'
+import { consumirCodigo } from './segundo-fator/conferencia'
+import { segundoFatorPendente } from './segundo-fator/obrigatoriedade'
 
 export interface AuthUser {
   id: string
@@ -51,7 +53,13 @@ interface UserRow extends AuthUser {
   lockedUntil: Date | null
   sessionVersion: number
   mustChangePassword: boolean
+  segundoFatorSegredo: string | null
+  segundoFatorAtivadoEm: Date | null
+  segundoFatorUltimoPasso: number | null
 }
+
+/** Validade do desafio do login em dois passos (S-08): tempo de abrir o aplicativo. */
+export const DESAFIO_MINUTOS = 5
 
 export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase()
@@ -67,7 +75,7 @@ function hashDescartavelDoLogin(): Promise<string> {
 
 const MENSAGEM_BLOQUEIO =
   'Conta temporariamente bloqueada por tentativas. Tente novamente mais tarde.'
-const FALHAS_QUE_CONTAM = ['user_not_found', 'bad_password', 'inactive']
+const FALHAS_QUE_CONTAM = ['user_not_found', 'bad_password', 'inactive', 'mfa_falha']
 
 function publicUser(u: UserRow | AuthUser): AuthUser {
   return { id: u.id, email: u.email, name: u.name, role: u.role, organizationId: u.organizationId }
@@ -125,6 +133,17 @@ export class AuthService {
       throw invalid
     }
 
+    /* Segundo fator ativo (S-08): a senha certa não abre a sessão; devolve um desafio
+       que, junto com o código, vale os tokens em /auth/login/segundo-fator. O contador de
+       falhas NÃO é zerado aqui: se fosse, quem tem a senha zeraria o contador a cada
+       tentativa e adivinharia o código sem nunca ser bloqueado. */
+    if (user.segundoFatorAtivadoEm) {
+      const desafio = await this.criarDesafio(user, ctx)
+      // success=false: a entrada ainda não aconteceu; o sucesso é o mfa_ok da etapa 2.
+      await this.audit(norm, false, 'mfa_desafio', ctx, user)
+      return { segundoFator: true as const, desafio, expiraEmMinutos: DESAFIO_MINUTOS }
+    }
+
     // Sucesso: zera contador, marca último acesso.
     await this.prisma.user.update({
       where: { id: user.id },
@@ -133,6 +152,96 @@ export class AuthService {
     await this.audit(norm, true, null, ctx, user)
     const tokens = await this.issueTokens(user, ctx)
     return { ...tokens, user: publicUser(user) }
+  }
+
+  /** Desafio novo; os anteriores da mesma pessoa deixam de valer (só um vivo por vez). */
+  private async criarDesafio(user: UserRow, ctx: ClientContext): Promise<string> {
+    const desafio = generateRefreshToken()
+    await this.prisma.desafioDeSegundoFator.deleteMany({ where: { userId: user.id } })
+    await this.prisma.desafioDeSegundoFator.create({
+      data: {
+        userId: user.id,
+        tokenHash: hashToken(desafio),
+        expiresAt: new Date(Date.now() + DESAFIO_MINUTOS * 60_000),
+        ipAddress: ctx.ip,
+      },
+    })
+    return desafio
+  }
+
+  /**
+   * Etapa 2 do login (S-08): desafio + código do aplicativo (ou de recuperação) → tokens.
+   * Mesmas respostas genéricas e o MESMO contador de falhas da senha: código errado é
+   * falha de login, e cinco seguidas bloqueiam a conta. Desafio inexistente, vencido ou
+   * já usado responde igual a código errado.
+   */
+  async loginSegundoFator(desafio: string, codigo: string, ctx: ClientContext = {}) {
+    if (ctx.ip && !this.ipThrottle.check(ctx.ip)) {
+      throw new HttpException(
+        'Muitas tentativas. Tente novamente em instantes.',
+        HttpStatus.TOO_MANY_REQUESTS,
+      )
+    }
+    const invalid = new UnauthorizedException('Credenciais inválidas')
+    const agora = new Date()
+    const rec = await this.prisma.desafioDeSegundoFator.findUnique({
+      where: { tokenHash: hashToken(desafio) },
+    })
+    const user = rec
+      ? ((await this.prisma.user.findFirst({ where: { id: rec.userId } })) as UserRow | null)
+      : null
+    if (!rec || !user) {
+      await this.audit('', false, 'mfa_desafio_invalido', ctx)
+      throw invalid
+    }
+    if (rec.usadoEm || rec.expiresAt <= agora) {
+      await this.audit(user.email, false, 'mfa_desafio_invalido', ctx, user)
+      throw invalid
+    }
+    if (user.lockedUntil && user.lockedUntil > agora) {
+      await this.audit(user.email, false, 'locked', ctx, user)
+      throw new HttpException(MENSAGEM_BLOQUEIO, 423)
+    }
+    if (user.status !== 'ATIVO' || !user.segundoFatorAtivadoEm) {
+      // inativado ou segundo fator redefinido entre as duas etapas
+      await this.audit(user.email, false, 'mfa_desafio_invalido', ctx, user)
+      throw invalid
+    }
+
+    const aceito = await consumirCodigo(this.prisma, user, codigo, agora)
+    if (!aceito) {
+      await this.registerFailure(user)
+      await this.audit(user.email, false, 'mfa_falha', ctx, user)
+      throw invalid
+    }
+    // Uso único também na corrida: só um dos pedidos simultâneos marca o desafio.
+    const { count } = await this.prisma.desafioDeSegundoFator.updateMany({
+      where: { id: rec.id, usadoEm: null },
+      data: { usadoEm: agora },
+    })
+    if (count !== 1) {
+      await this.audit(user.email, false, 'mfa_desafio_invalido', ctx, user)
+      throw invalid
+    }
+
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: { lastLoginAt: agora, failedLoginAttempts: 0, lockedUntil: null },
+    })
+    await this.audit(
+      user.email,
+      true,
+      aceito.tipo === 'recuperacao' ? 'mfa_recuperacao' : 'mfa_ok',
+      ctx,
+      user,
+    )
+    const tokens = await this.issueTokens(user, ctx)
+    return {
+      ...tokens,
+      user: publicUser(user),
+      // a tela avisa quantos códigos de recuperação sobraram
+      ...(aceito.tipo === 'recuperacao' ? { codigosRestantes: aceito.restantes } : {}),
+    }
   }
 
   /** E-mail sem conta: bloqueia como uma conta de verdade depois de
@@ -405,7 +514,11 @@ export class AuthService {
 
   /** Access token (HS256, curto). Mantém o formato de claims do legado OIDC. */
   signAccess(
-    user: AuthUser & { sessionVersion?: number; mustChangePassword?: boolean },
+    user: AuthUser & {
+      sessionVersion?: number
+      mustChangePassword?: boolean
+      segundoFatorAtivadoEm?: Date | null
+    },
     inicio: Date = new Date(),
   ): string {
     const options: jwt.SignOptions = {
@@ -428,6 +541,8 @@ export class AuthService {
         sv: user.sessionVersion ?? 0,
         auth_time: Math.floor(inicio.getTime() / 1000),
         trocar_senha: !!user.mustChangePassword,
+        // S-08: só para a tela abrir o cadastro; quem impõe é o SegundoFatorGuard (banco).
+        segundo_fator_pendente: segundoFatorPendente(user.role, !!user.segundoFatorAtivadoEm),
       },
       process.env.AUTH_JWT_SECRET as string,
       options,

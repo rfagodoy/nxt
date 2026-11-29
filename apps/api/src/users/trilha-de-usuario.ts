@@ -9,7 +9,13 @@ export interface MudancaDoUsuario {
   depois: string
 }
 export type EventoDoUsuario =
-  'CRIADO' | 'PAPEL_ALTERADO' | 'STATUS_ALTERADO' | 'ALTERADO' | 'SENHA_REDEFINIDA'
+  | 'CRIADO'
+  | 'PAPEL_ALTERADO'
+  | 'STATUS_ALTERADO'
+  | 'ALTERADO'
+  | 'SENHA_REDEFINIDA'
+  // S-08: o admin apagou o segundo fator da pessoa (perdeu o celular). Sem segredo nem código.
+  | 'SEGUNDO_FATOR_REDEFINIDO'
 
 interface DadosDoUsuario {
   name: string
