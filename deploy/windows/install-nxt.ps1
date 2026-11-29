@@ -117,9 +117,10 @@ function Escrever-Env($caminho, $mapa) {
 }
 
 # Roda um script PowerShell num processo separado: o `exit 1` dele não encerra o
-# instalador, e o código de saída diz se deu certo.
+# instalador, e o código de saída diz se deu certo. A saída vai direto para a tela
+# (Out-Host): sem isso ela entraria no valor devolvido junto com o código.
 function Rodar-Script([string]$script, [string[]]$argumentos) {
-  & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script @argumentos
+  & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script @argumentos | Out-Host
   return $LASTEXITCODE
 }
 
