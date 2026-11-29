@@ -64,10 +64,8 @@ async function bootstrap() {
     }),
   )
 
-  app.enableCors({
-    origin: process.env.WEB_URL || 'http://localhost:3000',
-    credentials: true,
-  })
+  // Sem CORS: o navegador nunca chama a API (só o servidor do Next, pelo BFF), então
+  // nenhuma origem de navegador precisa de permissão para ler as respostas.
 
   // Swagger só fora de produção: em produção o mapa da API não deve ficar exposto.
   if (docsEnabled) {
@@ -82,10 +80,13 @@ async function bootstrap() {
     SwaggerModule.setup('api/docs', app, document)
   }
 
+  // Só na própria máquina por padrão: a API não é publicada (o nginx publica só o
+  // web) e o IP do cliente só é aceito vindo de loopback. HOST muda isso de propósito.
   const port = process.env.PORT || 3001
-  await app.listen(port)
-  console.log(`Nxt API rodando em http://localhost:${port}`)
-  if (docsEnabled) console.log(`Swagger docs em http://localhost:${port}/api/docs`)
+  const host = process.env.HOST || '127.0.0.1'
+  await app.listen(port, host)
+  console.log(`Nxt API rodando em http://${host}:${port}`)
+  if (docsEnabled) console.log(`Swagger docs em http://${host}:${port}/api/docs`)
 }
 
 bootstrap()

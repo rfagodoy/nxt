@@ -54,10 +54,45 @@ for (const caminho of arquivos(ALVO)) {
   }
 }
 
+// 3. O nginx publica só o web.
+const NGINX = join(ALVO, 'nginx', 'nxt.conf')
+const nginx = readFileSync(NGINX, 'utf8').replace(/#.*$/gm, '')
+if (/location\s+\/api\/?\s*\{/.test(nginx) || /location\s+\^~\s+\/api/.test(nginx)) {
+  problemas.push('deploy/nginx/nxt.conf: `location /api/` publica a API inteira — o navegador deve falar só com o web.')
+}
+for (const bloco of nginx.matchAll(/location\s+([^{]*)\{([^}]*)\}/g)) {
+  const alvo = bloco[1].trim()
+  if (/proxy_pass\s+http:\/\/nxt_api/.test(bloco[2]) && alvo !== '= /api/health') {
+    problemas.push(`deploy/nginx/nxt.conf: \`location ${alvo}\` manda para a API — só \`location = /api/health\` pode.`)
+  }
+}
+if (!/^\s*server_tokens\s+off\s*;/m.test(nginx)) {
+  problemas.push('deploy/nginx/nxt.conf: falta `server_tokens off;` — o nginx divulga a própria versão.')
+}
+const xff = [...nginx.matchAll(/proxy_set_header\s+X-Forwarded-For\s+(\S+)\s*;/gi)].map((m) => m[1])
+if (xff.length === 0 || xff.some((v) => v !== '$remote_addr')) {
+  problemas.push('deploy/nginx/nxt.conf: X-Forwarded-For tem de ser `$remote_addr` (sobrescrito), senão o cliente escolhe o próprio IP.')
+}
+
+// 4. Nada de NEXT_PUBLIC_API_URL na implantação. Vale toda linha que não seja
+// comentário nem a REMOÇÃO da variável antiga (a atualização limpa o web.env de
+// quem já instalou: `.Remove(`, `grep -v`, `sed '/.../d'` ou `unset`). Documentação
+// (.md) pode citar o nome para explicar a mudança.
+const REMOCAO = /\.Remove\(|grep\s+-v|\/d['"]|\bunset\s/
+for (const caminho of arquivos(ALVO)) {
+  if (extname(caminho).toLowerCase() === '.md') continue
+  const rel = relative(RAIZ, caminho).replace(/\\/g, '/')
+  readFileSync(caminho, 'utf8').split(/\r?\n/).forEach((linha, i) => {
+    if (!linha.includes('NEXT_PUBLIC_API_URL')) return
+    if (/^\s*(#|\/\/|<!--)/.test(linha) || REMOCAO.test(linha)) return
+    problemas.push(`${rel}:${i + 1}: usa NEXT_PUBLIC_API_URL — o web lê NXT_API_URL no servidor (http://127.0.0.1:3001).`)
+  })
+}
+
 console.log(`Scripts de implantação conferidos: ${conferidos}`)
 if (problemas.length > 0) {
   console.error('\nREPROVADO:')
   for (const p of problemas) console.error(`  ✗ ${p}`)
   process.exit(1)
 }
-console.log('OK — todos legíveis no sistema de destino.')
+console.log('OK — scripts legíveis no destino e nginx publicando só o web.')
