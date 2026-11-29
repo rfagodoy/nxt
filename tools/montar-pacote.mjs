@@ -98,6 +98,11 @@ const SO_DESENVOLVIMENTO = [
 export const proibidosNoPacote = (instalados) =>
   instalados.filter((n) => SO_DESENVOLVIMENTO.includes(n))
 
+/* O Next.js declara o Playwright como dependência opcional de pares (peer). O lockfile o
+   marca "devOptional", e o `npm ci --omit=dev` o instala mesmo assim. Em produção ninguém
+   o usa: sai do pacote antes da conferência (achado do CI da integração, 29/11/2026). */
+export const PARES_DE_TESTE = ['@playwright/test', 'playwright', 'playwright-core']
+
 /* ─── execução ─────────────────────────────────────────────────────────────── */
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -241,6 +246,7 @@ async function main() {
   // 6. conferências
   console.log('\n6) Conferindo o pacote')
   const nm = join(pasta, 'node_modules')
+  for (const par of PARES_DE_TESTE) rmSync(join(nm, par), { recursive: true, force: true })
   const instalados = readdirSync(nm).flatMap((d) =>
     d.startsWith('@') ? readdirSync(join(nm, d)).map((s) => `${d}/${s}`) : [d],
   )

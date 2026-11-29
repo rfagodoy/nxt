@@ -174,11 +174,12 @@ jobs:
       - name: Seed (admin com senha do job)
         run: node packages/database/prisma/seed.mjs
 
-      - name: Massa de demonstração (cria, recria e limpa pelo registro)
+      # A massa fica até o fim: o roteiro de alertas precisa de contrato vigente. A limpeza
+      # pelo registro roda no último passo, e é ela que prova que nada sobra.
+      - name: Massa de demonstração (cria e recria pelo registro)
         run: |
           node tools/seed-demo.mjs
           node tools/seed-demo.mjs
-          node tools/seed-demo.mjs --limpar
 
       - name: Build da API
         run: npx turbo build --filter=@nxt/api
@@ -225,6 +226,8 @@ jobs:
       # T-04: falha provocada no meio da gravação; exige importação e ativação em transação.
       - name: Roteiro — rollback com falha provocada
         run: node tools/smoke/smoke-rollback.mjs
+      - name: Massa de demonstração (limpa pelo registro)
+        run: node tools/seed-demo.mjs --limpar
 
       - name: Log da API
         if: failure()

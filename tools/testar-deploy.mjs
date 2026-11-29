@@ -50,8 +50,18 @@ const rel = (f) => relative(RAIZ, f).replace(/\\/g, '/')
 
 const falhas = []
 
+/* Chamado a partir do pwsh (o shell padrão do runner Windows), o powershell.exe 5.1 herda o
+   PSModulePath do pwsh e não acha os módulos dele: some até o Get-FileHash. Sem a variável,
+   o 5.1 monta o próprio caminho — o mesmo de um Windows Server de verdade. */
+const ambienteSemModulosDoPwsh = () => {
+  const env = { ...process.env }
+  for (const k of Object.keys(env)) if (k.toLowerCase() === 'psmodulepath') delete env[k]
+  return env
+}
+
 function rodar(rotulo, cmd, args) {
-  const r = spawnSync(cmd, args, { encoding: 'utf8', cwd: RAIZ })
+  const env = cmd === 'powershell.exe' ? ambienteSemModulosDoPwsh() : process.env
+  const r = spawnSync(cmd, args, { encoding: 'utf8', cwd: RAIZ, env })
   const saida = `${r.stdout ?? ''}${r.stderr ?? ''}`.trim()
   if (r.status !== 0) {
     falhas.push(rotulo)
