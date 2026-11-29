@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { formatarJson, formatarTexto, nivelPorStatus, rotaGenerica, sanear, sanearTexto, type EventoLog } from './log-format'
+import { formatarJson, formatarTexto, nivelPorStatus, rotaGenerica, sanear, sanearTexto, registrarAcesso, type EventoLog } from './log-format'
 
 /* O formato do log é o que ninguém confere — até o dia em que é preciso achar uma
    linha específica às duas da manhã. E é também o lugar mais fácil de vazar dado
@@ -107,5 +107,22 @@ describe('sanearTexto (mensagem livre também é filtrada)', () => {
       expect(linha).not.toContain('abc123')
       expect(linha).not.toContain('123.456.789-09')
     }
+  })
+})
+
+describe('registrarAcesso (anônimo não enche o log)', () => {
+  it('401/404 anônimo: só 1 a cada 100', () => {
+    const registrados = Array.from({ length: 300 }, (_, i) => registrarAcesso(401, false, i + 1)).filter(Boolean)
+    expect(registrados).toHaveLength(3)
+    expect(registrarAcesso(404, false, 1)).toBe(true)
+    expect(registrarAcesso(404, false, 2)).toBe(false)
+  })
+
+  it('autenticado e outros status: sempre', () => {
+    expect(registrarAcesso(401, true, 2)).toBe(true)
+    expect(registrarAcesso(404, true, 2)).toBe(true)
+    expect(registrarAcesso(403, false, 2)).toBe(true)
+    expect(registrarAcesso(500, false, 2)).toBe(true)
+    expect(registrarAcesso(200, false, 2)).toBe(true)
   })
 })

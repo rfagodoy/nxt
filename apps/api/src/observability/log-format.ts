@@ -105,3 +105,13 @@ export function rotaGenerica(url: string): string {
     })
     .join('/')
 }
+
+/** Amostra do log de acesso (L-11). 401 e 404 sem usuário são o ruído de varredura e de
+ *  sessão vencida: um robô batendo em rotas a esmo enche o log de aviso e esconde o que
+ *  interessa. Desses, só 1 a cada 100 é registrado (o `n` é o contador do middleware);
+ *  todo o resto — inclusive 401/404 de quem está logado — sai sempre. */
+export const AMOSTRA_ANONIMO = 100
+export function registrarAcesso(status: number, autenticado: boolean, n: number): boolean {
+  if (autenticado || (status !== 401 && status !== 404)) return true
+  return n % AMOSTRA_ANONIMO === 1
+}

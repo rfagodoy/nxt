@@ -8,6 +8,7 @@ import { assertJwtSecret } from './auth/secret'
 import { PrismaService } from './prisma.service'
 import { assertMigrations } from './database/migrations-guard'
 import { StructuredLogger } from './observability/structured-logger'
+import { semCache } from './observability/sem-cache'
 
 async function bootstrap() {
   /* Logger próprio desde o create(): assim TODA linha — inclusive as que o Nest emite
@@ -53,6 +54,9 @@ async function bootstrap() {
       crossOriginResourcePolicy: { policy: 'same-site' },
     }),
   )
+
+  // Dado de organização não fica em cache de navegador nem de proxy (E-03).
+  app.use(semCache)
 
   app.setGlobalPrefix('api')
 
