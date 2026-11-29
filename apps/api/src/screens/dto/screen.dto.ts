@@ -1,6 +1,6 @@
 import { Type } from 'class-transformer'
 import {
-  IsArray, IsBoolean, IsInt, IsOptional, IsString, ValidateNested,
+  IsArray, IsBoolean, IsInt, IsOptional, IsString, MaxLength, ValidateNested,
 } from 'class-validator'
 
 /* ─── Definição da Tela (Screen) ─────────────────────────────────────────── */
@@ -108,4 +108,10 @@ export class BatchValuesDto {
   @IsString() subjectType!: string        // PARTNER | CONTRACT | PROCESS_INSTANCE
   @IsArray() @IsString({ each: true })
   subjectIds!: string[]
+}
+
+/** Corpo do "Duplicar tela" (S-21): só o nome opcional da cópia. */
+export class DuplicarTelaDto {
+  @IsOptional() @IsString() @MaxLength(200)
+  name?: string
 }

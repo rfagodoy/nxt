@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, Headers, Param, Post, Put, Query, UseGuards } from '@nestjs/common'
 import { ApiTags, ApiBearerAuth, ApiOperation, ApiQuery } from '@nestjs/swagger'
 import { ScreensService } from './screens.service'
-import { SaveScreenDto, PutValuesDto, BatchValuesDto } from './dto/screen.dto'
+import { SaveScreenDto, PutValuesDto, BatchValuesDto, DuplicarTelaDto } from './dto/screen.dto'
 import { CurrentOrg } from '../auth/current-org.decorator'
 import { Roles } from '../auth/roles.decorator'
 import { RolesGuard } from '../auth/roles.guard'
@@ -58,7 +58,7 @@ export class ScreensController {
   @ApiOperation({ summary: 'Duplica a Tela (rascunho; campos do tipo são referenciados, não recriados)' })
   @UseGuards(RolesGuard)
   @Roles('admin')
-  duplicate(@CurrentOrg() org: string, @Param('id') id: string, @Body() body?: { name?: string }) {
+  duplicate(@CurrentOrg() org: string, @Param('id') id: string, @Body() body: DuplicarTelaDto) {
     return this.service.duplicate(org, id, body?.name)
   }
 
