@@ -554,7 +554,6 @@ export function PerguntasDaEtapa({ node, nodes, edges, screens, papeis, resolveE
                         hint={`Na execução, as telas aparecem uma embaixo da outra, nesta ordem, todas mostrando o mesmo ${entityWord}. “Fechada” começa recolhida e a pessoa abre quando quiser; uma tela de editar fechada com obrigatório pendente mostra o que falta e abre sozinha ao concluir.${(step.entityMode ?? 'CREATE') === 'CREATE' ? ` As outras telas liberam depois que o ${entityWord} começar a ser salvo na principal.` : ''}${atividadeSoConsulta ? ' Nesta atividade de consulta, todas abrem em leitura.' : ''}`}>
                         <div className="space-y-1.5">
                           {itensDaLista.map((it, k) => {
-                            const principal = it.tipo === 'principal'
                             const e = it.tipo === 'extra' ? extras[it.i] : null
                             const telaDaLinha = e ? entityScreens.find((s) => s.id === e.screenRef) : telaSel
                             const modoEfetivo = atividadeSoConsulta || telaDaLinha?.readOnly ? 'VIEW' : e ? e.mode : 'EDIT'

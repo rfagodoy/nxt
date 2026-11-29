@@ -217,9 +217,9 @@ export default function ProcessosPage() {
 
   useEffect(() => {
     mounted.current = true
-    try { const raw = localStorage.getItem(HIDDEN_KEY); if (raw) setHidden(new Set(JSON.parse(raw))) } catch {}
+    try { const raw = localStorage.getItem(HIDDEN_KEY); if (raw) setHidden(new Set(JSON.parse(raw))) } catch { /* localStorage indisponível (navegação privada, cota cheia): segue sem a preferência */ }
   }, [])
-  useEffect(() => { if (mounted.current) try { localStorage.setItem(HIDDEN_KEY, JSON.stringify([...hidden])) } catch {} }, [hidden])
+  useEffect(() => { if (mounted.current) try { localStorage.setItem(HIDDEN_KEY, JSON.stringify([...hidden])) } catch { /* localStorage indisponível (navegação privada, cota cheia): segue sem a preferência */ } }, [hidden])
   useEffect(() => { setPage(1) }, [search, filters, sort, logic, pageSize])
   useEffect(() => {
     const h = (e: MouseEvent) => { if (configRef.current && !configRef.current.contains(e.target as Node)) setShowConfig(false) }
