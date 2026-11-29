@@ -7,9 +7,11 @@ import { Roles } from '../auth/roles.decorator'
 import { RolesGuard } from '../auth/roles.guard'
 import { CurrentUser, CurrentUserData } from '../auth/current-user.decorator'
 import { ConferenciaTelaService, type SujeitoTela } from './conferencia-tela.service'
+import { Autenticado } from '../auth/acesso.decorators'
 
 @ApiTags('screens')
 @ApiBearerAuth()
+@Autenticado()
 @Controller()
 export class ScreensController {
   constructor(

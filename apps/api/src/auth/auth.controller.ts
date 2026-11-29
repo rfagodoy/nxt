@@ -6,6 +6,7 @@ import { RefreshDto } from './dto/refresh.dto'
 import { ChangePasswordDto } from './dto/change-password.dto'
 import { ForgotPasswordDto, ResetPasswordDto } from './dto/password-reset.dto'
 import { Public } from './public.decorator'
+import { Autenticado, PermiteSenhaProvisoria } from './acesso.decorators'
 import { CurrentUser, CurrentUserData } from './current-user.decorator'
 import { CurrentOrg } from './current-org.decorator'
 import { clientContext } from './request-context'
@@ -56,12 +57,16 @@ export class AuthController {
   }
 
   /** Dados do usuário autenticado (a partir das claims do token). */
+  @Autenticado()
+  @PermiteSenhaProvisoria()
   @Get('me')
   me(@CurrentUser() user: CurrentUserData, @CurrentOrg() organizationId: string) {
     return { ...user, organizationId }
   }
 
   /** Troca a própria senha (exige a senha atual); revoga as sessões. */
+  @Autenticado()
+  @PermiteSenhaProvisoria()
   @Post('change-password')
   @HttpCode(200)
   changePassword(@CurrentUser() user: CurrentUserData, @Body() dto: ChangePasswordDto) {

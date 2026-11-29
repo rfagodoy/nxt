@@ -4,6 +4,7 @@ import { WorkflowCalendarService, type StoredCalendar } from './workflow-calenda
 import { CurrentOrg } from '../auth/current-org.decorator'
 import { Roles } from '../auth/roles.decorator'
 import { RolesGuard } from '../auth/roles.guard'
+import { Autenticado } from '../auth/acesso.decorators'
 
 /* Calendário comercial da organização. Até aqui o calendário existia só no código:
    o serviço lia um AppSetting que NENHUMA tela escrevia, então toda instalação
@@ -11,6 +12,7 @@ import { RolesGuard } from '../auth/roles.guard'
    como dia útil. Estas rotas são o que faltava para ele ser configurável. */
 @ApiTags('workflow-calendar')
 @ApiBearerAuth()
+@Autenticado()
 @Controller('workflow-calendar')
 export class WorkflowCalendarController {
   constructor(private readonly calendar: WorkflowCalendarService) {}

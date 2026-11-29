@@ -1,9 +1,11 @@
 import { Controller, Get, Query } from '@nestjs/common'
 import { ApiTags, ApiBearerAuth, ApiOperation, ApiQuery } from '@nestjs/swagger'
 import { CatalogsService } from './catalogs.service'
+import { Autenticado } from '../auth/acesso.decorators'
 
 @ApiTags('catalogs')
 @ApiBearerAuth()
+@Autenticado()
 @Controller()
 export class CatalogsController {
   constructor(private readonly service: CatalogsService) {}

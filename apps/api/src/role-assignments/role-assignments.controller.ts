@@ -4,11 +4,13 @@ import { RoleAssignmentsService } from './role-assignments.service'
 import { SetAssignmentsDto } from './dto/set-assignments.dto'
 import { CurrentOrg } from '../auth/current-org.decorator'
 import { CurrentUser, CurrentUserData } from '../auth/current-user.decorator'
+import { Autenticado } from '../auth/acesso.decorators'
 
 // Responsáveis (papel de PESSOA → usuário) por entidade. Liberado a qualquer
 // autenticado (como contratos/parceiros) — quem edita o cadastro gerencia a lista.
 @ApiTags('role-assignments')
 @ApiBearerAuth()
+@Autenticado()
 @Controller('role-assignments')
 export class RoleAssignmentsController {
   constructor(private readonly svc: RoleAssignmentsService) {}

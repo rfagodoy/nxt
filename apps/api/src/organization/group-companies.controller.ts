@@ -6,9 +6,11 @@ import { UpdateGroupCompanyDto } from './dto/update-group-company.dto'
 import { CurrentOrg } from '../auth/current-org.decorator'
 import { Roles } from '../auth/roles.decorator'
 import { RolesGuard } from '../auth/roles.guard'
+import { Autenticado } from '../auth/acesso.decorators'
 
 @ApiTags('group-companies')
 @ApiBearerAuth()
+@Autenticado()
 @Controller('group-companies')
 export class GroupCompaniesController {
   constructor(private readonly service: GroupCompaniesService) {}

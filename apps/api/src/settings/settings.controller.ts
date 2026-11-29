@@ -4,6 +4,7 @@ import { SettingsService } from './settings.service'
 import { PutSettingDto } from './dto/put-setting.dto'
 import { CurrentOrg } from '../auth/current-org.decorator'
 import { CurrentUser, CurrentUserData } from '../auth/current-user.decorator'
+import { Autenticado } from '../auth/acesso.decorators'
 
 // Chaves de CONFIGURAÇÃO da organização (numeração, motor de notificações/reajuste,
 // tabelas auxiliares, índices) vivem sob este prefixo e só admin pode gravar. As
@@ -23,6 +24,7 @@ export function escopoDaChave(key: string, userId: string): string {
 
 @ApiTags('settings')
 @ApiBearerAuth()
+@Autenticado()
 @Controller('settings')
 export class SettingsController {
   constructor(private readonly service: SettingsService) {}

@@ -13,9 +13,11 @@ import { CurrentOrg } from '../auth/current-org.decorator'
 import { CurrentUser, type CurrentUserData } from '../auth/current-user.decorator'
 import { Roles } from '../auth/roles.decorator'
 import { RolesGuard } from '../auth/roles.guard'
+import { Autenticado } from '../auth/acesso.decorators'
 
 @ApiTags('instances')
 @ApiBearerAuth()
+@Autenticado()
 @Controller('instances')
 export class InstancesController {
   constructor(private readonly instancesService: InstancesService) {}

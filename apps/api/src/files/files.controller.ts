@@ -7,6 +7,7 @@ import { ApiTags, ApiBearerAuth, ApiOperation, ApiConsumes } from '@nestjs/swagg
 import { randomUUID } from 'crypto'
 import { CurrentOrg } from '../auth/current-org.decorator'
 import { StorageService, StoredFileMeta } from './storage.service'
+import { Autenticado } from '../auth/acesso.decorators'
 
 /** Forma mínima do arquivo do multer (memory storage) — evita depender de @types/multer. */
 interface UploadedFileLike { originalname: string; buffer: Buffer; size: number; mimetype: string }
@@ -30,6 +31,7 @@ function safeContentType(mime: string): string {
 
 @ApiTags('files')
 @ApiBearerAuth()
+@Autenticado()
 @Controller('files')
 export class FilesController {
   constructor(private readonly storage: StorageService) {}

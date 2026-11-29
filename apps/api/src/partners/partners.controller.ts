@@ -8,9 +8,12 @@ import { CurrentOrg } from '../auth/current-org.decorator'
 import { CurrentUser, CurrentUserData } from '../auth/current-user.decorator'
 import { ConferenciaTelaService } from '../screens/conferencia-tela.service'
 import { ScreensService } from '../screens/screens.service'
+import { Autenticado } from '../auth/acesso.decorators'
+import { Roles } from '../auth/roles.decorator'
 
 @ApiTags('partners')
 @ApiBearerAuth()
+@Autenticado()
 @Controller('partners')
 export class PartnersController {
   constructor(
@@ -82,7 +85,9 @@ export class PartnersController {
     return salvo
   }
 
+  // Excluir é só de administrador (decisão do PO, 29/11/2026).
   @Delete(':id')
+  @Roles('admin')
   @ApiOperation({ summary: 'Remove parceiro' })
   remove(@Param('id') id: string, @CurrentOrg() organizationId: string) {
     return this.partnersService.remove(id, organizationId)

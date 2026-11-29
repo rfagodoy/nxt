@@ -10,9 +10,11 @@ import { CurrentOrg } from '../auth/current-org.decorator'
 import { CurrentUser, CurrentUserData } from '../auth/current-user.decorator'
 import { Roles } from '../auth/roles.decorator'
 import { RolesGuard } from '../auth/roles.guard'
+import { Autenticado } from '../auth/acesso.decorators'
 
 @ApiTags('notifications')
 @ApiBearerAuth()
+@Autenticado()
 @Controller('notifications')
 export class NotificationsController {
   constructor(
