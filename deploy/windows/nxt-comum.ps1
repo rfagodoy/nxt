@@ -99,3 +99,25 @@ function Novo-Segredo {
   try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
   return [Convert]::ToBase64String($bytes)
 }
+
+# ── Executáveis de terceiros ───────────────────────────────────────────────────
+
+# WinSW aceito pelo instalador, pelo SHA-256 (R-04). O WinSW roda como serviço, com a
+# conta do Nxt, a cada boot: um .exe trocado no caminho vira código rodando no
+# servidor para sempre. Só a v2.12.0 (jan/2023, a 2.x estável há mais tempo); os
+# hashes foram calculados do download oficial:
+#   https://github.com/winsw/winsw/releases/tag/v2.12.0
+# Para aceitar outra versão, acrescente aqui (com revisão) — não há parâmetro que pule
+# esta conferência, de propósito.
+$WINSW_CONFIAVEIS = @{
+  '05b82d46ad331cc16bdc00de5c6332c1ef818df8ceefcd49c726553209b3a0da' = 'WinSW-x64.exe 2.12.0'
+  'b5066b7bbdfba1293e5d15cda3caaea88fbeab35bd5b38c41c913d492aadfc4f' = 'WinSW.NET461.exe 2.12.0'
+}
+
+# Devolve o nome conhecido do arquivo (valor da tabela) ou $null.
+function Conferir-Sha256([string]$arquivo, [hashtable]$permitidos) {
+  if (-not (Test-Path $arquivo)) { return $null }
+  $hash = (Get-FileHash -Algorithm SHA256 -Path $arquivo).Hash.ToLowerInvariant()
+  if ($permitidos.ContainsKey($hash)) { return $permitidos[$hash] }
+  return $null
+}

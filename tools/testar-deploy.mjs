@@ -86,14 +86,16 @@ if (powershell) {
 }
 
 if (bash) {
+  let comErro = 0
   for (const f of sh) {
     const r = spawnSync(bash, ['-n', f], { encoding: 'utf8' })
     if (r.status !== 0) {
+      comErro++
       falhas.push(`sintaxe ${rel(f)}`)
       console.log(`\n✗ sintaxe ${rel(f)}\n${r.stderr}`)
     }
   }
-  console.log(`\n✓ sintaxe dos .sh (bash -n): ${sh.length} arquivo(s) conferido(s)`)
+  if (comErro === 0) console.log(`\n✓ sintaxe dos .sh (bash -n): ${sh.length} arquivo(s) sem erro`)
   for (const t of sh.filter((f) => f.endsWith('.testes.sh'))) {
     rodar(`testes ${rel(t)}`, bash, [rel(t)])
   }

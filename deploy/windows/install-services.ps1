@@ -39,6 +39,24 @@ function Assert-Admin {
 Assert-Admin
 
 if (-not (Test-Path $WinSwPath)) { throw "WinSW.exe não encontrado em: $WinSwPath" }
+
+. (Join-Path $PSScriptRoot 'nxt-comum.ps1')
+
+# R-04: o WinSW roda como serviço a cada boot. Um .exe trocado no caminho vira código
+# rodando no servidor para sempre — por isso ele é conferido ANTES de ser copiado.
+$winswConhecido = Conferir-Sha256 $WinSwPath $WINSW_CONFIAVEIS
+if (-not $winswConhecido) {
+  $achado = (Get-FileHash -Algorithm SHA256 -Path $WinSwPath).Hash.ToLowerInvariant()
+  $esperados = ($WINSW_CONFIAVEIS.GetEnumerator() | ForEach-Object { "    $($_.Value): $($_.Key)" }) -join "`n"
+  throw @"
+WinSW recusado: o SHA-256 de $WinSwPath não é de uma versão conhecida.
+  Encontrado: $achado
+  Aceitos:
+$esperados
+Baixe da página oficial (https://github.com/winsw/winsw/releases/tag/v2.12.0) e rode de novo.
+"@
+}
+Write-Host "· WinSW conferido: $winswConhecido"
 if (-not (Test-Path $Root))      { throw "Pasta da aplicação não encontrada em: $Root" }
 
 $servicesDir = Join-Path $Root 'services'

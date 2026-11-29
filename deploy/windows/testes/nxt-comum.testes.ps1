@@ -88,6 +88,23 @@ Write-Host 'Novo-Segredo'
 Deve '48 bytes em base64 (64 caracteres)' { (Novo-Segredo).Length -eq 64 }
 Deve 'duas chamadas, dois segredos' { (Novo-Segredo) -ne (Novo-Segredo) }
 
+Write-Host 'Conferir-Sha256'
+Deve 'reconhece o arquivo pelo SHA-256' {
+  $arq = Join-Path (Nova-PastaTemporaria) 'x.bin'
+  [IO.File]::WriteAllBytes($arq, [Text.Encoding]::ASCII.GetBytes('abc'))
+  $tabela = @{ 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad' = 'teste' }
+  (Conferir-Sha256 $arq $tabela) -eq 'teste'
+}
+Deve 'arquivo diferente não é reconhecido' {
+  $arq = Join-Path (Nova-PastaTemporaria) 'x.bin'
+  [IO.File]::WriteAllBytes($arq, [Text.Encoding]::ASCII.GetBytes('abd'))
+  $tabela = @{ 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad' = 'teste' }
+  $null -eq (Conferir-Sha256 $arq $tabela)
+}
+Deve 'WinSW confiáveis: as duas builds da 2.12.0, só hashes de 64 hex' {
+  $WINSW_CONFIAVEIS.Count -eq 2 -and @($WINSW_CONFIAVEIS.Keys | Where-Object { $_ -notmatch '^[0-9a-f]{64}$' }).Count -eq 0
+}
+
 Write-Host ''
 if ($script:falhas -gt 0) {
   Write-Host "REPROVADO: $($script:falhas) de $($script:total) teste(s)" -ForegroundColor Red
