@@ -6,7 +6,9 @@
  *  2. reimportar o mesmo arquivo NÃO duplica (chave natural: documento / número);
  *  3. contrato só entra se o parceiro existir — contrato órfão é import inútil;
  *  4. linha com erro é pulada sem derrubar o lote inteiro;
- *  5. o vínculo contrato→parceiro é gravado de verdade.
+ *  5. o vínculo contrato→parceiro é gravado de verdade;
+ *  6. o endereço da planilha é exigido para ativar (como na tela) e gravado no formato
+ *     da tela; CEP e UF escritos errado são recusados (PO, 29/11/2026).
  *
  * Cria e remove os próprios registros de teste, pelo id; se os CNPJs ou números
  * reservados já existirem, para antes de criar (T-05).
@@ -26,6 +28,33 @@ const prisma = new PrismaClient()
 /* CNPJs válidos (dígito verificador confere) reservados para o teste. */
 const DOC_A = '11222333000181'
 const DOC_B = '11444777000161'
+/* linhas que precisam ser RECUSADAS; reservados mesmo assim, para a limpeza achar se entrarem */
+const DOC_CEP_ERRADO = '11444777000242'
+const DOC_SEM_ENDERECO = '11444777000323'
+const DOCS = [DOC_A, DOC_B, DOC_CEP_ERRADO, DOC_SEM_ENDERECO]
+/* as chaves de um endereço gravado pela tela (PEnd, partner-fields.tsx) */
+const CHAVES_DO_ENDERECO = [
+  'address1',
+  'address2',
+  'bairro',
+  'cep',
+  'cidade',
+  'complemento',
+  'estado',
+  'id',
+  'logradouro',
+  'numero',
+  'pais_endereco',
+]
+const ENDERECO = {
+  cep: '01310100',
+  logradouro: 'Av. Paulista',
+  numero: '1000',
+  complemento: 'Sala 12',
+  bairro: 'Bela Vista',
+  cidade: 'São Paulo',
+  estado: 'sp',
+}
 const NUM_CONTRATO = 'SMOKE-IMP-001'
 
 let pass = 0,
@@ -77,7 +106,7 @@ const anotar = async () => {
     'partner',
     (
       await prisma.partner.findMany({
-        where: { documento: { in: [DOC_A, DOC_B] } },
+        where: { documento: { in: DOCS } },
         select: { id: true },
       })
     ).map((p) => p.id),
@@ -99,8 +128,8 @@ const limpar = async () => {
 async function main() {
   const token = await login()
   exigirMarcaLivre({
-    'parceiro(s) com os CNPJs reservados ao roteiro (11.222.333/0001-81, 11.444.777/0001-61)':
-      await prisma.partner.count({ where: { documento: { in: [DOC_A, DOC_B] } } }),
+    [`parceiro(s) com os CNPJs reservados ao roteiro (${DOCS.join(', ')})`]:
+      await prisma.partner.count({ where: { documento: { in: DOCS } } }),
     [`contrato(s) com os números ${NUMEROS.join(', ')}`]: await prisma.contract.count({
       where: { numero: { in: NUMEROS } },
     }),
@@ -114,14 +143,33 @@ async function main() {
       documento: '11.222.333/0001-81',
       status: 'ATIVO',
       email: 'a@smoke-import.local',
+      ...ENDERECO,
     },
     {
       categoria: 'PJ_BR',
       razaoSocial: 'Smoke Import B LTDA',
       documento: '11.444.777/0001-61',
       status: 'ativa',
+      ...ENDERECO,
+      cep: '20040-002',
+      estado: 'RJ',
+      cidade: 'Rio de Janeiro',
     },
     { categoria: 'PJ_BR', razaoSocial: 'Documento errado', documento: '11.222.333/0001-99' }, // DV inválido
+    {
+      categoria: 'PJ_BR',
+      razaoSocial: 'CEP errado',
+      documento: DOC_CEP_ERRADO,
+      status: 'ATIVO',
+      ...ENDERECO,
+      cep: '1310-10',
+    },
+    {
+      categoria: 'PJ_BR',
+      razaoSocial: 'Ativo sem endereço',
+      documento: DOC_SEM_ENDERECO,
+      status: 'ATIVO',
+    },
     { categoria: '', razaoSocial: '', documento: '' }, // linha vazia — ignorada
   ]
 
@@ -132,14 +180,14 @@ async function main() {
     arquivo: ARQUIVO,
   })
   check(conf.status === 200 || conf.status === 201, 'conferência responde', String(conf.status))
-  check(conf.body?.total === 3, 'linha em branco descartada (3 de 4)', `total=${conf.body?.total}`)
+  check(conf.body?.total === 5, 'linha em branco descartada (5 de 6)', `total=${conf.body?.total}`)
   check(
-    conf.body?.criar === 2 && conf.body?.erro === 1,
-    '2 a criar, 1 com erro',
+    conf.body?.criar === 2 && conf.body?.erro === 3,
+    '2 a criar, 3 com erro',
     JSON.stringify({ criar: conf.body?.criar, erro: conf.body?.erro }),
   )
   const gravouNaConferencia = await prisma.partner.count({
-    where: { documento: { in: [DOC_A, DOC_B] } },
+    where: { documento: { in: DOCS } },
   })
   check(
     gravouNaConferencia === 0,
@@ -147,11 +195,18 @@ async function main() {
     `encontrados=${gravouNaConferencia}`,
   )
 
-  const erroDoc = conf.body?.linhas?.find((l) => l.acao === 'ERRO')
+  const erros = conf.body?.linhas?.filter((l) => l.acao === 'ERRO') ?? []
+  const motivo = (re) => erros.find((l) => re.test(l.problemas?.[0]?.mensagem ?? ''))
+  check(!!motivo(/dígito verificador/i), 'o erro explica o motivo', JSON.stringify(erros))
   check(
-    /dígito verificador/i.test(erroDoc?.problemas?.[0]?.mensagem ?? ''),
-    'o erro explica o motivo',
-    erroDoc?.problemas?.[0]?.mensagem,
+    !!motivo(/CEP "1310-10" é inválido: use 8 dígitos/),
+    'CEP inválido recusado, dizendo o formato',
+    JSON.stringify(erros.map((l) => l.problemas)),
+  )
+  check(
+    !!motivo(/^Para ativar, preencha: “CEP”, “Estado”, “Logradouro”/),
+    'parceiro ATIVO sem endereço recusado, como na tela',
+    JSON.stringify(erros.map((l) => l.problemas)),
   )
 
   console.log('\n2) Importar de verdade')
@@ -162,10 +217,10 @@ async function main() {
   })
   check(ap.body?.aplicado?.criados === 2, '2 parceiros criados', JSON.stringify(ap.body?.aplicado))
   const criados = await prisma.partner.findMany({
-    where: { documento: { in: [DOC_A, DOC_B] } },
-    select: { documento: true, status: true, contatos: true },
+    where: { documento: { in: DOCS } },
+    select: { documento: true, status: true, contatos: true, enderecos: true },
   })
-  check(criados.length === 2, 'estão no banco')
+  check(criados.length === 2, 'só os 2 bons estão no banco', `total=${criados.length}`)
   check(
     criados.every((p) => p.status === 'ATIVO'),
     'situação "ativa" normalizada para ATIVO',
@@ -174,6 +229,21 @@ async function main() {
   check(
     String(comContato?.contatos ?? '').includes('a@smoke-import.local'),
     'e-mail virou contato do parceiro',
+  )
+  const enderecosA = JSON.parse(String(comContato?.enderecos ?? '[]'))
+  check(
+    enderecosA.length === 1 &&
+      JSON.stringify(Object.keys(enderecosA[0]).sort()) === JSON.stringify(CHAVES_DO_ENDERECO),
+    'endereço gravado com as chaves da tela',
+    JSON.stringify(enderecosA),
+  )
+  check(
+    /^e_\d+_\d+$/.test(enderecosA[0]?.id ?? '') &&
+      enderecosA[0]?.cep === '01310-100' &&
+      enderecosA[0]?.estado === 'SP' &&
+      enderecosA[0]?.logradouro === 'Av. Paulista',
+    'CEP com máscara, UF em maiúscula e id no formato da tela',
+    JSON.stringify(enderecosA[0]),
   )
 
   console.log('\n3) Reimportar o MESMO arquivo não duplica')
@@ -192,7 +262,7 @@ async function main() {
     'as duas linhas foram reconhecidas como já existentes',
     `ignorar=${denovo.body?.ignorar}`,
   )
-  const total = await prisma.partner.count({ where: { documento: { in: [DOC_A, DOC_B] } } })
+  const total = await prisma.partner.count({ where: { documento: { in: DOCS } } })
   check(total === 2, 'continuam 2 no banco (não duplicou)', `total=${total}`)
 
   console.log('\n4) Contrato exige parceiro existente')
@@ -284,6 +354,61 @@ async function main() {
     select: { titulo: true },
   })
   check(depois?.titulo === 'Título alterado pelo import', 'o título mudou no banco', depois?.titulo)
+
+  console.log('\n7) Reimportar com endereço novo troca o principal; sem endereço, mantém')
+  const idAntes = enderecosA[0]?.id
+  const novoEndereco = [
+    { ...parceiros[0], cep: '30130-010', cidade: 'Belo Horizonte', estado: 'MG', numero: '5' },
+  ]
+  const updP = await chamar(token, '/import/parceiros/aplicar', {
+    linhas: novoEndereco,
+    modo: 'CRIAR_E_ATUALIZAR',
+    arquivo: ARQUIVO,
+  })
+  check(updP.body?.aplicado?.atualizados === 1, '1 parceiro atualizado', JSON.stringify(updP.body))
+  const lerA = async () =>
+    JSON.parse(
+      String(
+        (
+          await prisma.partner.findFirst({
+            where: { documento: DOC_A },
+            select: { enderecos: true },
+          })
+        )?.enderecos ?? '[]',
+      ),
+    )
+  const trocado = await lerA()
+  check(
+    trocado.length === 1 && trocado[0].id === idAntes && trocado[0].cidade === 'Belo Horizonte',
+    'o principal foi substituído, com o mesmo id',
+    JSON.stringify(trocado),
+  )
+  const reg = await prisma.importacaoRegistro.findFirst({
+    where: { loteId: updP.body?.loteId },
+    select: { antes: true, depois: true },
+  })
+  check(
+    String(reg?.antes ?? '').includes('São Paulo') &&
+      String(reg?.depois ?? '').includes('Belo Horizonte'),
+    'o antes/depois do lote mostra a troca do endereço',
+  )
+  const semEndereco = Object.fromEntries(
+    Object.entries(parceiros[0]).filter(([k]) => !(k in ENDERECO)),
+  )
+  const semEnd = await chamar(token, '/import/parceiros/aplicar', {
+    linhas: [{ ...semEndereco, nomeFantasia: 'Smoke A' }],
+    modo: 'CRIAR_E_ATUALIZAR',
+    arquivo: ARQUIVO,
+  })
+  check(
+    semEnd.body?.aplicado?.atualizados === 1,
+    'ATIVO sem endereço na planilha, mas com endereço gravado, atualiza',
+    JSON.stringify(semEnd.body),
+  )
+  check(
+    JSON.stringify(await lerA()) === JSON.stringify(trocado),
+    'sem endereço na planilha, o gravado fica',
+  )
 
   await limpar()
   console.log(`\nResultado: ${pass} OK, ${fail} falha(s)`)

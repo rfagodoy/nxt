@@ -7,7 +7,7 @@ import { conflitoDeDuplicado } from '../database/duplicado'
 import { dadosDeArquivar, mudancasDoArquivamento } from '../database/arquivamento'
 import { ConferenciaTelaService, type SujeitoTela } from '../screens/conferencia-tela.service'
 import type { CurrentUserData } from '../auth/current-user.decorator'
-import { fraseDosFaltantes, type CampoFaltante, type Screen } from '@nxt/screens-core'
+import type { Screen } from '@nxt/screens-core'
 import {
   avaliarContrato,
   avaliarParceiro,
@@ -15,6 +15,7 @@ import {
   linhaVazia,
   marcarDuplicadasNoArquivo,
   type ContratoImportado,
+  type EnderecoImportado,
   type LinhaAvaliada,
   type ParceiroImportado,
   type ProblemaLinha,
@@ -108,7 +109,9 @@ const ROTULO_PARCEIRO: Record<string, string> = {
   dataAbertura: 'Data de abertura',
   dataNascimento: 'Data de nascimento',
   status: 'Situação',
+  paisOrigem: 'País de origem',
   contatos: 'Contatos',
+  enderecos: 'Endereços',
 }
 const ROTULO_CONTRATO: Record<string, string> = {
   numero: 'Número',
@@ -231,14 +234,12 @@ export class ImportService {
           depois: item.dados,
         })
       } catch (e) {
-        const resposta = (
-          e as { getResponse?: () => { message?: string; code?: string; campos?: CampoFaltante[] } }
-        ).getResponse?.()
-        const msg = recusaDaPlanilha(subject, resposta) ?? null
-        if (resposta?.code === 'CAMPOS_OBRIGATORIOS' && msg === null) continue
+        /* Nada é dispensado: desde 29/11/2026 a planilha de parceiros tem as colunas de
+           endereço, e o endereço que a tela exige para ativar vale aqui também (PO). */
+        const resposta = (e as { getResponse?: () => { message?: string } }).getResponse?.()
         item.resultado.acao = 'ERRO'
         item.resultado.problemas = [
-          { linha: item.linha, mensagem: msg ?? resposta?.message ?? (e as Error).message },
+          { linha: item.linha, mensagem: resposta?.message ?? (e as Error).message },
         ]
       }
     }
@@ -299,7 +300,7 @@ export class ImportService {
       itens.push({
         linha: l.linha,
         acao: r.acao as 'CRIAR' | 'ATUALIZAR',
-        dados: this.dadosDoParceiro(l.dados, l.linha),
+        dados: this.dadosDoParceiro(l.dados, l.linha, jaExiste?.enderecos),
         alvoId: jaExiste?.id,
         resultado: r,
       })
@@ -314,8 +315,12 @@ export class ImportService {
 
   /** E-mail e telefone da planilha viram o primeiro CONTATO: são colunas JSON no modelo, e
    *  deixá-los de fora faria o cliente importar uma base de parceiros com quem ninguém
-   *  consegue falar. */
-  private dadosDoParceiro(p: ParceiroImportado, linha: number): Obj {
+   *  consegue falar. O endereço vira o primeiro ENDERECO (ver `enderecosDaImportacao`).
+   *  `enderecosGravados`: os do parceiro que a linha vai atualizar. */
+  private dadosDoParceiro(p: ParceiroImportado, linha: number, enderecosGravados?: unknown): Obj {
+    const enderecos = p.endereco
+      ? enderecosDaImportacao(p.endereco, enderecosGravados, linha)
+      : undefined
     const contatos =
       p.email || p.telefone
         ? [
@@ -339,7 +344,10 @@ export class ImportService {
       dataAbertura: p.dataAbertura ?? null,
       dataNascimento: p.dataNascimento ?? null,
       status: p.status,
+      /* só quando a planilha traz: reimportar com o modelo antigo não apaga o gravado */
+      ...(p.paisOrigem ? { paisOrigem: p.paisOrigem } : {}),
       ...(contatos ? { contatos } : {}),
+      ...(enderecos ? { enderecos } : {}),
     }
   }
 
@@ -796,27 +804,19 @@ export class ImportService {
   }
 }
 
-/** Seções do formulário que a planilha NÃO tem como preencher: não há colunas de endereço
- *  na importação de parceiros. Exigi-las tornaria impossível importar parceiro ativo, que
- *  é o uso normal da planilha; o endereço continua exigido na tela, ao ativar ou editar
- *  (S-22, decisão da integração de 29/11/2026 — ver docs/ANALISE-DE-ADERENCIA.md). */
-const SECOES_FORA_DA_PLANILHA: Record<string, ReadonlySet<string>> = {
-  FORNECEDOR: new Set(['endereco']),
-}
-
-/** Frase da recusa por obrigatórios, sem os campos que a planilha não traz. `null` quando
- *  sobram só esses (a linha passa); `undefined` quando a recusa não é de obrigatórios. */
-export function recusaDaPlanilha(
-  subject: string,
-  resposta: { code?: string; message?: string; campos?: CampoFaltante[] } | undefined,
-): string | null | undefined {
-  if (resposta?.code !== 'CAMPOS_OBRIGATORIOS' || !Array.isArray(resposta.campos)) return undefined
-  const fora = SECOES_FORA_DA_PLANILHA[subject]
-  const restantes = fora ? resposta.campos.filter((c) => !fora.has(c.secao)) : resposta.campos
-  if (!restantes.length) return null
-  if (restantes.length === resposta.campos.length) return resposta.message
-  return fraseDosFaltantes(
-    restantes,
-    (resposta.message ?? '').startsWith('Para ativar') ? 'ativar' : 'rascunho',
-  )
+/** O endereço da planilha vira o PRIMEIRO de `enderecos` — o principal, o único que a tela
+ *  exige para ativar —, com o id no formato da tela (`e_<instante>_<n>`).
+ *
+ *  Na reimportação (CRIAR_E_ATUALIZAR), quando a planilha TRAZ endereço, ele substitui o
+ *  principal gravado, mantendo o id dele (a tela e a trilha continuam vendo o mesmo item) e
+ *  os demais endereços como estão. Quando a planilha NÃO traz, quem chama nem passa por aqui
+ *  e o gravado fica intacto: uma coluna vazia não apaga o que foi cadastrado na tela. */
+export function enderecosDaImportacao(
+  endereco: EnderecoImportado,
+  gravados: unknown,
+  linha: number,
+): Obj[] {
+  const lista = Array.isArray(gravados) ? (gravados as Obj[]) : []
+  const id = typeof lista[0]?.id === 'string' ? lista[0].id : `e_${Date.now()}_${linha}`
+  return [{ id, ...endereco }, ...lista.slice(1)]
 }

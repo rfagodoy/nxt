@@ -26,6 +26,13 @@ test('importa um parceiro pela planilha modelo, conferindo antes de gravar', asy
   linha.getCell(col(/^Razão social/)).value = nome
   linha.getCell(col(/^CNPJ/)).value = cnpjValido()
   linha.getCell(col(/^Situação/)).value = 'ATIVO'
+  /* parceiro ATIVO precisa do endereço que a tela exige para ativar (PO, 29/11/2026) */
+  linha.getCell(col(/^CEP/)).value = '01310-100'
+  linha.getCell(col(/^Logradouro/)).value = 'Av. Paulista'
+  linha.getCell(col(/^Número/)).value = '1000'
+  linha.getCell(col(/^Bairro/)).value = 'Bela Vista'
+  linha.getCell(col(/^Cidade/)).value = 'São Paulo'
+  linha.getCell(col(/^UF/)).value = 'SP'
   for (let r = folha.rowCount; r > 4; r--) folha.spliceRows(r, 1)
   const arquivo = join(mkdtempSync(join(tmpdir(), 'e2e-')), 'parceiros.xlsx')
   await wb.xlsx.writeFile(arquivo)

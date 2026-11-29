@@ -57,7 +57,9 @@ export const CAMPOS_DO_PARCEIRO = [
   'dataAbertura',
   'dataNascimento',
   'status',
+  'paisOrigem',
   'contatos',
+  'enderecos',
 ] as const
 export const CAMPOS_DO_CONTRATO = [
   'numero',
