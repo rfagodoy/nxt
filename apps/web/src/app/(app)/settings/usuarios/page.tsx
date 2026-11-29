@@ -34,6 +34,8 @@ interface UserRow {
   name: string
   role: 'admin' | 'user'
   status: 'ATIVO' | 'INATIVO'
+  /** senha provisória: a pessoa ainda não escolheu a própria */
+  mustChangePassword?: boolean
   lastLoginAt: string | null
   createdAt: string
 }
@@ -58,7 +60,12 @@ const COLS: Col[] = [
   },
   {
     key: 'situacao', label: 'Situação', text: (u) => (u.status === 'ATIVO' ? 'Ativo' : 'Inativo'),
-    node: (u) => <span className={cn(SELO, u.status === 'ATIVO' ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'bg-muted text-muted-foreground')}>{u.status === 'ATIVO' ? 'Ativo' : 'Inativo'}</span>,
+    node: (u) => (
+      <span className="inline-flex items-center gap-1">
+        <span className={cn(SELO, u.status === 'ATIVO' ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'bg-muted text-muted-foreground')}>{u.status === 'ATIVO' ? 'Ativo' : 'Inativo'}</span>
+        {u.mustChangePassword && <span className={cn(SELO, 'bg-amber-500/10 text-amber-700 dark:text-amber-400')} title="Ainda não escolheu a própria senha: o sistema pede a troca no próximo acesso">Senha provisória</span>}
+      </span>
+    ),
   },
   { key: 'ultimoAcesso', label: 'Último acesso', text: (u) => fmtDate(u.lastLoginAt), sortVal: (u) => (u.lastLoginAt ? new Date(u.lastLoginAt).getTime() : 0), node: (u) => <span className="text-muted-foreground whitespace-nowrap tabular-nums">{fmtDate(u.lastLoginAt)}</span> },
   { key: 'criadoEm', label: 'Criado em', text: (u) => fmtDate(u.createdAt), sortVal: (u) => new Date(u.createdAt).getTime(), node: (u) => <span className="text-muted-foreground whitespace-nowrap tabular-nums">{fmtDate(u.createdAt)}</span> },
@@ -379,7 +386,8 @@ function UserFormModal({ user, onClose }: { user?: UserRow; onClose: (reload?: b
           <div className="space-y-1.5">
             <Label htmlFor="u-pass">Senha inicial</Label>
             <Input id="u-pass" type="password" value={password} onChange={(e) => setPassword(e.target.value)}
-              required minLength={8} placeholder="mínimo 8 caracteres" autoComplete="new-password" />
+              required minLength={10} placeholder="mínimo 10 caracteres" autoComplete="new-password" />
+            <p className="text-[11px] text-muted-foreground">Vale só para o primeiro acesso: o sistema pede que a pessoa escolha a própria senha.</p>
           </div>
         )}
         <div className="grid grid-cols-2 gap-3">
@@ -427,7 +435,7 @@ function PasswordModal({ user, onClose }: { user: UserRow; onClose: (reload?: bo
     e.preventDefault()
     setSaving(true); setError(null)
     const res = await apiFetch(`/api/users/${user.id}/password`, { method: 'PATCH', body: JSON.stringify({ password }) })
-    if (res.ok) { onClose(false); return }
+    if (res.ok) { onClose(true); return }
     const data = (await res.json().catch(() => null)) as { message?: string } | null
     setError(Array.isArray(data?.message) ? data!.message[0] : data?.message ?? 'Não foi possível alterar a senha.')
     setSaving(false)
@@ -440,7 +448,8 @@ function PasswordModal({ user, onClose }: { user: UserRow; onClose: (reload?: bo
         <div className="space-y-1.5">
           <Label htmlFor="p-new">Nova senha</Label>
           <Input id="p-new" type="password" value={password} onChange={(e) => setPassword(e.target.value)}
-            required minLength={8} autoFocus placeholder="mínimo 8 caracteres" autoComplete="new-password" />
+            required minLength={10} autoFocus placeholder="mínimo 10 caracteres" autoComplete="new-password" />
+          <p className="text-[11px] text-muted-foreground">A sessão aberta da pessoa é encerrada, e no próximo acesso o sistema pede que ela escolha a própria senha.</p>
         </div>
         <div className="flex justify-end gap-2 pt-1">
           <Button type="button" variant="outline" size="sm" onClick={() => onClose()}>Cancelar</Button>

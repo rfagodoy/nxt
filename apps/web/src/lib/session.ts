@@ -12,6 +12,8 @@ export interface SessionUser {
   name: string
   role: string
   orgId: string
+  /** Senha provisória: o servidor recusa tudo, menos a troca; a tela abre só a troca. */
+  trocarSenha: boolean
 }
 
 interface JwtClaims {
@@ -20,6 +22,7 @@ interface JwtClaims {
   name?: string
   role?: string
   org_id?: string
+  trocar_senha?: boolean
   exp?: number
 }
 
@@ -45,6 +48,7 @@ export function decodeToken(token: string): { user: SessionUser; exp: number } |
         name: c.name ?? '',
         role: c.role ?? 'user',
         orgId: c.org_id,
+        trocarSenha: c.trocar_senha === true,
       },
       exp: c.exp ?? 0,
     }
