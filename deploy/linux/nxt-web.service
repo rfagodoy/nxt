@@ -21,6 +21,10 @@ Group=nxt
 WorkingDirectory=/opt/nxt/apps/web
 EnvironmentFile=/etc/nxt/web.env
 Environment=NODE_ENV=production
+# Sem telemetria e sem consulta de versão nova do npm: o servidor não precisa falar com
+# a internet para servir o sistema.
+Environment=NEXT_TELEMETRY_DISABLED=1
+Environment=npm_config_update_notifier=false
 # -H 127.0.0.1: o web só atende a máquina local; quem fala com o mundo é o nginx.
 ExecStart=/usr/bin/npm run start -- -H 127.0.0.1
 
@@ -37,6 +41,9 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
+# O web só grava no cache do Next (imagens otimizadas, dados em cache). O resto da
+# aplicação é de root e só leitura para o serviço.
+ReadWritePaths=/opt/nxt/apps/web/.next/cache
 
 [Install]
 WantedBy=multi-user.target

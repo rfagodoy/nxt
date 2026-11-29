@@ -75,3 +75,29 @@ ajustar_web_env() {
 # ── Segredos ───────────────────────────────────────────────────────────────────
 
 novo_segredo() { head -c 48 /dev/urandom | base64 | tr -d '\n'; }
+
+# ── Permissões (D-08) ──────────────────────────────────────────────────────────
+
+# Tabela "caminho dono:grupo modo" do que a instalação precisa ter. Pura: o instalador
+# aplica, a verificação confere, o teste lê — os três usam a mesma lista.
+#   $1 raiz (/opt/nxt)  $2 pasta de config (/etc/nxt)  $3 usuário do serviço (nxt)
+#   $4 grupo do SQL Server local que grava o .bak (mssql), vazio se o banco é remoto
+# A aplicação é de root e ninguém mais grava nela; o usuário do serviço grava só em
+# storage (anexos) e no cache do Next. Backup sem o usuário do serviço: o .bak tem
+# todos os dados. backup.env (credencial de migração e backup) só root lê.
+permissoes_esperadas() {
+  local raiz="$1" config="$2" usuario="$3" grupo_sql="${4:-}"
+  printf '%s root:root 755\n' "$raiz"
+  printf '%s %s:%s 750\n' "$raiz/storage" "$usuario" "$usuario"
+  printf '%s %s:%s 750\n' "$raiz/apps/web/.next/cache" "$usuario" "$usuario"
+  printf '%s root:root 750\n' "$raiz/logs"
+  if [[ -n "$grupo_sql" ]]; then
+    printf '%s root:%s 770\n' "$raiz/backup" "$grupo_sql"
+  else
+    printf '%s root:root 700\n' "$raiz/backup"
+  fi
+  printf '%s root:%s 750\n' "$config" "$usuario"
+  printf '%s root:%s 640\n' "$config/api.env" "$usuario"
+  printf '%s root:%s 640\n' "$config/web.env" "$usuario"
+  printf '%s root:root 600\n' "$config/backup.env"
+}

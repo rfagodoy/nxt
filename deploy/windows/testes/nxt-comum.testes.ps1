@@ -127,6 +127,57 @@ Deve 'os dois guardam 90 dias de log (padrão 4.1)' {
 }
 Deve 'conta virtual de cada serviço' { $CONTA_DO_SERVICO['nxt-api'] -eq 'NT SERVICE\nxt-api' -and $CONTA_DO_SERVICO['nxt-web'] -eq 'NT SERVICE\nxt-web' }
 
+Write-Host 'Invocar-Externo'
+Deve 'stderr com código de saída vira texto, não erro fatal' {
+  $x = Invocar-Externo 'cmd.exe' @('/c', 'echo problema 1>&2 & exit 3')
+  $x.Codigo -eq 3 -and $x.Saida -like '*problema*'
+}
+
+Write-Host 'Regras-DeAcl'
+$regras = @(Regras-DeAcl 'C:\nxt' @('NT SERVICE\MSSQLSERVER'))
+function Regra([string]$sufixo) { $regras | Where-Object { $_.Caminho -eq ('C:\nxt' + $sufixo) } | Select-Object -First 1 }
+function Concede([object]$r, [string]$conta) { @($r.Conceder | Where-Object { $_ -like "$conta*" }) }
+Deve 'nenhuma regra concede a Usuários, Usuários autenticados ou Todos' {
+  $proibidos = '^(\*S-1-5-32-545|\*S-1-5-11|\*S-1-1-0|Users|Usuários|Authenticated Users|Everyone|Todos)'
+  @($regras | ForEach-Object { $_.Conceder } | Where-Object { $_ -match $proibidos }).Count -eq 0
+}
+Deve 'raiz: herança cortada, Administradores e SYSTEM controle total' {
+  $r = Regra ''
+  $r.Cortar -and (Concede $r '*S-1-5-32-544:(OI)(CI)F').Count -eq 1 -and (Concede $r '*S-1-5-18:(OI)(CI)F').Count -eq 1
+}
+Deve 'raiz: contas dos serviços só leitura e execução' {
+  $r = Regra ''
+  (Concede $r 'NT SERVICE\nxt-api:(OI)(CI)RX').Count -eq 1 -and (Concede $r 'NT SERVICE\nxt-web:(OI)(CI)RX').Count -eq 1 -and
+    @($r.Conceder | Where-Object { $_ -like 'NT SERVICE\nxt-*' -and $_ -notlike '*:(OI)(CI)RX' }).Count -eq 0
+}
+Deve 'escrita (M) das contas dos serviços só em logs, storage e cache do Next' {
+  $comM = @($regras | Where-Object { @($_.Conceder | Where-Object { $_ -like 'NT SERVICE\nxt-*' -and $_ -match '\)M$' }).Count -gt 0 } | ForEach-Object { $_.Caminho.Substring(6) })
+  ($comM -join ',') -eq '\logs,\storage,\apps\web\.next\cache'
+}
+Deve 'storage: só a API grava; cache do Next: só o web grava' {
+  (Concede (Regra '\storage') 'NT SERVICE\nxt-web').Count -eq 0 -and (Concede (Regra '\apps\web\.next\cache') 'NT SERVICE\nxt-api').Count -eq 0
+}
+Deve 'backup: herança cortada, sem as contas do Nxt, com a conta do SQL Server' {
+  $r = Regra '\backup'
+  $r.Cortar -and (Concede $r 'NT SERVICE\nxt-').Count -eq 0 -and (Concede $r 'NT SERVICE\MSSQLSERVER:(OI)(CI)M').Count -eq 1
+}
+Deve 'conta do SQL Server aparece só no backup' {
+  @($regras | Where-Object { (Concede $_ 'NT SERVICE\MSSQLSERVER').Count -gt 0 }).Count -eq 1
+}
+Deve 'config: herança cortada e sem as contas dos serviços na pasta' {
+  $r = Regra '\config'
+  $r.Cortar -and (Concede $r 'NT SERVICE\').Count -eq 0
+}
+Deve 'api.env só a API lê; web.env só o web lê; backup.env nenhum serviço' {
+  (Concede (Regra '\config\api.env') 'NT SERVICE\nxt-api:R').Count -eq 1 -and (Concede (Regra '\config\api.env') 'NT SERVICE\nxt-web').Count -eq 0 -and
+    (Concede (Regra '\config\web.env') 'NT SERVICE\nxt-web:R').Count -eq 1 -and (Concede (Regra '\config\web.env') 'NT SERVICE\nxt-api').Count -eq 0 -and
+    (Concede (Regra '\config\backup.env') 'NT SERVICE\').Count -eq 0
+}
+Deve 'sem contas de serviço (instalação com -PularServicos): só Administradores e SYSTEM' {
+  $sem = @(Regras-DeAcl 'C:\nxt' @() -SemContasDosServicos)
+  @($sem | ForEach-Object { $_.Conceder } | Where-Object { $_ -like 'NT SERVICE\*' }).Count -eq 0
+}
+
 Write-Host ''
 if ($script:falhas -gt 0) {
   Write-Host "REPROVADO: $($script:falhas) de $($script:total) teste(s)" -ForegroundColor Red

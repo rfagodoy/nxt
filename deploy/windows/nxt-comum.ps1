@@ -89,6 +89,23 @@ function Ajustar-WebEnv([hashtable]$web, [string]$portaApi) {
   return $removidas
 }
 
+# ── Programas externos ─────────────────────────────────────────────────────────
+
+# Roda um executável e devolve @{ Codigo; Saida } sem lançar. No PowerShell 5.1, com
+# $ErrorActionPreference = 'Stop', redirecionar o stderr de um .exe (2>&1) transforma a
+# PRIMEIRA linha de stderr em erro fatal — mesmo com código de saída 0. Aqui o stderr
+# vira texto e quem decide se é falha é o código de saída.
+function Invocar-Externo([string]$exe, [string[]]$argumentos) {
+  $anterior = $ErrorActionPreference
+  $ErrorActionPreference = 'Continue'
+  try {
+    $saida = & $exe @argumentos 2>&1 | ForEach-Object { "$_" }
+    return @{ Codigo = $LASTEXITCODE; Saida = (@($saida) -join "`n") }
+  } finally {
+    $ErrorActionPreference = $anterior
+  }
+}
+
 # ── Segredos ───────────────────────────────────────────────────────────────────
 
 # Segredo forte o bastante para assinar JWT. `New-Guid` NÃO serve: é previsível demais
@@ -145,4 +162,84 @@ function Montar-XmlDoServico([string]$modelo, [string]$raiz, [hashtable]$variave
   }
   $xml = $modelo.Replace('@RAIZ@', $raiz)
   return $xml.Replace('<!-- @ENV@ -->', ($linhas -join "`r`n  "))
+}
+
+# ── Permissões da pasta (D-08) ─────────────────────────────────────────────────
+
+# SIDs em vez de nomes: "Administradores"/"Administrators" muda com o idioma do Windows.
+$SID_ADMINISTRADORES = '*S-1-5-32-544'
+$SID_SYSTEM = '*S-1-5-18'
+
+# Regras de permissão da instalação, na ordem em que precisam ser aplicadas. Pura: só
+# monta a lista (o teste confere), quem executa é Aplicar-Acl.
+#
+# A raiz corta a herança de C:\ — que deixa qualquer usuário autenticado CRIAR e
+# ALTERAR arquivos em pastas novas. Com ela herdada, um usuário local podia trocar o
+# JavaScript da API e ganhar o privilégio do serviço. Depois:
+#   · Administradores e SYSTEM: controle total em tudo;
+#   · contas dos serviços: ler e executar a aplicação, gravar só onde precisam
+#     (logs: as duas; storage: a API; cache do Next: o web);
+#   · backup: sem as contas do Nxt (o .bak tem todos os dados); com a conta do SQL
+#     Server local, que é quem grava o arquivo;
+#   · config: só Administradores e SYSTEM; cada serviço lê o seu .env e nenhum lê o
+#     backup.env (credencial de migração e backup).
+function Regras-DeAcl([string]$raiz, [string[]]$contasSql, [switch]$SemContasDosServicos) {
+  $raiz = $raiz.TrimEnd('\')
+  $api = $CONTA_DO_SERVICO['nxt-api']
+  $web = $CONTA_DO_SERVICO['nxt-web']
+  $adm = @("$($SID_ADMINISTRADORES):(OI)(CI)F", "$($SID_SYSTEM):(OI)(CI)F")
+  $servicos = -not $SemContasDosServicos
+
+  $regras = @()
+  $raizConcede = $adm
+  if ($servicos) { $raizConcede += @("$($api):(OI)(CI)RX", "$($web):(OI)(CI)RX") }
+  $regras += @{ Caminho = $raiz; Cortar = $true; ReiniciarFilhos = $true; Conceder = $raizConcede }
+  if ($servicos) {
+    $regras += @{ Caminho = "$raiz\logs"; Cortar = $false; Conceder = @("$($api):(OI)(CI)M", "$($web):(OI)(CI)M") }
+    $regras += @{ Caminho = "$raiz\storage"; Cortar = $false; Conceder = @("$($api):(OI)(CI)M") }
+    $regras += @{ Caminho = "$raiz\apps\web\.next\cache"; Cortar = $false; Criar = $true; Conceder = @("$($web):(OI)(CI)M") }
+  }
+  $backup = $adm
+  foreach ($c in @($contasSql | Where-Object { $_ })) { $backup += "$($c):(OI)(CI)M" }
+  $regras += @{ Caminho = "$raiz\backup"; Cortar = $true; Conceder = $backup }
+  $regras += @{ Caminho = "$raiz\config"; Cortar = $true; Conceder = $adm }
+  if ($servicos) {
+    $regras += @{ Caminho = "$raiz\config\api.env"; Cortar = $false; Conceder = @("$($api):R") }
+    $regras += @{ Caminho = "$raiz\config\web.env"; Cortar = $false; Conceder = @("$($web):R") }
+  }
+  return $regras
+}
+
+function Aplicar-Acl([object[]]$regras) {
+  foreach ($r in $regras) {
+    if (-not (Test-Path $r.Caminho)) {
+      if ($r.Criar) { New-Item -ItemType Directory -Path $r.Caminho -Force | Out-Null } else { continue }
+    }
+    $argumentos = @($r.Caminho)
+    if ($r.Cortar) { $argumentos += '/inheritance:r' }
+    $argumentos += '/grant:r'
+    $argumentos += $r.Conceder
+    $x = Invocar-Externo 'icacls.exe' $argumentos
+    if ($x.Codigo -ne 0) { throw "icacls falhou em $($r.Caminho) ($($x.Codigo)): $($x.Saida)" }
+    if ($r.ReiniciarFilhos) {
+      # Tira a permissão explícita antiga dos filhos (cópias antigas, .env de versões
+      # anteriores): daqui para baixo, só herança + as regras seguintes.
+      $x = Invocar-Externo 'icacls.exe' @((Join-Path $r.Caminho '*'), '/reset', '/T', '/C', '/Q')
+      if ($x.Codigo -ne 0) { throw "icacls /reset falhou em $($r.Caminho) ($($x.Codigo)): $($x.Saida)" }
+    }
+  }
+}
+
+# Contas dos serviços do SQL Server DESTA máquina (padrão e instâncias nomeadas). É o
+# serviço do SQL Server — não o script — quem grava o .bak na pasta de backup.
+function Contas-DoSqlServerLocal {
+  $contas = @()
+  $servicos = @(Get-CimInstance Win32_Service -ErrorAction SilentlyContinue |
+    Where-Object { $_.Name -eq 'MSSQLSERVER' -or $_.Name -like 'MSSQL$*' })
+  foreach ($s in $servicos) {
+    $n = [string]$s.StartName
+    # LocalSystem já tem controle total pela regra de SYSTEM.
+    if ($n -and $n -ne 'LocalSystem' -and $n -notlike 'NT AUTHORITY\SYSTEM') { $contas += $n }
+  }
+  return $contas
 }

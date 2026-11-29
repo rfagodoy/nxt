@@ -103,6 +103,11 @@ for parte in apps/api apps/web packages deploy tools node_modules package.json p
   # --delete espelha: arquivo que sumiu na origem some no destino, senão a
   # atualização deixa restos da versão anterior convivendo com a nova.
   rsync -a --delete "$ORIGEM/$parte" "$(dirname "$ROOT/$parte")/"
+  # D-08: a aplicação é de root e ninguém mais grava nela. O rsync -a preserva o dono
+  # da ORIGEM (quem extraiu o pacote); sem isto, esse usuário poderia trocar o
+  # JavaScript da API e ganhar o que o serviço pode.
+  chown -R root:root "$ROOT/$parte"
+  chmod -R u+rwX,go-w,go+rX "$ROOT/$parte"
   ok "copiado: $parte"
 done
 
@@ -153,7 +158,19 @@ done < <(ajustar_web_env "$CONFIG_DIR/web.env" 3001)
 chown root:"$USUARIO" "$CONFIG_DIR/web.env"; chmod 640 "$CONFIG_DIR/web.env"
 ok 'web.env escrito'
 
-chown -R "$USUARIO":"$USUARIO" "$ROOT/storage" "$ROOT/logs" "$ROOT/backup"
+passo 'Permissões'
+# Mesma tabela que o verificar-instalacao.sh confere (permissoes_esperadas, em
+# nxt-comum.sh). Com SQL Server local, o grupo mssql grava o .bak na pasta de backup.
+GRUPO_SQL=""
+getent group mssql >/dev/null 2>&1 && GRUPO_SQL=mssql
+mkdir -p "$ROOT/apps/web/.next/cache"
+while read -r caminho dono modo; do
+  [[ -e "$caminho" ]] || continue
+  chown "$dono" "$caminho"
+  chmod "$modo" "$caminho"
+done < <(permissoes_esperadas "$ROOT" "$CONFIG_DIR" "$USUARIO" "$GRUPO_SQL")
+chown -R "$USUARIO":"$USUARIO" "$ROOT/storage" "$ROOT/apps/web/.next/cache"
+ok "aplicação só root grava; $USUARIO grava em storage e no cache do web${GRUPO_SQL:+; backup gravável pelo grupo $GRUPO_SQL}"
 
 passo 'Banco de dados'
 cd "$ROOT"
@@ -174,7 +191,11 @@ fi
 
 if [[ $PULAR_SERVICOS -eq 0 ]]; then
   passo 'Serviços (systemd)'
-  cp "$AQUI"/nxt-api.service "$AQUI"/nxt-web.service /etc/systemd/system/
+  # As units trazem /opt/nxt e o usuário nxt; com --root/--usuario diferentes, o
+  # caminho certo vai para a unit instalada (antes ela apontava para /opt/nxt sempre).
+  for unit in nxt-api.service nxt-web.service; do
+    sed -e "s#/opt/nxt#$ROOT#g" -e "s#^User=nxt\$#User=$USUARIO#" -e "s#^Group=nxt\$#Group=$USUARIO#"       "$AQUI/$unit" > "/etc/systemd/system/$unit"
+  done
   systemctl daemon-reload
   systemctl enable nxt-api nxt-web >/dev/null
   ok 'unidades instaladas e habilitadas (ainda não iniciadas)'

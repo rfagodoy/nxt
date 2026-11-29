@@ -201,6 +201,21 @@ if (-not $PularServicos) {
   }
 }
 
+Passo 'Permissões da pasta'
+# Depois dos serviços: o icacls só reconhece NT SERVICE
+xt-api quando o serviço existe.
+$servicosExistem = (Get-Service nxt-api -ErrorAction SilentlyContinue) -and (Get-Service nxt-web -ErrorAction SilentlyContinue)
+$contasSql = @(Contas-DoSqlServerLocal)
+if ($servicosExistem) {
+  Aplicar-Acl (Regras-DeAcl $Root $contasSql)
+  Ok "$Root sem herança: Administradores e SYSTEM controlam; NT SERVICE
+xt-* leem, gravam só em logs, storage e cache do web"
+} else {
+  Aplicar-Acl (Regras-DeAcl $Root $contasSql -SemContasDosServicos)
+  Aviso 'Serviços não registrados: a pasta ficou só para Administradores e SYSTEM. Registre os serviços e rode o instalador de novo para as contas deles ganharem acesso.'
+}
+if ($contasSql.Count -gt 0) { Ok "backup gravável pelo SQL Server local: $($contasSql -join ', ')" }
+
 if (-not $PularBackup) {
   Passo 'Backup agendado'
   # Sem agendamento, o backup existe e nunca roda — foi assim até aqui. O script é

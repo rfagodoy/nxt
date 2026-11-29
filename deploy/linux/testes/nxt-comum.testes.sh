@@ -103,6 +103,36 @@ t_segredos() { [[ "$(novo_segredo)" != "$(novo_segredo)" ]]; }
 deve '48 bytes em base64 (64 caracteres)' t_segredo
 deve 'duas chamadas, dois segredos' t_segredos
 
+echo 'permissoes_esperadas'
+t_perm_raiz() { permissoes_esperadas /opt/nxt /etc/nxt nxt | grep -qx '/opt/nxt root:root 755'; }
+t_perm_escrita() {
+  # Só storage e o cache do Next são do usuário do serviço.
+  [[ "$(permissoes_esperadas /opt/nxt /etc/nxt nxt | awk '$2 ~ /^nxt:/ {print $1}' | paste -sd, -)," == "/opt/nxt/storage,/opt/nxt/apps/web/.next/cache," ]]
+}
+t_perm_backup() {
+  permissoes_esperadas /opt/nxt /etc/nxt nxt | grep -qx '/opt/nxt/backup root:root 700' &&
+    permissoes_esperadas /opt/nxt /etc/nxt nxt mssql | grep -qx '/opt/nxt/backup root:mssql 770'
+}
+t_perm_backup_env() { permissoes_esperadas /opt/nxt /etc/nxt nxt | grep -qx '/etc/nxt/backup.env root:root 600'; }
+t_perm_outros() {
+  # Nenhum modo dá nada a "outros" fora a raiz (755: listar e executar).
+  [[ -z "$(permissoes_esperadas /opt/nxt /etc/nxt nxt | awk '$1 != "/opt/nxt" && $3 !~ /0$/')" ]]
+}
+deve 'raiz de root, 755' t_perm_raiz
+deve 'usuário do serviço grava só em storage e no cache do Next' t_perm_escrita
+deve 'backup sem o usuário do serviço; com o grupo do SQL Server local' t_perm_backup
+deve 'backup.env só root' t_perm_backup_env
+deve 'nada para outros fora a raiz' t_perm_outros
+
+echo 'units do systemd'
+UNITS="$AQUI/.."
+t_unit_web_host() { grep -q '^ExecStart=/usr/bin/npm run start -- -H 127.0.0.1$' "$UNITS/nxt-web.service"; }
+t_unit_web_cache() { grep -q '^ReadWritePaths=/opt/nxt/apps/web/.next/cache$' "$UNITS/nxt-web.service"; }
+t_unit_api_rw() { grep -q '^ReadWritePaths=/opt/nxt/storage$' "$UNITS/nxt-api.service"; }
+deve 'web ouve só em 127.0.0.1' t_unit_web_host
+deve 'web grava só no cache do Next' t_unit_web_cache
+deve 'API grava só em storage' t_unit_api_rw
+
 echo ''
 if [[ $FALHAS -gt 0 ]]; then
   echo "REPROVADO: $FALHAS de $TOTAL teste(s)"

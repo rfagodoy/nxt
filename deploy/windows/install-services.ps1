@@ -94,11 +94,11 @@ foreach ($svc in @('nxt-api', 'nxt-web')) {
   if (Get-Service -Name $svc -ErrorAction SilentlyContinue) {
     Write-Host "· $svc já existe — parando e reinstalando"
     if (Test-Path $exe) {
-      & $exe stop      2>&1 | Out-Null
-      & $exe uninstall 2>&1 | Out-Null
+      Invocar-Externo $exe @('stop') | Out-Null
+      Invocar-Externo $exe @('uninstall') | Out-Null
     } else {
-      & sc.exe stop $svc 2>&1 | Out-Null
-      & sc.exe delete $svc 2>&1 | Out-Null
+      Invocar-Externo 'sc.exe' @('stop', $svc) | Out-Null
+      Invocar-Externo 'sc.exe' @('delete', $svc) | Out-Null
     }
     Start-Sleep -Seconds 2
   }
@@ -111,14 +111,14 @@ foreach ($svc in @('nxt-api', 'nxt-web')) {
   $modelo = [IO.File]::ReadAllText((Join-Path $here "$svc.xml"), [Text.Encoding]::UTF8)
   [IO.File]::WriteAllText($xml, (Montar-XmlDoServico $modelo $Root $vars), (New-Object Text.UTF8Encoding $false))
 
-  & $exe install 2>&1 | Out-Null
-  if ($LASTEXITCODE -ne 0) { throw "Falha ao registrar $svc (WinSW $LASTEXITCODE). Se o Windows disser que o serviço está 'marcado para exclusão', feche o services.msc e rode de novo." }
+  $x = Invocar-Externo $exe @('install')
+  if ($x.Codigo -ne 0) { throw "Falha ao registrar $svc (WinSW $($x.Codigo)): $($x.Saida). Se o Windows disser que o serviço está 'marcado para exclusão', feche o services.msc e rode de novo." }
 
   # D-07: conta virtual em vez de LocalSystem. Conta virtual não tem senha (por isso
   # não vai `password=`) e o Windows já concede a ela o "fazer logon como serviço".
   $conta = $CONTA_DO_SERVICO[$svc]
-  & sc.exe config $svc obj= $conta 2>&1 | Out-Null
-  if ($LASTEXITCODE -ne 0) { throw "Falha ao trocar a conta de $svc para $conta (sc.exe $LASTEXITCODE)." }
+  $x = Invocar-Externo 'sc.exe' @('config', $svc, 'obj=', $conta)
+  if ($x.Codigo -ne 0) { throw "Falha ao trocar a conta de $svc para $conta (sc.exe $($x.Codigo)): $($x.Saida)" }
   $startName = (Get-CimInstance Win32_Service -Filter "Name='$svc'").StartName
   if ($startName -ne $conta) { throw "$svc ficou com a conta '$startName', esperado '$conta'." }
   Write-Host "· $svc registrado, rodando como $conta"
