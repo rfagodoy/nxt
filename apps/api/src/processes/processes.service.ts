@@ -125,27 +125,27 @@ export class ProcessesService {
   /* ─── Camada 1: histórico ────────────────────────────────────────────────────
      Retrato da definição, para poder voltar atrás. Gravado ANTES de cada sobrescrita
      (o que estava lá) e DEPOIS de cada ativação (o estado publicado, já compilado).
-     Nunca deixa a operação principal falhar: perder o retrato é ruim, impedir o
-     usuário de salvar por causa dele seria pior. */
-  private async retratar(processId: string, def: DefinicaoSalva, reason: 'SOBRESCRITA' | 'ATIVACAO' | 'RESTAURACAO', autor?: Autor) {
-    try {
-      await this.prisma.processDefinitionVersion.create({
-        data: {
-          processId,
-          version: def.version,
-          bpmnXml: def.bpmnXml,
-          formSchema: def.formSchema as never,
-          compiledGraph: (def.compiledGraph ?? null) as never,
-          status: def.status,
-          reason,
-          atividades: contarAtividades(def.formSchema),
-          user: autor?.name ?? AUTOR_SISTEMA,
-          userId: autor?.sub ?? null,
-        },
-      })
-    } catch (e) {
-      console.error('[processes] falha ao gravar versão', { processId, reason, e })
-    }
+     Gravado na MESMA transação da alteração (B-10/L-05): antes o erro era engolido, e um
+     workflow podia ficar ATIVO sem o retrato do que foi publicado. Agora, sem retrato,
+     a alteração volta junto. */
+  private async retratar(
+    processId: string, def: DefinicaoSalva, reason: 'SOBRESCRITA' | 'ATIVACAO' | 'RESTAURACAO',
+    autor: Autor | undefined, db: Pick<PrismaService, 'processDefinitionVersion'>,
+  ) {
+    await db.processDefinitionVersion.create({
+      data: {
+        processId,
+        version: def.version,
+        bpmnXml: def.bpmnXml,
+        formSchema: def.formSchema as never,
+        compiledGraph: (def.compiledGraph ?? null) as never,
+        status: def.status,
+        reason,
+        atividades: contarAtividades(def.formSchema),
+        user: autor?.name ?? AUTOR_SISTEMA,
+        userId: autor?.sub ?? null,
+      },
+    })
   }
 
   /* ─── Camada 2: auditoria ────────────────────────────────────────────────────
@@ -196,8 +196,8 @@ export class ProcessesService {
     const alvo = await this.prisma.processDefinitionVersion.findFirst({ where: { id: versionId, processId: id } })
     if (!alvo) throw new NotFoundException('Versão não encontrada para este workflow')
 
-    await this.retratar(id, process as DefinicaoSalva, 'RESTAURACAO', autor)
     return this.prisma.$transaction(async (tx) => {
+      await this.retratar(id, process as DefinicaoSalva, 'RESTAURACAO', autor, tx)
       const restaurado = await tx.processDefinition.update({
         where: { id },
         data: { bpmnXml: alvo.bpmnXml, formSchema: alvo.formSchema as never, status: 'DRAFT' },
@@ -615,12 +615,11 @@ export class ProcessesService {
         { field: 'status', label: 'Situação', before: process.status, after: 'ACTIVE' },
         { field: 'versao', label: 'Versão', before: String(process.version), after: String(salvo.version) },
       ], autor, tx)
+      /* Retrato do estado PUBLICADO (já com o grafo compilado). É o marco a que se quer
+         voltar quando algo dá errado depois — "o desenho de quando estava rodando". */
+      await this.retratar(id, salvo as DefinicaoSalva, 'ATIVACAO', autor, tx)
       return salvo
     })
-
-    /* Retrato do estado PUBLICADO (já com o grafo compilado). É o marco a que se quer
-       voltar quando algo dá errado depois — "o desenho de quando estava rodando". */
-    await this.retratar(id, updatedProcess as DefinicaoSalva, 'ATIVACAO', autor)
 
     return updatedProcess
   }
@@ -653,8 +652,6 @@ export class ProcessesService {
       }
     }
 
-    // retrato do que está lá ANTES de sobrescrever — é o que permite voltar atrás
-    if (mudaDesenho) await this.retratar(id, antes as DefinicaoSalva, 'SOBRESCRITA', autor)
 
     const data: Record<string, unknown> = {}
     if (dto.name !== undefined) data.name = dto.name
@@ -664,6 +661,8 @@ export class ProcessesService {
     if (dto.kind !== undefined) data.kind = dto.kind
     if (mudaOFluxo(antes, dto)) data.status = 'DRAFT'
     return this.prisma.$transaction(async (tx) => {
+      // retrato do que está lá ANTES de sobrescrever — é o que permite voltar atrás
+      if (mudaDesenho) await this.retratar(id, antes as DefinicaoSalva, 'SOBRESCRITA', autor, tx)
       const salvo = await tx.processDefinition.update({ where: { id }, data: data as never })
 
       const changes: { field: string; label: string; before: string; after: string }[] = []
