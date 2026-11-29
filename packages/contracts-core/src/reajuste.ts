@@ -1,6 +1,7 @@
 import { addMesesComp, comp } from './dates'
 import { num, int, round2 } from './num'
-import { camposDaNatureza, comPrevisto, lancPago, lancPrevisto, lancRef, lancReajustavel, parcelaVigente, valorVigente } from './derive'
+import { camposDaNatureza, comPrevisto, lancPago, lancPrevistoDecimal, lancRef, lancReajustavel, parcelaVigente, valorVigenteDecimal } from './derive'
+import { aplicarPercentual, arredondar, decimal, numeroDecimal, somar, subtrair, type Decimal } from './decimal'
 import type { AplicacaoReajuste, CoreContract, CoreLancamento, CoreReajuste, CoreReajusteRealizado, LancField } from './types'
 
 /* ─── reajuste: agenda, acumulação do índice e aplicação ─────────────────────
@@ -170,9 +171,8 @@ export function planejarReajuste(
 export function pagasAlcancadas(c: CoreContract, competencia: string, percentual: number): { quantidade: number; diferenca: number } {
   const cmp = comp(competencia)
   if (!cmp || !percentual) return { quantidade: 0, diferenca: 0 }
-  const fator = 1 + percentual / 100
   let quantidade = 0
-  let diferenca = 0
+  let diferenca: Decimal = 0n
   for (const campo of camposDaNatureza(c.natureza)) {
     for (const l of c[campo] ?? []) {
       const ref = lancRef(l)
@@ -180,12 +180,12 @@ export function pagasAlcancadas(c: CoreContract, competencia: string, percentual
          A conta é sobre o PREVISTO — é quanto o devido teria subido, não quanto se pagou. */
       if (lancPago(l) && lancReajustavel(l) && ref && comp(ref) >= cmp) {
         quantidade++
-        const previsto = lancPrevisto(l)
-        diferenca += round2(previsto * fator) - previsto
+        const previsto = lancPrevistoDecimal(l)
+        diferenca += arredondar(aplicarPercentual(previsto, percentual)) - previsto
       }
     }
   }
-  return { quantidade, diferenca: round2(diferenca) }
+  return { quantidade, diferenca: numeroDecimal(arredondar(diferenca)) }
 }
 
 export interface AplicarReajusteInput {
@@ -255,22 +255,24 @@ export function aplicarReajuste(c: CoreContract, input: AplicarReajusteInput): A
     createdAt: input.createdAt ?? '',
   }
 
-  const totalVig = valorVigente(c)
-  const fator = 1 + input.percentual / 100
+  /* tudo em decimal exato; só o FATO vira número (a gravação o leva a texto decimal) */
+  const totalVig = valorVigenteDecimal(c)
+  const pctl = input.percentual
+  const c2 = (d: Decimal) => numeroDecimal(arredondar(d))
 
   if (input.base === 'total') {
-    const valorAnterior = input.valorAnterior ?? totalVig
-    rec.valorAnterior = round2(valorAnterior)
-    rec.valorNovo = round2(input.valorNovo ?? valorAnterior * fator)
+    const valorAnterior = input.valorAnterior != null ? decimal(input.valorAnterior) : totalVig
+    rec.valorAnterior = c2(valorAnterior)
+    rec.valorNovo = c2(input.valorNovo != null ? decimal(input.valorNovo) : aplicarPercentual(valorAnterior, pctl))
     return { reajuste: rec, pagamentos, recebimentos }
   }
 
   /* base = parcela — o total ANTERIOR é sempre o vigente: o que muda é a parcela,
      e o total só cresce pelo delta que a reprecificação produz. */
-  const parcelaAnterior = input.parcelaAnterior ?? parcelaVigente(c)
-  const parcelaNova = round2(input.parcelaNova ?? parcelaAnterior * fator)
-  rec.parcelaAnterior = round2(parcelaAnterior)
-  rec.parcelaNova = parcelaNova
+  const parcelaAnterior = decimal(input.parcelaAnterior ?? parcelaVigente(c))
+  const parcelaNova = arredondar(input.parcelaNova != null ? decimal(input.parcelaNova) : aplicarPercentual(parcelaAnterior, pctl))
+  rec.parcelaAnterior = c2(parcelaAnterior)
+  rec.parcelaNova = numeroDecimal(parcelaNova)
 
   if (temCronograma(c)) {
     const alvo = parcelasAlvo(c, cmp)
@@ -280,24 +282,24 @@ export function aplicarReajuste(c: CoreContract, input: AplicarReajusteInput): A
        é uma renegociação de valor único. Igualar sempre destruiria cronogramas com
        parcelas de valores distintos. */
     const igualar = input.parcelaNova != null
-    const novoValorDe = (l: CoreLancamento) => (igualar ? parcelaNova : round2(lancPrevisto(l) * fator))
+    const novoValorDe = (l: CoreLancamento): Decimal => (igualar ? parcelaNova : arredondar(aplicarPercentual(lancPrevistoDecimal(l), pctl)))
 
     const novos = new Map(alvo.map(x => [x.lanc.id, novoValorDe(x.lanc)]))
     /* delta sobre os valores JÁ ARREDONDADOS — é o que de fato vai para as parcelas,
        então o total fecha exatamente com a soma do cronograma.
        Só o PREVISTO muda: `valorPago` é fato consumado e o reajuste não o toca. */
-    const delta = alvo.reduce((s, x) => s + (novos.get(x.lanc.id)! - lancPrevisto(x.lanc)), 0)
+    const delta = somar(...alvo.map(x => subtrair(novos.get(x.lanc.id)!, lancPrevistoDecimal(x.lanc))))
     rec.parcelasReajustadas = alvo.length
-    rec.valorAnterior = round2(totalVig)
-    rec.valorNovo = round2(totalVig + delta)
-    const reprice = (arr: CoreLancamento[]) => arr.map(l => (novos.has(l.id) ? comPrevisto(l, novos.get(l.id)!) : l))
+    rec.valorAnterior = c2(totalVig)
+    rec.valorNovo = c2(totalVig + delta)
+    const reprice = (arr: CoreLancamento[]) => arr.map(l => (novos.has(l.id) ? comPrevisto(l, numeroDecimal(novos.get(l.id)!)) : l))
     return { reajuste: rec, pagamentos: reprice(pagamentos), recebimentos: reprice(recebimentos) }
   }
 
   const count = input.qtdParcelas != null ? input.qtdParcelas : int(c.qtdParcelas)
-  const delta = (parcelaNova - parcelaAnterior) * count
+  const delta = (parcelaNova - parcelaAnterior) * BigInt(count)
   rec.parcelasReajustadas = count
-  rec.valorAnterior = round2(totalVig)
-  rec.valorNovo = round2(totalVig + delta)
+  rec.valorAnterior = c2(totalVig)
+  rec.valorNovo = c2(totalVig + delta)
   return { reajuste: rec, pagamentos, recebimentos }
 }

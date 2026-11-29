@@ -5,6 +5,7 @@
    sem relógio implícito — quem depende de "hoje" recebe `today` por parâmetro. */
 
 export * from './src/num'
+export * from './src/decimal'
 export * from './src/dates'
 export * from './src/types'
 export * from './src/derive'
