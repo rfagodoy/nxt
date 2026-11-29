@@ -16,6 +16,7 @@ import { pickDefaultScreen, resolvePartnerSections } from '@/lib/screen-partner-
 import { reconcileNative } from '@/lib/screen-native-structure'
 import type { Screen } from '@/lib/screen-types'
 import { isDocumentoValido } from '@/lib/doc-validation'
+import { estaOculto } from '@/lib/dados-pessoais'
 import { PartnerSectionBody } from './partner-screen-body'
 import {
   usePartnerForm, newPCon, newPEnd, newPBan, CategoryTabs,
@@ -48,6 +49,8 @@ export interface PartnerAPI {
   cnaesSecundarios: string[] | null
   createdAt: string
   updatedAt: string
+  /** LGPD (P-03): a API mascarou os dados pessoais — quem pede não tem a permissão */
+  dadosPessoaisOcultos?: boolean
 }
 
 interface DCon  { id: string; email: string; nome: string; telefone: string; celular: string; cargo: string; website: string }
@@ -157,7 +160,8 @@ export function PartnerDetailView({ partner, onSaved, onDirtyChange, screen, rea
   const formRef = useRef<HTMLFormElement>(null)
   const partnerForm = usePartnerForm({
     category:       partner.categoria as PartnerCategory,
-    documento:      ((d, c) => c === 'PJ_BR' ? maskCNPJ(d) : c === 'PF_BR' ? maskCPF(d) : d)(partner.documento ?? '', partner.categoria),
+    /* "(oculto)" (LGPD) não passa pela máscara de CPF — viraria vazio */
+    documento:      ((d, c) => estaOculto(d) ? d : c === 'PJ_BR' ? maskCNPJ(d) : c === 'PF_BR' ? maskCPF(d) : d)(partner.documento ?? '', partner.categoria),
     razaoSocial:    partner.razaoSocial ?? '',
     nomeFantasia:   partner.nomeFantasia ?? '',
     ie:             partner.ie ?? '',
@@ -343,7 +347,8 @@ export function PartnerDetailView({ partner, onSaved, onDirtyChange, screen, rea
         return
       }
     }
-    if (v.documento.trim() !== '' && !isDocumentoValido(v.category, v.documento)) {
+    /* documento oculto (LGPD): a API não grava os dados pessoais de quem não pode vê-los */
+    if (v.documento.trim() !== '' && !estaOculto(v.documento) && !isDocumentoValido(v.category, v.documento)) {
       setSaveError('CPF/CNPJ inválido — confira o número digitado.')
       return
     }
@@ -497,6 +502,14 @@ export function PartnerDetailView({ partner, onSaved, onDirtyChange, screen, rea
         <AvisoCamposFaltantes itens={faltantes} acao={tentativa} rotuloSecao={rotuloSecao} onIrParaSecao={setTab} />
       )}
       {saveError && <p role="alert" className="text-xs text-destructive">{saveError}</p>}
+
+      {partner.dadosPessoaisOcultos && (
+        <div role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+          Os dados pessoais deste parceiro estão ocultos para você (documento de pessoa física, RG, nascimento,
+          contatos, endereços, dados bancários e sócios). O que você mudar nesses campos não é gravado.
+          Para ver ou alterar, peça a permissão ao administrador.
+        </div>
+      )}
 
       {/* categoria — editável apenas em rascunho */}
       {!locked && <CategoryTabs value={category} onChange={partnerForm.setCategory} />}

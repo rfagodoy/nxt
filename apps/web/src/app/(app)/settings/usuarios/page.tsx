@@ -24,6 +24,8 @@ import { type FilterRow, matchOp, norm, colunaContem } from '@/lib/list-filter'
 import { DENS_CEL, DENS_CAB, DENS_TABELA } from '@/lib/densidade'
 import { Indicadores } from '@/components/list/indicadores'
 import { useFiltroColuna, BotaoFiltroColuna, LinhaFiltroColuna } from '@/components/list/filtro-coluna'
+import { ChaveDadosPessoais } from '@/components/usuarios/chave-dados-pessoais'
+import { situacaoDaPermissao, ROTULO_DA_PERMISSAO } from '@/lib/dados-pessoais'
 
 /* botão de ação da linha: cabe na altura da linha da densidade (não a estica) */
 const ACAO_NOMEADA = 'inline-flex h-[var(--lista-acao)] items-center rounded-md border px-2 text-[11px] font-medium hover:bg-muted transition-colors'
@@ -36,6 +38,8 @@ interface UserRow {
   status: 'ATIVO' | 'INATIVO'
   lastLoginAt: string | null
   createdAt: string
+  /** LGPD (P-03): pode ver os dados pessoais de parceiros; o admin vê sempre */
+  podeVerDadosPessoais?: boolean
 }
 
 type ModalMode = 'create' | 'edit' | 'password' | null
@@ -59,6 +63,10 @@ const COLS: Col[] = [
   {
     key: 'situacao', label: 'Situação', text: (u) => (u.status === 'ATIVO' ? 'Ativo' : 'Inativo'),
     node: (u) => <span className={cn(SELO, u.status === 'ATIVO' ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'bg-muted text-muted-foreground')}>{u.status === 'ATIVO' ? 'Ativo' : 'Inativo'}</span>,
+  },
+  {
+    key: 'dadosPessoais', label: 'Dados pessoais', text: (u) => ROTULO_DA_PERMISSAO[situacaoDaPermissao(u)],
+    node: (u) => <ChaveDadosPessoais usuario={u} />,
   },
   { key: 'ultimoAcesso', label: 'Último acesso', text: (u) => fmtDate(u.lastLoginAt), sortVal: (u) => (u.lastLoginAt ? new Date(u.lastLoginAt).getTime() : 0), node: (u) => <span className="text-muted-foreground whitespace-nowrap tabular-nums">{fmtDate(u.lastLoginAt)}</span> },
   { key: 'criadoEm', label: 'Criado em', text: (u) => fmtDate(u.createdAt), sortVal: (u) => new Date(u.createdAt).getTime(), node: (u) => <span className="text-muted-foreground whitespace-nowrap tabular-nums">{fmtDate(u.createdAt)}</span> },
