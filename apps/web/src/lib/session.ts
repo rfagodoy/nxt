@@ -14,6 +14,9 @@ export interface SessionUser {
   orgId: string
   /** Senha provisória: o servidor recusa tudo, menos a troca; a tela abre só a troca. */
   trocarSenha: boolean
+  /** Admin sem segundo fator (S-08): o servidor recusa tudo, menos o cadastro; a tela abre
+   *  só o cadastro. */
+  segundoFatorPendente: boolean
 }
 
 interface JwtClaims {
@@ -23,6 +26,7 @@ interface JwtClaims {
   role?: string
   org_id?: string
   trocar_senha?: boolean
+  segundo_fator_pendente?: boolean
   exp?: number
 }
 
@@ -49,6 +53,7 @@ export function decodeToken(token: string): { user: SessionUser; exp: number } |
         role: c.role ?? 'user',
         orgId: c.org_id,
         trocarSenha: c.trocar_senha === true,
+        segundoFatorPendente: c.segundo_fator_pendente === true,
       },
       exp: c.exp ?? 0,
     }
