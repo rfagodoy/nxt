@@ -1,0 +1,130 @@
+# Varredura OWASP ZAP autenticada (S-44): sob demanda, pelo botão "Run workflow".
+#
+# Por que no Actions: a varredura completa não cabe na memória da máquina de
+# desenvolvimento (interrompida duas vezes em 29/11/2026). Aqui sobe um ambiente
+# descartável igual ao do job `banco` — SQL Server novo, migrações, seed, massa de
+# demonstração, API e web —, faz login como admin e roda o zap-full-scan com a sessão.
+# O relatório sai como artefato; achados altos e médios viram itens a corrigir e ficam
+# registrados em docs/seguranca/ (padrão: "achados altos e médios corrigidos").
+#
+# Só fora de produção: a API sobe com NODE_ENV=test e AUTH_MFA_ADMIN_OBRIGATORIO=false
+# (o scanner não tem aplicativo autenticador); o segundo fator tem roteiro próprio no CI.
+name: Varredura ZAP
+
+on:
+  # Antes de estar no master, o botão não aparece: a etiqueta "zap" num PR dispara também.
+  pull_request:
+    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      minutos:
+        description: "Tempo máximo da varredura ativa (minutos)"
+        default: "30"
+
+permissions:
+  contents: read
+
+jobs:
+  zap:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'zap'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    services:
+      mssql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: Zap-${{ github.run_id }}-${{ github.run_attempt }}-Sa9
+        ports: ["1433:1433"]
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$MSSQL_SA_PASSWORD\" -C -b -Q 'SELECT 1' -o /dev/null"
+          --health-interval 10s --health-timeout 5s --health-retries 20 --health-start-period 20s
+    env:
+      SA_SENHA: Zap-${{ github.run_id }}-${{ github.run_attempt }}-Sa9
+      DATABASE_URL: sqlserver://localhost:1433;database=nxt_zap;user=sa;password=Zap-${{ github.run_id }}-${{ github.run_attempt }}-Sa9;encrypt=true;trustServerCertificate=true
+      NODE_ENV: test
+      SMOKE_API: http://localhost:3001
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: "npm"
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Gerar Prisma Client
+        run: npm run db:generate --workspace @nxt/database
+
+      - name: Segredos do job
+        run: |
+          gerar() { openssl rand -hex 24; }
+          ADMIN="$(gerar)Aa1!"; SMOKE="$(gerar)Bb2!"; JWT="$(gerar)$(gerar)"; MAIL="$(gerar)"
+          for s in "$ADMIN" "$SMOKE" "$JWT" "$MAIL"; do echo "::add-mask::$s"; done
+          { echo "ADMIN_PASSWORD=$ADMIN"; echo "SMOKE_PASS=$SMOKE"; echo "AUTH_JWT_SECRET=$JWT"; echo "MAIL_ENCRYPTION_KEY=$MAIL"; } >> "$GITHUB_ENV"
+
+      - name: Banco, migrações, seed e massa de demonstração
+        run: |
+          docker exec ${{ job.services.mssql.id }} /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$SA_SENHA" -C -b -Q "CREATE DATABASE nxt_zap"
+          npx prisma migrate deploy --schema packages/database/prisma/schema.prisma
+          node packages/database/prisma/seed.mjs
+          node packages/database/prisma/seed-catalogs.mjs
+          node tools/seed-demo.mjs
+
+      - name: Build
+        run: npm run build
+
+      - name: Subir API e web
+        env:
+          WEB_URL: http://localhost:3000
+          STORAGE_DRIVER: local
+          STORAGE_DIR: ${{ runner.temp }}/storage
+          AUTH_IP_MAX: "100000"
+          AUTH_MFA_ADMIN_OBRIGATORIO: "false"
+          NXT_API_URL: http://127.0.0.1:3001
+        run: |
+          (cd apps/api && PORT=3001 nohup node dist/apps/api/src/main > "$RUNNER_TEMP/api.log" 2>&1 &)
+          (cd apps/web && NODE_ENV=production nohup npx next start -p 3000 -H 0.0.0.0 > "$RUNNER_TEMP/web.log" 2>&1 &)
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:3001/api/health >/dev/null && curl -sf -o /dev/null http://localhost:3000/sign-in && exit 0
+            sleep 2
+          done
+          cat "$RUNNER_TEMP/api.log" "$RUNNER_TEMP/web.log"; exit 1
+
+      - name: Preparar o admin e abrir a sessão
+        env:
+          SENHA_INICIAL: ${{ env.ADMIN_PASSWORD }}
+        run: |
+          node tools/smoke/preparar-admin.mjs
+          COOKIE=$(node -e "
+            fetch('http://localhost:3000/api/auth/login', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json', origin: 'http://localhost:3000' },
+              body: JSON.stringify({ email: 'admin@nxt.local', password: process.env.SMOKE_PASS }),
+            }).then((r) => {
+              if (!r.ok) { console.error('login', r.status); process.exit(1) }
+              console.log(r.headers.getSetCookie().map((c) => c.split(';')[0]).join('; '))
+            })")
+          echo "::add-mask::$COOKIE"
+          echo "ZAP_COOKIE=$COOKIE" >> "$GITHUB_ENV"
+          curl -sf -o /dev/null -H "Cookie: $COOKIE" http://localhost:3000/bff/api/contracts
+
+      - name: ZAP completo, autenticado
+        run: |
+          mkdir -p zap && chmod 777 zap
+          docker run --rm --network host -v "$PWD/zap:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable \
+            zap-full-scan.py -t http://localhost:3000/dashboard -m 5 -T "${{ inputs.minutos || '30' }}" \
+            -r zap-relatorio.html -J zap-relatorio.json -w zap-relatorio.md -I \
+            -z "-config replacer.full_list(0).description=sessao -config replacer.full_list(0).enabled=true -config replacer.full_list(0).matchtype=REQ_HEADER -config replacer.full_list(0).matchstr=Cookie -config replacer.full_list(0).regex=false -config replacer.full_list(0).replacement=$ZAP_COOKIE" \
+            | tee zap/saida.txt
+          echo "## Varredura ZAP" >> "$GITHUB_STEP_SUMMARY"
+          grep -E "^(FAIL|WARN)" zap/saida.txt | sed 's/^/- /' >> "$GITHUB_STEP_SUMMARY" || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: zap-relatorio
+          path: zap/
+          retention-days: 30
