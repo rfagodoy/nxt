@@ -11,6 +11,7 @@ import { assertMigrations } from './database/migrations-guard'
 import { StructuredLogger } from './observability/structured-logger'
 import { semCache } from './observability/sem-cache'
 import { excecaoDeValidacao } from './erros/mensagens-de-validacao'
+import { tokenAntesDoCorpo } from './http/token-antes-do-corpo'
 
 async function bootstrap() {
   /* Fail-fast de AMBIENTE: todas as variáveis conferidas de uma vez, antes de qualquer
@@ -37,8 +38,11 @@ async function bootstrap() {
    * é esperado; as outras não têm por que receber megabytes.
    *
    * Ordem importa: o parser específico entra ANTES do geral, senão o geral consome o
-   * corpo primeiro e o específico nunca é aplicado. */
-  app.use('/api/import', json({ limit: '12mb' }))
+   * corpo primeiro e o específico nunca é aplicado.
+   *
+   * S-35: no /api/import a assinatura do token é conferida ANTES do parser grande — sem
+   * login, a requisição recebe 401 sem que os 12 MB sejam lidos. */
+  app.use('/api/import', tokenAntesDoCorpo, json({ limit: '12mb' }))
   app.use(json({ limit: '1mb' }))
   app.use(urlencoded({ extended: true, limit: '1mb' }))
 
