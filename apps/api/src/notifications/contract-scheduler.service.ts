@@ -251,7 +251,8 @@ export class ContractSchedulerService implements OnModuleInit {
   async runForOrg(organizationId: string, dryRun = false) {
     const params = await this.loadParams(organizationId)
     const today = todayISO()
-    const contracts = await this.prisma.contract.findMany({ where: { organizationId } }) as any[]
+    // arquivado (L-04) não evolui nem avisa
+    const contracts = await this.prisma.contract.findMany({ where: { organizationId, arquivadoEm: null } }) as any[]
     const series = ((await this.settings.get(organizationId, INDICE_VALORES_KEY)).value as Record<string, Record<string, number>> | null) ?? {}
     const rotuloIndice = await this.loadIndiceLabels(organizationId)
     let renovados = 0, encerrados = 0
