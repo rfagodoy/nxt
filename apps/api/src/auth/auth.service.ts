@@ -6,7 +6,7 @@ import {
   Logger,
   UnauthorizedException,
 } from '@nestjs/common'
-import { randomUUID } from 'crypto'
+import { randomBytes, randomUUID } from 'crypto'
 import * as jwt from 'jsonwebtoken'
 import { PrismaService } from '../prisma.service'
 import { hashPassword, verifyPassword } from './password'
@@ -52,6 +52,17 @@ export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase()
 }
 
+/** Hash de uma senha aleatória, gerado uma vez: o login de e-mail inexistente roda o
+ *  scrypt contra ele, para levar o mesmo tempo que o de uma conta de verdade. */
+let hashDescartavel: Promise<string> | null = null
+function hashDescartavelDoLogin(): Promise<string> {
+  hashDescartavel ??= hashPassword(randomBytes(16).toString('hex'))
+  return hashDescartavel
+}
+
+const MENSAGEM_BLOQUEIO = 'Conta temporariamente bloqueada por tentativas. Tente novamente mais tarde.'
+const FALHAS_QUE_CONTAM = ['user_not_found', 'bad_password', 'inactive']
+
 function publicUser(u: UserRow | AuthUser): AuthUser {
   return { id: u.id, email: u.email, name: u.name, role: u.role, organizationId: u.organizationId }
 }
@@ -76,23 +87,26 @@ export class AuthService {
       throw new HttpException('Muitas tentativas. Tente novamente em instantes.', HttpStatus.TOO_MANY_REQUESTS)
     }
 
+    // Quem tenta descobrir se um e-mail tem conta compara a resposta e o tempo. Por
+    // isso o scrypt roda SEMPRE (contra um hash descartável quando não há conta), o
+    // bloqueio por tentativas vale também para e-mail inexistente (contado no
+    // histórico de login) e a resposta é a mesma nos dois casos.
     const invalid = new UnauthorizedException('Credenciais inválidas')
     const user = (await this.prisma.user.findFirst({ where: { email: norm } })) as UserRow | null
+    const ok = await verifyPassword(password, user?.passwordHash ?? (await hashDescartavelDoLogin()))
+
+    const bloqueado = user
+      ? !!user.lockedUntil && user.lockedUntil > new Date()
+      : await this.bloqueadoPorEmail(norm)
+    if (bloqueado) {
+      await this.audit(norm, false, 'locked', ctx, user ?? undefined)
+      throw new HttpException(MENSAGEM_BLOQUEIO, 423) // Locked
+    }
     if (!user) {
       await this.audit(norm, false, 'user_not_found', ctx)
       throw invalid
     }
 
-    // Conta bloqueada por tentativas?
-    if (user.lockedUntil && user.lockedUntil > new Date()) {
-      await this.audit(norm, false, 'locked', ctx, user)
-      throw new HttpException(
-        'Conta temporariamente bloqueada por tentativas. Tente novamente mais tarde.',
-        423, // Locked
-      )
-    }
-
-    const ok = await verifyPassword(password, user.passwordHash)
     if (!ok || user.status !== 'ATIVO') {
       await this.registerFailure(user)
       await this.audit(norm, false, ok ? 'inactive' : 'bad_password', ctx, user)
@@ -107,6 +121,20 @@ export class AuthService {
     await this.audit(norm, true, null, ctx, user)
     const tokens = await this.issueTokens(user, ctx)
     return { ...tokens, user: publicUser(user) }
+  }
+
+  /** E-mail sem conta: bloqueia como uma conta de verdade depois de
+   *  MAX_FAILED_ATTEMPTS falhas nos últimos LOCK_MINUTES. */
+  private async bloqueadoPorEmail(email: string): Promise<boolean> {
+    const falhas = await this.prisma.loginEvent.count({
+      where: {
+        email,
+        success: false,
+        reason: { in: FALHAS_QUE_CONTAM },
+        createdAt: { gte: new Date(Date.now() - LOCK_MINUTES * 60_000) },
+      },
+    })
+    return falhas >= MAX_FAILED_ATTEMPTS
   }
 
   private async registerFailure(user: UserRow): Promise<void> {
