@@ -13,6 +13,7 @@ import { ProcessesModule } from './processes/processes.module'
 import { OrganizationsModule } from './organizations/organizations.module'
 import { InstancesModule } from './instances/instances.module'
 import { PartnersModule } from './partners/partners.module'
+import { LgpdModule } from './lgpd/lgpd.module'
 import { ContractsModule } from './contracts/contracts.module'
 import { SettingsModule } from './settings/settings.module'
 import { OrganizationModule } from './organization/organization.module'
@@ -47,6 +48,7 @@ const throttleLimit = Number(process.env.THROTTLE_LIMIT ?? 300)
     OrganizationsModule,
     ProcessesModule,
     InstancesModule,
+    LgpdModule,
     PartnersModule,
     ContractsModule,
     SettingsModule,
