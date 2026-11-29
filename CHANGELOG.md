@@ -17,7 +17,7 @@ A 3.0 leva o Nxt ao padrão de qualidade e segurança do sistema de referência 
 - **Dados pessoais de parceiros** (CPF, RG, nascimento, contatos, endereços, dados bancários e sócios) só aparecem para quem tem a permissão "ver dados pessoais"; para os demais aparecem como "(oculto)" na tela, na lista, nos filtros, no histórico e no Excel. O administrador vê sempre. **Quem já usava o sistema começa sem a permissão**: o administrador libera em Configurações › Usuários.
 - **Sessão:** inativar uma pessoa, trocar o papel dela ou redefinir a senha encerra na hora as sessões abertas; a sessão dura no máximo 12 horas desde a entrada.
 - **Arquivar contrato ou parceiro e definir os Responsáveis de empresa, unidade e globais** passam a ser só do administrador. Os Responsáveis de contrato e de parceiro continuam com quem edita o cadastro.
-- **Importação:** a planilha confere os campos obrigatórios da tela padrão (o endereço do parceiro, que a planilha não traz, fica dispensado). Planilha acima de 10 MB é recusada antes de abrir.
+- **Importação:** a planilha confere os campos obrigatórios da tela padrão. A planilha de parceiros ganhou colunas de endereço (CEP, logradouro, número, complemento, bairro, cidade e UF; para estrangeiro, linhas 1 e 2 e país) e de país de origem: parceiro ativo precisa do endereço, como na tela; CEP e UF escritos errado são recusados, e reimportar sem endereço mantém o já cadastrado. Planilha acima de 10 MB é recusada antes de abrir.
 - **E-mail (SMTP):** trocar o servidor, a porta ou o usuário apaga a senha guardada; só as portas 25, 465, 587 e 2525 são aceitas.
 - **Anexos** são conferidos pelo conteúdo; SVG, HTML e XML não são mais aceitos, mesmo renomeados.
 - **Mesmo e-mail em duas organizações** não é mais aceito.

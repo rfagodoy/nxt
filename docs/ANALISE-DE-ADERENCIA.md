@@ -530,7 +530,7 @@ As 8 etapas foram executadas em paralelo e integradas na branch `aderencia-padra
 - Tipos e lint sem erro; testes unitários: API 893, web 731, contracts-core 205, screens-core 86, workflow-core 456, database 4, ferramentas 71.
 - Banco novo: migrações aplicadas duas vezes, `migrate diff` sem diferença.
 - Sistema integrado no ar (API + web): `provar-seguranca` 42/42, `provar-integridade-dos-dados` 16/16, `smoke-import` 22/22, `smoke-rollback` 8/8, `smoke-reset-senha` 14/14, `smoke-alertas-contrato` 9/9; E2E no navegador 16/16.
-- Defeitos que só apareceram na integração e foram corrigidos: importação de parceiro impossível sem endereço (S-22 × planilha), seção "Importações feitas" cobrindo o botão Importar, retenção de LGPD sem achar parceiros arquivados, roteiros antigos incompatíveis com arquivamento e trilha imutável.
+- Defeitos que só apareceram na integração e foram corrigidos: importação de parceiro impossível sem endereço (S-22 × planilha; resolvido com colunas de endereço na planilha, decisão do PO abaixo), seção "Importações feitas" cobrindo o botão Importar, retenção de LGPD sem achar parceiros arquivados, roteiros antigos incompatíveis com arquivamento e trilha imutável.
 
 ### O que continua aberto
 
@@ -557,7 +557,7 @@ As 8 etapas foram executadas em paralelo e integradas na branch `aderencia-padra
 | CPF da parte dentro do contrato e campos personalizados | **Mantém visível** — risco aceito pelo PO (risco 13 do `SECURITY.md`) |
 | Contraste do verde da marca no Nxt-Claro | **Escurecer o verde** até passar de 4,5:1 |
 | Checks obrigatórios do master | **`banco` e `segredos`**, além do `build-test-audit` |
-| Importação de parceiros | **A planilha ganha colunas de endereço**, e o endereço volta a ser exigido também na importação |
+| Importação de parceiros | **A planilha ganha colunas de endereço**, e o endereço volta a ser exigido também na importação (feito: reimportar sem endereço mantém o cadastrado; com endereço, troca o principal) |
 | OWASP ZAP | **Rodar nesta máquina**, parando temporariamente os containers dos outros projetos |
 | Segundo fator (S-08) | **Ainda nesta versão**: TOTP obrigatório para admin, opcional para os demais |
 | Sobras de teste | Apagar worktrees, branches `aderencia-e*` e bancos `nxt_ad_*`; manter `nxt_aderencia` |
