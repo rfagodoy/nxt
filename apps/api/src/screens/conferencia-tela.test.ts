@@ -105,3 +105,26 @@ describe('conferir', () => {
     expect(err.getResponse().message).toMatch(/^Para ativar, preencha: “Tipo de contrato”/)
   })
 })
+
+/* S-22: importação e conectores conferem pelo service, no modo 'sistema' — valem os
+   obrigatórios da tela padrão; as travas (de quem edita na tela) não. */
+describe('conferir no modo sistema', () => {
+  const antes = { numero: 'C-1', titulo: 'T', situacao: 'VIGENTE', valorTotal: 100, partes: [] }
+  it('campo travado na tela padrão não recusa', async () => {
+    await expect(servico().conferir({ ...base, actor: ana, origem: {}, antes, depois: { valorTotal: 999 }, modo: 'sistema' })).resolves.toBeUndefined()
+  })
+  it('ativar sem o obrigatório recusa com 422', async () => {
+    const err = await servico().conferir({
+      ...base, actor: ana, origem: {}, antes: { ...antes, situacao: 'EM_CADASTRO' }, depois: { situacao: 'VIGENTE' }, modo: 'sistema',
+    }).catch(e => e)
+    expect(err).toBeInstanceOf(UnprocessableEntityException)
+  })
+  it('cabeçalho de tarefa é ignorado no modo sistema', async () => {
+    const err = await servico({ task: null }).conferir({ ...base, actor: ana, origem: comTarefa, antes: { ...antes, situacao: 'EM_CADASTRO' }, depois: { situacao: 'VIGENTE' }, modo: 'sistema' }).catch(e => e)
+    expect(err).toBeInstanceOf(UnprocessableEntityException)
+  })
+  it('tela já carregada (importação em lote) não é lida de novo', async () => {
+    const svc = servico()
+    await svc.conferir({ ...base, actor: ana, origem: {}, antes, depois: { valorTotal: 1 }, modo: 'sistema', telaPadrao: null })
+  })
+})

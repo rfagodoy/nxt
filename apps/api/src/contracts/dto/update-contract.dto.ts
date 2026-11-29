@@ -1,5 +1,6 @@
-import { IsString, IsOptional, IsArray, IsBoolean, IsNumber, IsObject } from 'class-validator'
+import { IsString, IsOptional, IsArray, IsBoolean, IsNumber, IsObject, IsDateString } from 'class-validator'
 import { ApiPropertyOptional } from '@nestjs/swagger'
+import { EhDinheiro } from '../dinheiro-do-contrato'
 
 export class UpdateContractDto {
   @ApiPropertyOptional()
@@ -94,13 +95,13 @@ export class UpdateContractDto {
 
   @ApiPropertyOptional()
   @IsOptional()
-  @IsNumber()
-  valorTotal?: number
+  @EhDinheiro()
+  valorTotal?: number | string
 
   @ApiPropertyOptional()
   @IsOptional()
-  @IsNumber()
-  valorParcela?: number
+  @EhDinheiro()
+  valorParcela?: number | string | null
 
   @ApiPropertyOptional({ description: 'Quantidade de parcelas (parcelados de prazo determinado)' })
   @IsOptional()
@@ -186,4 +187,10 @@ export class UpdateContractDto {
   @IsOptional()
   @IsString()
   motivo?: string
+
+  /** Versão que a tela leu (o `updatedAt` do GET). Presente, a gravação só passa se o
+   *  registro ainda estiver nela; senão 409 dizendo quem alterou (B-16). */
+  @IsOptional()
+  @IsDateString()
+  versao?: string
 }

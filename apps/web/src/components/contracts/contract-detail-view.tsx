@@ -25,6 +25,7 @@ import { NewPartnerPanel } from '@/components/contracts/new-partner-panel'
 import { ContractHistory } from '@/components/contracts/contract-history'
 import { getLogUser } from '@/hooks/use-partner-logs'
 import { SaveStatus } from '@/components/save-status'
+import { useArquivamento, estadoDeArquivo, type EstadoDeArquivo } from '@/components/forms/arquivamento'
 import { FloatingMenu } from '@/components/ui/floating-menu'
 import { resumoDoContrato } from '@/lib/resumo-do-contrato'
 import { todayISO } from '@nxt/contracts-core'
@@ -138,6 +139,9 @@ export function ContractDetailView({ row, onSaved, onDirtyChange, screen, readOn
   const [motivo,       setMotivo]       = useState('')
   const [saving,       setSaving]       = useState(false)
   const [saveError,    setSaveError]    = useState<string | null>(null)
+  /* versão lida (updatedAt): vai no PATCH; outra gravação no meio = 409 (B-16) */
+  const versaoRef = useRef<string | null>(null)
+  const [arquivo, setArquivo] = useState<EstadoDeArquivo>({ arquivadoEm: null, arquivadoPor: null }) // L-04
   const [staleAviso,   setStaleAviso]   = useState(false)  // motor alterou o contrato e há edição não salva
   const [dirty,        setDirtyLocal]   = useState(false)  // há edição não salva (para o selo de estado)
   const [justSaved,    setJustSaved]    = useState(false)  // "Salvo" verde por instantes após salvar
@@ -151,7 +155,7 @@ export function ContractDetailView({ row, onSaved, onDirtyChange, screen, readOn
   const screenDriven   = !!defaultScreen
   /* Consulta pode vir da ETAPA (entityMode=VIEW) ou da própria TELA (somente consulta).
      As duas produzem o mesmo efeito: campos travados e nenhuma ação que grave. */
-  const readOnly = readOnlyProp || !!defaultScreen?.readOnly
+  const readOnly = readOnlyProp || !!defaultScreen?.readOnly || !!arquivo.arquivadoEm // arquivado não se altera: restaura-se antes (L-04)
   /* Campos travados por ESTA atividade do workflow (camada 2). Só apertam: o que a Tela
      já travou segue travado, e um id daqui nunca destrava nada. */
   const stepLocked = useMemo(() => new Set(lockedFields ?? []), [lockedFields])
@@ -180,6 +184,8 @@ export function ContractDetailView({ row, onSaved, onDirtyChange, screen, readOn
       const res = await apiFetch(`/api/contracts/${row.id}`)
       if (!res.ok) return
       const c = await res.json() as Record<string, unknown>
+      setArquivo(estadoDeArquivo(c))
+      versaoRef.current = (c.updatedAt as string | undefined) ?? null
       const full = contractFromApi(c)
       form.setValues(full)
       cleanRef.current = JSON.stringify(full)
@@ -188,6 +194,7 @@ export function ContractDetailView({ row, onSaved, onDirtyChange, screen, readOn
   }, [row.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { void recarregar() }, [recarregar])
+  const arquivamento = useArquivamento('contracts', row.id, arquivo, () => { void recarregar(); onSaved?.() })
 
   /* o motor de datas roda no servidor e pode renovar/encerrar este contrato.
      Sem edição pendente, recarrega em silêncio; com edição, avisa — nunca descarta. */
@@ -317,7 +324,11 @@ export function ContractDetailView({ row, onSaved, onDirtyChange, screen, readOn
         const meu = vals as unknown as Record<string, unknown>
         const mudou = Object.fromEntries(Object.keys(meu).filter(k => JSON.stringify(meu[k]) !== JSON.stringify(limpo[k])).map(k => [k, meu[k]]))
         const atual = await apiFetch(`/api/contracts/${row.id}`)
-        if (atual.ok) corpoVals = { ...contractFromApi(await atual.json() as Record<string, unknown>), ...mudou } as typeof vals
+        if (atual.ok) {
+          const relido = await atual.json() as Record<string, unknown>
+          versaoRef.current = (relido.updatedAt as string | undefined) ?? versaoRef.current
+          corpoVals = { ...contractFromApi(relido), ...mudou } as typeof vals
+        }
         const customLimpo = JSON.parse(screenClean) as Record<string, string>
         corpoCustom = Object.fromEntries(Object.entries(screenValues).filter(([k, x]) => customLimpo[k] !== x))
       }
@@ -328,13 +339,18 @@ export function ContractDetailView({ row, onSaved, onDirtyChange, screen, readOn
            antes de gravar qualquer coisa — nunca mais "o contrato salvou, os campos não" */
         body:    JSON.stringify(contractToPayload(corpoVals, {
           user: getLogUser(), motivo: motivoTexto, ...(corpoCustom ? { valoresPersonalizados: corpoCustom } : {}),
+          ...(versaoRef.current ? { versao: versaoRef.current } : {}),
         })),
       })
       if (res.ok) {
+        const salvo = await res.json().catch(() => null) as { updatedAt?: string } | null
+        if (salvo?.updatedAt) versaoRef.current = salvo.updatedAt
         if (screenDriven) setScreenClean(JSON.stringify(customEnviado))
         if (statusOverride) form.set('situacao', statusOverride); cleanRef.current = JSON.stringify(vals); setDirtyLocal(false); setJustSaved(true); setSalvoEm(new Date()); setAuditVersion(x => x + 1); onDirtyChange?.(false); onSaved?.()
         return true
       }
+      /* 409 de edição simultânea: a frase diz quem alterou; a faixa oferece recarregar */
+      if (res.status === 409) setStaleAviso(true)
       setSaveError(await motivoDoErro(res, 'Não foi possível salvar o contrato'))
       return false
     } catch {
@@ -545,6 +561,7 @@ export function ContractDetailView({ row, onSaved, onDirtyChange, screen, readOn
           </div>
         </div>
         <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
+          {!naTarefa && arquivamento.botao}
           {!readOnly && !showMotivo && <SaveStatus dirty={dirty} saving={saving} justSaved={justSaved} className="mr-1" />}
           {readOnly && (
             <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
@@ -621,6 +638,8 @@ export function ContractDetailView({ row, onSaved, onDirtyChange, screen, readOn
           ))}
         </dl>
       )}
+
+      {arquivamento.faixa}
 
       {staleAviso && (
         <div className="flex items-center justify-between gap-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-400">
@@ -717,6 +736,7 @@ export function ContractDetailView({ row, onSaved, onDirtyChange, screen, readOn
 
 
       {modais}
+      {arquivamento.dialogos}
     </div>
   )
 }

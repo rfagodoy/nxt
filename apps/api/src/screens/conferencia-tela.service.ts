@@ -50,8 +50,12 @@ export interface TelaQueVale {
  *    mesmo uma aba daquela etapa. Qualquer coisa fora disso cai na tela padrão: um
  *    cabeçalho forjado só pode apertar, nunca afrouxar.
  *
- * A conferência mora no CONTROLLER (pedido da tela), não no service: importação, rotina
- * automática dos contratos e conectores do workflow não passam por tela nenhuma.
+ * A conferência mora no SERVICE de contratos e parceiros (S-22), e não mais no controller:
+ * a tela, a importação e os conectores do workflow passam por ela. Quem não vem de uma tela
+ * usa o modo 'sistema': valem os OBRIGATÓRIOS da tela padrão (o que precisa existir para o
+ * registro nascer ou ser ativado), e não as TRAVAS — trava é sobre quem edita na tela, e
+ * esses caminhos não têm tela nem pessoa editando. A rotina automática (reajuste,
+ * renovação) grava só o que o próprio motor calcula e não passa por aqui.
  */
 @Injectable()
 export class ConferenciaTelaService {
@@ -160,11 +164,19 @@ export class ConferenciaTelaService {
     /** só personalizados (PUT /screen-values): obrigatório não se cobra por ali — quem
      *  ativa é a gravação do registro, que já conferiu tudo junto */
     soPersonalizados?: boolean
+    /** 'tela' (padrão): o pedido da tela, com travas e obrigatórios. 'sistema': importação e
+     *  conectores — só os obrigatórios da tela padrão (ver o comentário da classe). */
+    modo?: 'tela' | 'sistema'
+    /** tela padrão já carregada (a importação confere milhares de linhas com a mesma) */
+    telaPadrao?: Screen | null
   }): Promise<void> {
-    const { screen, lock, instancia } = await this.telaQueVale(p)
+    const sistema = p.modo === 'sistema'
+    const { screen, lock, instancia } = sistema
+      ? { screen: p.telaPadrao !== undefined ? p.telaPadrao : await this.telaPadrao(p.organizationId, p.subject), lock: {}, instancia: undefined }
+      : await this.telaQueVale(p)
     const customAntes = p.entidadeId ? await this.valoresGravados(p.organizationId, p.subject, p.entidadeId) : {}
 
-    if (screen) {
+    if (screen && !sistema) {
       const travas = alteracoesTravadas({
         subject: p.subject, screen, lock, antes: p.antes, depois: p.depois, customAntes, customDepois: p.customDepois,
       })

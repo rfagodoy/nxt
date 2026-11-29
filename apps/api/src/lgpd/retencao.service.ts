@@ -94,10 +94,14 @@ export class RetencaoService {
 
     if (plano.trilha) {
       const antes = { lt: plano.trilha }
+      /* As trilhas não têm FK para o registro (L-06: sobrevivem a ele), então a organização
+         vem do cadastro que cada linha descreve. Só conta: apagar é do DBA (retencao.md). */
+      const limite = antes.lt
+      const contar = (sql: Promise<Array<{ n: number | bigint }>>) => sql.then((r) => Number(r[0]?.n ?? 0))
       const [parc, contr, proc] = await Promise.all([
-        this.prisma.partnerAuditLog.count({ where: { createdAt: antes, partner: { organizationId } } }),
-        this.prisma.contractAuditLog.count({ where: { createdAt: antes, contract: { organizationId } } }),
-        this.prisma.processAuditLog.count({ where: { createdAt: antes, process: { organizationId } } }),
+        contar(this.prisma.$queryRaw`SELECT COUNT(*) AS n FROM partner_audit_logs a JOIN partners p ON p.id = a.partnerId WHERE p.organizationId = ${organizationId} AND a.createdAt < ${limite}`),
+        contar(this.prisma.$queryRaw`SELECT COUNT(*) AS n FROM contract_audit_logs a JOIN contracts c ON c.id = a.contractId WHERE c.organizationId = ${organizationId} AND a.createdAt < ${limite}`),
+        contar(this.prisma.$queryRaw`SELECT COUNT(*) AS n FROM process_audit_logs a JOIN process_definitions d ON d.id = a.processId WHERE d.organizationId = ${organizationId} AND a.createdAt < ${limite}`),
       ])
       resumo.trilhaParaODba = parc + contr + proc
     }

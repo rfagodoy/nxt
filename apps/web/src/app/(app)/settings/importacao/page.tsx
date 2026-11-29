@@ -19,6 +19,7 @@ import {
 import { apiFetch, apiJson, motivoDoErro } from '@/lib/http'
 import { mensagemDeFalha } from '@/lib/mensagem-de-erro'
 import { avisoDeTamanho } from '@/lib/teto-planilha'
+import { ImportacoesFeitas, sha256DoArquivo } from '@/components/import/importacoes-feitas'
 import { cn } from '@/lib/utils'
 import { SELO } from '@/components/list/selo'
 import { DENS_CEL, DENS_CAB, DENS_TABELA } from '@/lib/densidade'
@@ -70,6 +71,9 @@ export default function ImportacaoPage() {
   const [modo, setModo] = useState<Modo>('CRIAR')
   const [colunas, setColunas] = useState<Coluna[]>([])
   const [arquivo, setArquivo] = useState<string | null>(null)
+  /* resumo SHA-256 dos bytes do arquivo: vai para o registro do lote (L-09) */
+  const [hashArquivo, setHashArquivo] = useState<string | null>(null)
+  const [lotesEm, setLotesEm] = useState(0)
   const [linhas, setLinhas] = useState<Record<string, unknown>[]>([])
   const [naoMapeadas, setNaoMapeadas] = useState<string[]>([])
   const [resultado, setResultado] = useState<Resultado | null>(null)
@@ -117,7 +121,9 @@ export default function ImportacaoPage() {
       const cols = colunas.length ? colunas : await carregarColunas(tipo)
       const { default: ExcelJS } = await import('exceljs')
       const wb = new ExcelJS.Workbook()
-      await wb.xlsx.load(await file.arrayBuffer())
+      const bytes = await file.arrayBuffer()
+      setHashArquivo(await sha256DoArquivo(bytes))
+      await wb.xlsx.load(bytes)
       const ws = wb.worksheets[0]
       if (!ws) { setErro('A planilha está vazia.'); return }
 
@@ -172,10 +178,11 @@ export default function ImportacaoPage() {
     try {
       const res = await apiFetch(`/api/import/${tipo}/${rota}`, {
         method: 'POST',
-        body: JSON.stringify({ linhas, modo }),
+        body: JSON.stringify({ linhas, modo, ...(rota === 'aplicar' ? { arquivo: { nome: arquivo, sha256: hashArquivo } } : {}) }),
       })
       if (!res.ok) { setErro(await motivoDoErro(res, 'Não foi possível processar a planilha')); return }
       setResultado(await res.json() as Resultado)
+      if (rota === 'aplicar') setLotesEm(x => x + 1)
     } catch (e) {
       setErro(mensagemDeFalha(e, 'Não foi possível processar a planilha'))
     } finally {
@@ -393,6 +400,7 @@ export default function ImportacaoPage() {
           )}
         </div>
       </div>
+      <ImportacoesFeitas recarregarEm={lotesEm} />
     </div>
   )
 }

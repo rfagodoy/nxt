@@ -12,6 +12,7 @@ import { AvisoCamposFaltantes } from '@/components/forms/aviso-campos-faltantes'
 import { usePartnerFields, useFieldVisibility } from '@/hooks/use-partner-fields'
 import { getLogUser } from '@/hooks/use-partner-logs'
 import { SaveStatus } from '@/components/save-status'
+import { useArquivamento, estadoDeArquivo, type EstadoDeArquivo } from '@/components/forms/arquivamento'
 import { useScreens, getScreenValues } from '@/hooks/use-screens'
 import { pickDefaultScreen, resolvePartnerSections } from '@/lib/screen-partner-layout'
 import { reconcileNative } from '@/lib/screen-native-structure'
@@ -76,6 +77,9 @@ const EVENT_META: Record<string, { label: string; color: string; icon: LucideIco
   REATIVADO:        { label: 'Reativado',  color: 'teal',    icon: RotateCcw },
   ALTERADO:         { label: 'Atualização', color: 'blue',   icon: Pencil },
   RESPONSAVEL:      { label: 'Responsável', color: 'blue',   icon: UserCog },
+  ARQUIVADO:        { label: 'Arquivado',   color: 'gray',   icon: Ban },
+  RESTAURADO:       { label: 'Restaurado',  color: 'teal',   icon: RotateCcw },
+  IMPORTACAO_DESFEITA: { label: 'Importação desfeita', color: 'amber', icon: RotateCcw },
 }
 const EVENT_FALLBACK = { label: 'Alteração', color: 'blue', icon: Pencil }
 const DOT_CLS: Record<string, string> = {
@@ -215,7 +219,23 @@ export function PartnerDetailView({ partner, onSaved, onDirtyChange, screen, rea
   const screenDriven  = !!defaultScreen
   /* Consulta pode vir da ETAPA (entityMode=VIEW) ou da própria TELA (somente consulta).
      As duas produzem o mesmo efeito: campos travados e nenhuma ação que grave. */
-  const readOnly = readOnlyProp || !!defaultScreen?.readOnly
+  /* O registro completo (a aba pode ter nascido da linha da lista): de onde sai o estado de
+     arquivamento (L-04). */
+  const [arquivo, setArquivo] = useState<EstadoDeArquivo>(estadoDeArquivo(partner as unknown as Record<string, unknown>))
+  /* versão lida (updatedAt): vai no PATCH; outra gravação no meio = 409 (B-16) */
+  const versaoRef = useRef<string | null>(((partner as unknown as { updatedAt?: string }).updatedAt) ?? null)
+  const lerRegistro = useCallback(async () => {
+    try {
+      const res = await apiFetch(`/api/partners/${partner.id}`)
+      if (!res.ok) return
+      const r = await res.json() as Record<string, unknown>
+      setArquivo(estadoDeArquivo(r))
+      versaoRef.current = (r.updatedAt as string | undefined) ?? versaoRef.current
+    } catch { /* mantém o que veio da lista */ }
+  }, [partner.id])
+  useEffect(() => { void lerRegistro() }, [lerRegistro])
+  const arquivamento = useArquivamento('partners', partner.id, arquivo, () => { void lerRegistro(); onSaved() })
+  const readOnly = readOnlyProp || !!defaultScreen?.readOnly || !!arquivo.arquivadoEm // arquivado não se altera (L-04)
   useEffect(() => {
     let alive = true
     void getScreenValues('PARTNER', partner.id).then(vals => {
@@ -393,11 +413,14 @@ export function PartnerDetailView({ partner, onSaved, onDirtyChange, screen, rea
           cnaesSecundarios: v.cnaesSecundarios,
           user:         getLogUser(),
           motivo:       motivoTexto,
+          ...(versaoRef.current ? { versao: versaoRef.current } : {}),
           /* personalizados no MESMO pedido: a API confere o conjunto antes de gravar */
           ...(screenDriven ? { valoresPersonalizados: screenValues } : {}),
         }),
       })
       if (!res.ok) { setSaveError(await motivoDoErro(res, 'Não foi possível salvar o parceiro')); return }
+      const salvo = await res.json().catch(() => null) as { updatedAt?: string } | null
+      if (salvo?.updatedAt) versaoRef.current = salvo.updatedAt
       if (screenDriven) setScreenDirty(false)
       if (statusOverride) setSituacao(statusOverride)
       cleanRef.current = JSON.stringify(v); setDirtyLocal(false); setJustSaved(true); onDirtyChange?.(false)
@@ -458,6 +481,7 @@ export function PartnerDetailView({ partner, onSaved, onDirtyChange, screen, rea
               Dados do titular
             </button>
           )}
+          {!origem && arquivamento.botao}
           {!readOnly && !showMotivo && <SaveStatus dirty={dirty} saving={saving} justSaved={justSaved} className="mr-1" />}
           {readOnly && (
             <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
@@ -520,6 +544,7 @@ export function PartnerDetailView({ partner, onSaved, onDirtyChange, screen, rea
       {tentativa && (
         <AvisoCamposFaltantes itens={faltantes} acao={tentativa} rotuloSecao={rotuloSecao} onIrParaSecao={setTab} />
       )}
+      {arquivamento.faixa}
       {saveError && <p role="alert" className="text-xs text-destructive">{saveError}</p>}
 
       {showTitular && (
@@ -710,6 +735,7 @@ export function PartnerDetailView({ partner, onSaved, onDirtyChange, screen, rea
         </DSection>
 
       </form>
+      {arquivamento.dialogos}
 
     </div>
   )

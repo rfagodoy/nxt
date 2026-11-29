@@ -7,7 +7,7 @@ import {
   aplicarReajuste, acumuladoPeriodo, parcelasAlvo, proximaDataReajuste, proximaDataReajusteContrato,
   planejarReajuste, stepMeses, temCronograma, gerarParcelas, parcelaProvisoria, totaisAVencer, campoRenovacao,
   renovarUmPeriodoComReajuste,
-  comp, currentComp, todayISO, type CoreLancamento, type CoreReajusteRealizado, type LancField,
+  comp, currentComp, todayISO, centavos, somar, subtrair, type CoreLancamento, type CoreReajusteRealizado, type LancField,
 } from '@nxt/contracts-core'
 import { cn } from '@/lib/utils'
 import { useCampoLigado } from '@/components/forms/campo'
@@ -700,11 +700,11 @@ export function ValoresFields({ form, ro, isVisible = showAll, isLocked = lockNo
       {/* Totais realizados (soma automática das seções) + saldo — variam conforme a natureza */}
       {temPagamentos(v.natureza)   && <MoneyRead label="Pagamentos realizados"   value={totalPago}     moedaCode={v.moeda} />}
       {temRecebimentos(v.natureza) && <MoneyRead label="Recebimentos realizados" value={totalRecebido} moedaCode={v.moeda} />}
-      {v.natureza === 'DESPESA' && <MoneyRead label="Saldo do contrato" value={valorTotalNum - totalPago}     moedaCode={v.moeda} strong />}
-      {v.natureza === 'RECEITA' && <MoneyRead label="Saldo do contrato" value={valorTotalNum - totalRecebido} moedaCode={v.moeda} strong />}
+      {v.natureza === 'DESPESA' && <MoneyRead label="Saldo do contrato" value={centavos(subtrair(valorTotalNum, totalPago))}     moedaCode={v.moeda} strong />}
+      {v.natureza === 'RECEITA' && <MoneyRead label="Saldo do contrato" value={centavos(subtrair(valorTotalNum, totalRecebido))} moedaCode={v.moeda} strong />}
       {v.natureza === 'AMBOS' && <>
-        <MoneyRead label="Saldo a pagar"   value={valorTotalNum - totalPago}     moedaCode={v.moeda} strong />
-        <MoneyRead label="Saldo a receber" value={valorTotalNum - totalRecebido} moedaCode={v.moeda} strong />
+        <MoneyRead label="Saldo a pagar"   value={centavos(subtrair(valorTotalNum, totalPago))}     moedaCode={v.moeda} strong />
+        <MoneyRead label="Saldo a receber" value={centavos(subtrair(valorTotalNum, totalRecebido))} moedaCode={v.moeda} strong />
       </>}
 
       {/* Complemento vigente fica junto do estado atual, ANTES do histórico */}
@@ -2441,7 +2441,7 @@ function AditivoCard({ a, idx, form, open, onToggle, ro, onOpenCessaoSearch, onA
     setActErr(''); onActivate(a.id)
   }
   /* valor total resultante até este aditivo (inicial + acréscimos até idx) */
-  const totalApos = (parseFloat(v.valorTotal) || 0) + v.aditivos.slice(0, idx + 1).reduce((s, x) => s + (x.alteraValor && x.novoValor ? (parseFloat(x.novoValor) || 0) : 0), 0)
+  const totalApos = centavos(somar(v.valorTotal, ...v.aditivos.slice(0, idx + 1).map(x => (x.alteraValor && x.novoValor ? x.novoValor : 0))))
   /* rótulo do escopo pelo DIFF real (não pelo tipo): acréscimo / redução / ambos / só texto */
   const escopoChip = (() => {
     if (!a.alteraObjeto) return ''

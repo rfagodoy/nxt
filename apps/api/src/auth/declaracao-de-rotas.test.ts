@@ -42,11 +42,17 @@ describe('declaração de acesso em todas as rotas', () => {
     ])
   })
 
-  it('excluir contrato e parceiro é só de admin (decisão do PO)', () => {
-    for (const c of ['DELETE /api/contracts/:id', 'DELETE /api/partners/:id']) {
+  it('arquivar e restaurar contrato e parceiro é só de admin, e não há rota de excluir (decisão do PO)', () => {
+    for (const c of [
+      'POST /api/contracts/:id/arquivar', 'POST /api/contracts/:id/restaurar',
+      'POST /api/partners/:id/arquivar', 'POST /api/partners/:id/restaurar',
+    ]) {
       const r = rotas.find((x) => chave(x) === c)
       expect(r, c).toBeDefined()
       expect(r!.acesso).toEqual({ tipo: 'papeis', papeis: ['admin'] })
+    }
+    for (const c of ['DELETE /api/contracts/:id', 'DELETE /api/partners/:id']) {
+      expect(rotas.find((x) => chave(x) === c), c).toBeUndefined()
     }
   })
 

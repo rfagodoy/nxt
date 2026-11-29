@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common'
-import { contractFromApi, effectiveSituacao, partesVigentes, terminoVigente, todayISO, valorVigente, type CoreContract } from '@nxt/contracts-core'
+import { centavos, somar, contractFromApi, effectiveSituacao, partesVigentes, terminoVigente, todayISO, valorVigente, type CoreContract } from '@nxt/contracts-core'
 import { concentracaoPorParceiro, vencimentosPorMes } from './dashboard-carteira'
 import { PrismaService } from '../prisma.service'
 import { InstancesService } from '../instances/instances.service'
@@ -66,7 +66,7 @@ export class DashboardService {
       orgUsers,
     ] = await Promise.all([
       this.prisma.contract.findMany({
-        where:  { organizationId },
+        where:  { organizationId, arquivadoEm: null }, /* arquivado (L-04) fica de fora */
         select: {
           id: true, numero: true, titulo: true, situacao: true,
           inicioVigencia: true, terminoVigencia: true, prazoIndeterminado: true, valorTotal: true, createdAt: true,
@@ -78,7 +78,7 @@ export class DashboardService {
         },
       }),
       this.prisma.partner.findMany({
-        where:  { organizationId },
+        where:  { organizationId, arquivadoEm: null },
         select: { id: true, status: true, createdAt: true },
       }),
       this.prisma.processDefinition.count({ where: { organizationId } }),
@@ -93,20 +93,20 @@ export class DashboardService {
         orderBy: { updatedAt: 'asc' },
         take:    6,
       }),
-      this.prisma.partnerAuditLog.findMany({
-        where:   { partner: { organizationId } },
-        include: { partner: { select: { razaoSocial: true } } },
-        orderBy: { createdAt: 'desc' },
-        take:    10,
-      }),
+      /* A trilha não tem FK para o registro (L-06: ela sobrevive a ele), então o vínculo
+         com a organização sai do JOIN, e não de uma relação do Prisma. */
+      this.prisma.$queryRaw<Array<{ id: string; user: string; userId: string | null; event: string; createdAt: Date; razaoSocial: string | null }>>`
+        SELECT TOP 10 l.id, l.[user], l.userId, l.event, l.createdAt, p.razaoSocial
+          FROM partner_audit_logs l JOIN partners p ON p.id = l.partnerId
+         WHERE p.organizationId = ${organizationId}
+         ORDER BY l.createdAt DESC`,
       /* Atividade "cadastrou o contrato": vem da AUDITORIA (evento CRIADO), que carrega o
          autor. Os contratos crus não guardam quem cadastrou — por isso antes vinha sem usuário. */
-      this.prisma.contractAuditLog.findMany({
-        where:   { event: 'CRIADO', contract: { organizationId } },
-        include: { contract: { select: { numero: true, titulo: true } } },
-        orderBy: { createdAt: 'desc' },
-        take:    6,
-      }),
+      this.prisma.$queryRaw<Array<{ id: string; user: string; userId: string | null; createdAt: Date; numero: string | null; titulo: string | null }>>`
+        SELECT TOP 6 l.id, l.[user], l.userId, l.createdAt, c.numero, c.titulo
+          FROM contract_audit_logs l JOIN contracts c ON c.id = l.contractId
+         WHERE c.organizationId = ${organizationId} AND l.event = 'CRIADO'
+         ORDER BY l.createdAt DESC`,
       /* usuários da org → resolve o nome ATUAL do autor pelo userId da auditoria (renome reflete) */
       this.prisma.user.findMany({ where: { organizationId }, select: { id: true, name: true } }),
     ])
@@ -137,13 +137,14 @@ export class DashboardService {
       .filter(({ d }) => d.situacao !== 'CANCELADO')
 
     const contractsByStatus: Record<string, number> = {}
-    let valorAtivos = 0
+    let valorAtivosExato = 0n
     for (const { d } of carteira) {
       contractsByStatus[d.situacao] = (contractsByStatus[d.situacao] ?? 0) + 1
       /* VENCIDO é um VIGENTE cujo término passou (derivado, nunca gravado). No somatório do
          card ele conta como vigente: o contrato segue em vigor até ser renovado/encerrado. */
-      if (d.situacao === 'VIGENTE' || d.situacao === 'VENCIDO') valorAtivos += d.valor
+      if (d.situacao === 'VIGENTE' || d.situacao === 'VENCIDO') valorAtivosExato += somar(d.valor)
     }
+    const valorAtivos = centavos(valorAtivosExato)
     const contractSeries = buildSeries(carteira.map(({ c }) => c.createdAt))
 
     /* ── Vencimentos por mês e concentração por parceiro (opção C, PO 11/10/2026) ──
@@ -190,7 +191,7 @@ export class DashboardService {
       ...auditLogs.map(l => ({
         id:     l.id,
         kind:   'partner' as const,
-        title:  l.partner?.razaoSocial ?? 'Parceiro',
+        title:  l.razaoSocial ?? 'Parceiro',
         detail: PARTNER_EVENT_LABEL[l.event] ?? 'atualizou o parceiro',
         user:   autor(l.userId, l.user),
         at:     l.createdAt.toISOString(),
@@ -199,7 +200,7 @@ export class DashboardService {
         id:     l.id,
         kind:   'contract' as const,
         /* descrição = Número + Título do contrato */
-        title:  [l.contract?.numero, l.contract?.titulo].filter(Boolean).join(' — ') || 'contrato',
+        title:  [l.numero, l.titulo].filter(Boolean).join(' — ') || 'contrato',
         detail: 'cadastrou o contrato',
         user:   autor(l.userId, l.user),
         at:     l.createdAt.toISOString(),

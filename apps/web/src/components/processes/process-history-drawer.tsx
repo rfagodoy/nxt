@@ -28,7 +28,7 @@ const MOTIVO: Record<string, string> = {
 }
 const EVENTO: Record<string, string> = {
   CRIADO: 'Criado', ATUALIZADO: 'Alterado', ATIVADO: 'Ativado',
-  INATIVADO: 'Inativado', REATIVADO: 'Reativado', RESTAURADO: 'Restaurado',
+  INATIVADO: 'Inativado', REATIVADO: 'Reativado', RESTAURADO: 'Restaurado', ARQUIVADO: 'Arquivado',
 }
 const SITUACAO: Record<string, string> = {
   DRAFT: 'Rascunho', ACTIVE: 'Ativo', INACTIVE: 'Inativo', ARCHIVED: 'Arquivado',

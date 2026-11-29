@@ -1,4 +1,4 @@
-import { IsOptional, IsString, IsNumber, IsArray, ValidateNested, IsIn } from 'class-validator'
+import { IsOptional, IsString, IsNumber, IsArray, ValidateNested, IsIn, IsBoolean } from 'class-validator'
 import { Type } from 'class-transformer'
 
 /* Mesmo shape do QueryPartnersDto — o front usa a MESMA ListToolbar nas duas telas. */
@@ -66,4 +66,9 @@ export class QueryContractsDto {
   @ValidateNested({ each: true })
   @Type(() => ContractFilterItemDto)
   columnFilters?: ContractFilterItemDto[]
+
+  /** "Mostrar arquivados" (L-04): sem isto, a lista esconde os arquivados. */
+  @IsOptional()
+  @IsBoolean()
+  mostrarArquivados?: boolean
 }

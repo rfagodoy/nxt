@@ -11,7 +11,7 @@ Regras gerais:
 - Com senha provisória, só as rotas marcadas com "sim" na última coluna funcionam; as demais respondem 403 com `codigo: TROCA_DE_SENHA_OBRIGATORIA`.
 - A organização sai sempre da sessão, nunca do pedido.
 
-Total: 138 rotas.
+Total: 143 rotas.
 
 ## AuthController
 
@@ -52,10 +52,11 @@ Total: 138 rotas.
 |---|---|---|---|
 | GET | `/api/contracts` | Qualquer usuário autenticado | não |
 | POST | `/api/contracts` | Qualquer usuário autenticado | não |
-| DELETE | `/api/contracts/:id` | Só administrador | não |
 | GET | `/api/contracts/:id` | Qualquer usuário autenticado | não |
 | PATCH | `/api/contracts/:id` | Qualquer usuário autenticado | não |
+| POST | `/api/contracts/:id/arquivar` | Só administrador | não |
 | GET | `/api/contracts/:id/audit` | Qualquer usuário autenticado | não |
+| POST | `/api/contracts/:id/restaurar` | Só administrador | não |
 | GET | `/api/contracts/indices/bcb` | Qualquer usuário autenticado | não |
 | POST | `/api/contracts/query` | Qualquer usuário autenticado | não |
 
@@ -104,6 +105,8 @@ Total: 138 rotas.
 | POST | `/api/import/:tipo/aplicar` | Só administrador | não |
 | GET | `/api/import/:tipo/colunas` | Só administrador | não |
 | POST | `/api/import/:tipo/conferir` | Só administrador | não |
+| GET | `/api/import/lotes` | Só administrador | não |
+| POST | `/api/import/lotes/:id/desfazer` | Só administrador | não |
 
 ## InstancesController
 
@@ -186,10 +189,11 @@ Total: 138 rotas.
 |---|---|---|---|
 | GET | `/api/partners` | Qualquer usuário autenticado | não |
 | POST | `/api/partners` | Qualquer usuário autenticado | não |
-| DELETE | `/api/partners/:id` | Só administrador | não |
 | GET | `/api/partners/:id` | Qualquer usuário autenticado | não |
 | PATCH | `/api/partners/:id` | Qualquer usuário autenticado | não |
+| POST | `/api/partners/:id/arquivar` | Só administrador | não |
 | GET | `/api/partners/:id/audit` | Qualquer usuário autenticado | não |
+| POST | `/api/partners/:id/restaurar` | Só administrador | não |
 | POST | `/api/partners/query` | Qualquer usuário autenticado | não |
 
 ## ProcessesController
@@ -198,15 +202,16 @@ Total: 138 rotas.
 |---|---|---|---|
 | GET | `/api/processes` | Qualquer usuário autenticado | não |
 | POST | `/api/processes` | Só administrador | não |
-| DELETE | `/api/processes/:id` | Só administrador | não |
 | GET | `/api/processes/:id` | Qualquer usuário autenticado | não |
 | PATCH | `/api/processes/:id` | Só administrador | não |
 | PATCH | `/api/processes/:id/activate` | Só administrador | não |
+| POST | `/api/processes/:id/arquivar` | Só administrador | não |
 | GET | `/api/processes/:id/audit` | Qualquer usuário autenticado | não |
 | GET | `/api/processes/:id/contratos-para-iniciar` | Qualquer usuário autenticado | não |
 | PATCH | `/api/processes/:id/inactivate` | Só administrador | não |
 | GET | `/api/processes/:id/inicio` | Qualquer usuário autenticado | não |
 | PATCH | `/api/processes/:id/reactivate` | Só administrador | não |
+| POST | `/api/processes/:id/restaurar` | Só administrador | não |
 | GET | `/api/processes/:id/versions` | Qualquer usuário autenticado | não |
 | POST | `/api/processes/:id/versions/:versionId/restore` | Só administrador | não |
 | GET | `/api/processes/iniciaveis` | Qualquer usuário autenticado | não |

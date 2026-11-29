@@ -21,6 +21,8 @@ import { DENS_CEL, DENS_CAB, DENS_TABELA } from '@/lib/densidade'
 import { Indicadores } from '@/components/list/indicadores'
 import { useFiltroColuna, BotaoFiltroColuna, LinhaFiltroColuna } from '@/components/list/filtro-coluna'
 import { ConfirmDialog, NoticeDialog } from '@/components/ui/confirm-dialog'
+import { MostrarArquivados } from '@/components/list/mostrar-arquivados'
+import { useSession } from '@/lib/session-context'
 
 interface ProcessRow {
   id: string
@@ -73,6 +75,10 @@ export default function WorkflowsPage() {
   const [rows, setRows] = useState<ProcessRow[] | null>(null)
   const [errCount, setErrCount] = useState(0)
   const [busy, setBusy] = useState<string | null>(null)
+  /* arquivado (L-04) fica fora da lista até pedirem; o indicador "Arquivados" também mostra */
+  const [mostrarArquivados, setMostrarArquivados] = useState(false)
+  const { data: session } = useSession()
+  const isAdmin = session?.user?.role === 'admin'
 
   const [search, setSearch] = useState('')
   const [sort, setSort] = useState<SortState | null>({ col: 'atualizado', dir: 'desc' })
@@ -88,7 +94,7 @@ export default function WorkflowsPage() {
 
   const load = useCallback(async () => {
     const [data, errs] = await Promise.all([
-      apiJson<ProcessRow[]>('/api/processes'),
+      apiJson<ProcessRow[]>('/api/processes?arquivados=1'),
       apiJson<unknown[]>('/api/instances?status=ERROR'),
     ])
     setRows(data ?? [])
@@ -129,15 +135,25 @@ export default function WorkflowsPage() {
       await load()
     } finally { setBusy(null) }
   }
+  /* "Excluir" virou "Arquivar" (L-04, PO 29/11/2026): nada é apagado; o admin restaura. */
   const remove = (p: ProcessRow) => setExcluindo(p)
   const confirmarExclusao = async () => {
     if (!excluindo) return
     setBusy(excluindo.id)
     try {
-      const res = await apiFetch(`/api/processes/${excluindo.id}`, { method: 'DELETE' })
+      const res = await apiFetch(`/api/processes/${excluindo.id}/arquivar`, { method: 'POST', body: JSON.stringify({}) })
       const body = await res.json().catch(() => null)
-      if (!res.ok) { setAviso({ msg: body?.message || 'Não foi possível excluir o workflow.' }); return }
-      if (body?.action === 'archived') setAviso({ tom: 'info', msg: 'Este workflow tem histórico de execuções, então foi ARQUIVADO (não excluído) — as instâncias e a auditoria foram preservadas.' })
+      if (!res.ok) { setAviso({ msg: body?.message || 'Não foi possível arquivar o workflow.' }); return }
+      await load()
+    } finally { setBusy(null); setExcluindo(null) }
+  }
+  const restaurar = async (p: ProcessRow) => {
+    setBusy(p.id)
+    try {
+      const res = await apiFetch(`/api/processes/${p.id}/restaurar`, { method: 'POST', body: JSON.stringify({}) })
+      const body = await res.json().catch(() => null)
+      if (!res.ok) { setAviso({ msg: body?.message || 'Não foi possível restaurar o workflow.' }); return }
+      setAviso({ tom: 'info', msg: 'Workflow restaurado. Ele volta inativo (ou em rascunho): reative quando quiser que apareça em "Novo processo".' })
       await load()
     } finally { setBusy(null) }
   }
@@ -163,13 +179,14 @@ export default function WorkflowsPage() {
     const active = filters.filter((f) => f.value.trim())
     return all.filter((p) => {
       if (statusFiltro && p.status !== statusFiltro) return false
+      if (p.status === 'ARCHIVED' && !mostrarArquivados && statusFiltro !== 'ARCHIVED') return false
       if (filtroCol.ativos.length && !filtroCol.ativos.every((f) => { const c = COLS.find((x) => x.key === f.col); return c ? colunaContem(c.text(p), f.value) : true })) return false
       if (q && !COLS.some((c) => norm(c.text(p)).includes(q))) return false
       if (!active.length) return true
       const res = active.map((f) => { const col = COLS.find((c) => c.key === f.col); return col ? matchOp(col.text(p), f.op, f.value) : true })
       return logic === 'AND' ? res.every(Boolean) : res.some(Boolean)
     })
-  }, [all, search, filters, logic, statusFiltro, filtroCol.ativos])
+  }, [all, search, filters, logic, statusFiltro, filtroCol.ativos, mostrarArquivados])
 
   const sorted = useMemo(() => {
     if (!sort) return filtered
@@ -268,6 +285,7 @@ export default function WorkflowsPage() {
         configSlot={configSlot}
         filteredCount={sorted.length} totalCount={all.length}
       />
+      <MostrarArquivados ligado={mostrarArquivados} onChange={setMostrarArquivados} />
 
       <div className="rounded-xl border bg-card shadow-sm overflow-clip">
         <div className="overflow-auto rolagem-visivel max-h-[calc(100vh-19rem)]">
@@ -312,15 +330,17 @@ export default function WorkflowsPage() {
                       <Link href={`/workflows/${p.id}/edit`} className="inline-flex items-center gap-1 rounded-md border px-2.5 h-[var(--lista-acao)] text-xs hover:bg-muted transition-colors" title="Abrir no editor">
                         <Pencil className="h-3.5 w-3.5" />Editar
                       </Link>
-                      {/* Inativar, Reativar e Excluir no menu "⋯" (auditoria de UX, 22/11/2026).
-                          Excluir não existe para workflow ativo: ele
+                      {/* Inativar, Reativar e Arquivar no menu "⋯" (auditoria de UX, 22/11/2026).
+                          Arquivar não existe para workflow ativo: ele
                           primeiro sai de "Novo processo" (Inativar). A confirmação segue no diálogo. */}
                       <MenuDeAcoes rotulo={`Mais ações de ${p.name}`} acoes={[
                         ...(p.status === 'ACTIVE' ? [{ rotulo: 'Inativar (sai de Novo processo)', onClick: () => void setStatus(p.id, 'inactivate'), desabilitada: busy === p.id }] : []),
                         ...(p.status === 'INACTIVE' ? [{ rotulo: 'Reativar', onClick: () => void setStatus(p.id, 'reactivate'), desabilitada: busy === p.id }] : []),
-                        ...(p.status !== 'ACTIVE'
-                          ? [{ rotulo: 'Excluir…', onClick: () => remove(p), perigo: true, desabilitada: busy === p.id }]
-                          : [{ rotulo: 'Excluir…', onClick: () => {}, perigo: true, desabilitada: true, motivo: 'inative antes' }]),
+                        ...(p.status === 'ARCHIVED'
+                          ? (isAdmin ? [{ rotulo: 'Restaurar', onClick: () => void restaurar(p), desabilitada: busy === p.id }] : [])
+                          : p.status !== 'ACTIVE'
+                            ? [{ rotulo: 'Arquivar…', onClick: () => remove(p), perigo: true, desabilitada: busy === p.id }]
+                            : [{ rotulo: 'Arquivar…', onClick: () => {}, perigo: true, desabilitada: true, motivo: 'inative antes' }]),
                       ]} />
                     </div>
                   </td>
@@ -332,8 +352,8 @@ export default function WorkflowsPage() {
         <TablePagination page={page} pageSize={pageSize} total={sorted.length} onPage={setPage} onPageSize={setPageSize} rotulo={['workflow', 'workflows']} />
       </div>
 
-      <ConfirmDialog open={!!excluindo} tone="danger" title="Excluir workflow" confirmLabel="Excluir"
-        description={<>Excluir o workflow <b>“{excluindo?.name}”</b>? Se houver execuções, ele será apenas <b>arquivado</b> — o histórico é preservado.</>}
+      <ConfirmDialog open={!!excluindo} tone="danger" title="Arquivar workflow" confirmLabel="Arquivar"
+        description={<>Arquivar o workflow <b>“{excluindo?.name}”</b>? Ele sai da lista e de &quot;Novo processo&quot;. Nada é apagado: o desenho, as versões, as execuções e o histórico ficam guardados, e um administrador pode restaurá-lo.</>}
         onConfirm={confirmarExclusao} onClose={() => setExcluindo(null)} />
       <NoticeDialog open={!!aviso} tone={aviso?.tom ?? 'error'} message={aviso?.msg} onClose={() => setAviso(null)} />
     </div>

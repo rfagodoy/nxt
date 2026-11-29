@@ -25,6 +25,16 @@ model Organization {
 
   processes ProcessDefinition[]
   users     User[]
+  // FK de organização em todo cadastro da organização (B-02). NoAction: organização não
+  // se apaga pela aplicação, e o cascade apagaria contratos e trilhas de uma vez.
+  partners       Partner[]
+  contracts      Contract[]
+  notifications  Notification[]
+  appSettings    AppSetting[]
+  screens        Screen[]
+  groupCompanies GroupCompany[]
+  orgUnits       OrgUnit[]
+  importacoes    ImportacaoLote[]
 
   @@map("organizations")
 }
@@ -128,7 +138,8 @@ model UserAuditLog {
 }
 
 // Auditoria de login (sucesso e falha). Sem FK de propósito: o registro deve
-// sobreviver à deleção do usuário, para investigação de incidentes.
+// sobreviver à deleção do usuário, para investigação de incidentes. Imutável no banco
+// (trigger que recusa UPDATE e DELETE, migração 20261130040001).
 model LoginEvent {
   id             String   @id @default(cuid())
   organizationId String?
@@ -160,12 +171,18 @@ model ProcessDefinition {
   kind           String   @default("CONTRATO") // CONTRATO | ADITIVO | DISTRATO (encerramento) — obrigatório (PO, 07/11/2026). PARCEIRO é legado: só em definições antigas, não é mais aceito ao gravar. Filtra onde o workflow aparece em "Novo processo"
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
+  // Exclusão lógica (L-04, decisão do PO de 29/11/2026): "Excluir" virou "Arquivar". Nada é
+  // apagado pela aplicação; o arquivado some das listas e só o admin restaura.
+  arquivadoEm    DateTime?
+  arquivadoPor   String? // nome de quem arquivou (snapshot)
+  arquivadoPorId String? // id estável de quem arquivou (sem FK, como a trilha)
+  statusAntesDeArquivar String? // para onde o workflow volta ao ser restaurado (status = ARCHIVED enquanto arquivado)
 
   organization Organization      @relation(fields: [organizationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   instances    ProcessInstance[]
   versions     ProcessDefinitionVersion[]
-  auditLogs    ProcessAuditLog[]
 
+  @@index([organizationId, createdAt])
   @@map("process_definitions")
 }
 
@@ -194,6 +211,10 @@ model ProcessDefinitionVersion {
   @@map("process_definition_versions")
 }
 
+// Trilha de auditoria do workflow. SEM FK de propósito (L-06, decisão do PO de 29/11/2026): a
+// trilha sobrevive ao registro — antes, o onDelete: Cascade apagava o histórico junto. No
+// banco, um trigger recusa UPDATE e DELETE nesta tabela (migração 20261130040001): só se
+// acrescenta linha, nunca se reescreve o passado.
 // Auditoria da DEFINIÇÃO do workflow (quem mexeu no desenho), no molde de
 // ContractAuditLog. Não confundir com WorkflowEvent, que é o histórico de EXECUÇÃO
 // de uma instância — este responde "quem alterou o processo", aquele "o que aconteceu
@@ -207,9 +228,7 @@ model ProcessAuditLog {
   changes   String   @default("[]") @db.NVarChar(Max) // [JSON] [{ field, label, before, after }]
   createdAt DateTime @default(now())
 
-  process ProcessDefinition @relation(fields: [processId], references: [id], onDelete: Cascade)
-
-  @@index([processId])
+  @@index([processId, createdAt])
   @@map("process_audit_logs")
 }
 
@@ -239,6 +258,8 @@ model ProcessInstance {
   compensations     WorkflowCompensation[]
   events            WorkflowEvent[]
 
+  @@index([processDefinitionId])
+  @@index([startedAt])
   @@map("process_instances")
 }
 
@@ -420,13 +441,26 @@ model Partner {
   anonimizadoEm  DateTime?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
+  // Exclusão lógica (L-04, decisão do PO de 29/11/2026): "Excluir" virou "Arquivar". Nada é
+  // apagado pela aplicação; o arquivado some das listas e só o admin restaura.
+  arquivadoEm    DateTime?
+  arquivadoPor   String? // nome de quem arquivou (snapshot)
+  arquivadoPorId String? // id estável de quem arquivou (sem FK, como a trilha)
 
-  auditLogs PartnerAuditLog[]
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
+  // Documento único por organização (B-03): índice único FILTRADO (documento preenchido),
+  // criado na migração 20261130040003 — o Prisma não descreve índice filtrado no schema.
   @@index([organizationId])
+  @@index([organizationId, createdAt])
+  @@index([organizationId, arquivadoEm])
   @@map("partners")
 }
 
+// Trilha de auditoria do parceiro. SEM FK de propósito (L-06, decisão do PO de 29/11/2026): a
+// trilha sobrevive ao registro — antes, o onDelete: Cascade apagava o histórico junto. No
+// banco, um trigger recusa UPDATE e DELETE nesta tabela (migração 20261130040001): só se
+// acrescenta linha, nunca se reescreve o passado.
 model PartnerAuditLog {
   id        String   @id @default(cuid())
   partnerId String
@@ -437,9 +471,7 @@ model PartnerAuditLog {
   changes   String   @default("[]") @db.NVarChar(Max) // [JSON] [{ field, label, before, after }]
   createdAt DateTime @default(now())
 
-  partner Partner @relation(fields: [partnerId], references: [id], onDelete: Cascade)
-
-  @@index([partnerId])
+  @@index([partnerId, createdAt])
   @@map("partner_audit_logs")
 }
 
@@ -485,8 +517,8 @@ model Contract {
   renovacaoDias       Int?
   dataAssinatura      String?
   moeda               String   @default("BRL")
-  valorTotal          Float    @default(0)
-  valorParcela        Float?
+  valorTotal          Decimal  @default(0) @db.Decimal(18, 2) // dinheiro em decimal fixo (B-04): nunca Float
+  valorParcela        Decimal? @db.Decimal(18, 2)
   qtdParcelas         Int?     // nº de parcelas (parcelados de prazo determinado); base p/ reajuste de parcela
   condicaoPagamento   String?
   formaPagamento      String?  // forma de pagamento padrao (id da lookup); dirige geracao de cronograma/renovacao
@@ -503,14 +535,27 @@ model Contract {
   reajustesRealizados String   @default("[]") @db.NVarChar(Max) // [JSON] reajustes efetivamente aplicados: [{ id, reajusteId, competencia, indiceSnapshot, percentual, valorAnterior, valorNovo, dataAplicacao, observacao, user, createdAt }]
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
+  // Exclusão lógica (L-04, decisão do PO de 29/11/2026): "Excluir" virou "Arquivar". Nada é
+  // apagado pela aplicação; o arquivado some das listas e só o admin restaura.
+  arquivadoEm    DateTime?
+  arquivadoPor   String? // nome de quem arquivou (snapshot)
+  arquivadoPorId String? // id estável de quem arquivou (sem FK, como a trilha)
 
-  auditLogs     ContractAuditLog[]
   notifications Notification[]
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
+  // Número único por organização (B-03): índice único FILTRADO (número preenchido),
+  // criado na migração 20261130040003 — o Prisma não descreve índice filtrado no schema.
   @@index([organizationId])
+  @@index([organizationId, createdAt])
+  @@index([organizationId, arquivadoEm])
   @@map("contracts")
 }
 
+// Trilha de auditoria do contrato. SEM FK de propósito (L-06, decisão do PO de 29/11/2026): a
+// trilha sobrevive ao registro — antes, o onDelete: Cascade apagava o histórico junto. No
+// banco, um trigger recusa UPDATE e DELETE nesta tabela (migração 20261130040001): só se
+// acrescenta linha, nunca se reescreve o passado.
 model ContractAuditLog {
   id         String   @id @default(cuid())
   contractId String
@@ -521,9 +566,7 @@ model ContractAuditLog {
   changes    String   @default("[]") @db.NVarChar(Max) // [JSON] [{ field, label, before, after }]
   createdAt  DateTime @default(now())
 
-  contract Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
-
-  @@index([contractId])
+  @@index([contractId, createdAt])
   @@map("contract_audit_logs")
 }
 
@@ -549,13 +592,15 @@ model Notification {
   // diário procura — assim o mesmo aviso nunca chega duas vezes na caixa da pessoa.
   emailedAt      DateTime?
 
-  contract Contract?          @relation(fields: [contractId], references: [id], onDelete: Cascade)
-  reads    NotificationRead[]
+  contract     Contract?          @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  reads        NotificationRead[]
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([organizationId, dedupKey])
   @@index([organizationId])
   @@index([organizationId, userId])
   @@index([taskId])
+  @@index([contractId])
   // painel e histórico ordenam por data dentro do escopo do usuário; o expurgo
   // varre por data. Sem este índice, ambos degradam conforme o histórico cresce.
   @@index([organizationId, createdAt])
@@ -588,6 +633,8 @@ model AppSetting {
   value          String   @db.NVarChar(Max) // [JSON]
   updatedAt      DateTime @updatedAt
 
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
   @@unique([organizationId, userId, key])
   @@index([organizationId, key])
   @@map("app_settings")
@@ -611,6 +658,8 @@ model SchedulerLock {
 // Avisos de tempo real ("algo mudou nesta organização"). Cada instância lê as linhas
 // recentes e entrega aos navegadores conectados nela. Vida curta: apagadas em minutos.
 // `em` é gravado pela aplicação (não pelo default do banco, que segue o fuso do servidor).
+// Sem FK de organização de propósito: "*" quer dizer "todas" (rotina que não sabe de
+// quem era o dado), e a linha vive minutos.
 model RealtimeEvent {
   id             BigInt   @id @default(autoincrement())
   organizationId String   // "*" = todas (rotina que não sabe de quem era o dado)
@@ -647,6 +696,7 @@ model Screen {
 
   sections ScreenSection[]
   fields   ScreenField[]
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([organizationId, code])
   @@index([organizationId, subjectType])
@@ -715,6 +765,9 @@ model ScreenField {
   @@map("screen_fields")
 }
 
+// organizationId sem FK de propósito: o escopo é o do registro (subjectType/subjectId),
+// polimórfico — não há FK possível para "parceiro OU contrato OU instância" — e o valor
+// precisa sobreviver a mudanças na definição da tela.
 model ScreenFieldValue {
   id                 String   @id @default(cuid())
   organizationId     String
@@ -756,6 +809,7 @@ model GroupCompany {
   updatedAt      DateTime @updatedAt
 
   orgUnits OrgUnit[]
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([organizationId])
   @@map("group_companies")
@@ -778,9 +832,11 @@ model OrgUnit {
   groupCompany GroupCompany @relation(fields: [groupCompanyId], references: [id], onDelete: Cascade)
   parent       OrgUnit?     @relation("OrgUnitTree", fields: [parentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   children     OrgUnit[]    @relation("OrgUnitTree")
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([organizationId])
   @@index([groupCompanyId])
+  @@index([parentId])
   @@map("org_units")
 }
 
@@ -845,4 +901,58 @@ model RetencaoLgpd {
   updatedAt           DateTime @updatedAt
 
   @@map("lgpd_retencao")
+}
+
+// ─── Importação de planilha: lote auditado e reversível (L-09, E-05) ─────────
+// Decisão do PO de 29/11/2026: lote + desfazer. O lote guarda quem, quando, quanto tempo,
+// o arquivo (nome + SHA-256 calculado na tela) e o SHA-256 das linhas que chegaram à API;
+// cada registro gravado guarda o antes e o depois dos campos da planilha, na MESMA
+// transação da gravação. No banco, triggers impedem apagar o lote e alterar o registro;
+// do lote só mudam as colunas de conclusão e de desfazer (migração 20261130040005).
+
+model ImportacaoLote {
+  id             String    @id @default(cuid())
+  organizationId String
+  tipo           String // parceiros | contratos
+  modo           String // CRIAR | CRIAR_E_ATUALIZAR
+  arquivoNome    String
+  arquivoSha256  String // do arquivo enviado (bytes), calculado na tela
+  conteudoSha256 String // das linhas recebidas, calculado na API
+  autor          String
+  autorId        String? // id estável (sem FK, como a trilha)
+  iniciadoEm     DateTime
+  concluidoEm    DateTime?
+  duracaoMs      Int?
+  total          Int       @default(0)
+  criados        Int       @default(0)
+  atualizados    Int       @default(0)
+  ignorados      Int       @default(0)
+  erros          Int       @default(0)
+  desfeitoEm     DateTime?
+  desfeitoPor    String?
+  desfeitoPorId  String?
+
+  organization Organization         @relation(fields: [organizationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  registros    ImportacaoRegistro[]
+
+  @@index([organizationId, iniciadoEm])
+  @@map("importacao_lotes")
+}
+
+model ImportacaoRegistro {
+  id           String   @id @default(cuid())
+  loteId       String
+  linha        Int
+  entidadeTipo String // CONTRATO | PARCEIRO
+  entidadeId   String // sem FK: o registro do lote sobrevive ao que ele aponta, como a trilha
+  acao         String // CRIAR | ATUALIZAR
+  antes        String?  @db.NVarChar(Max) // [JSON] campos da planilha antes (null na criação)
+  depois       String   @db.NVarChar(Max) // [JSON] campos da planilha depois
+  versaoDepois DateTime // updatedAt do registro logo após a gravação — o desfazer só age se ainda for este
+  createdAt    DateTime @default(now())
+
+  lote ImportacaoLote @relation(fields: [loteId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([loteId])
+  @@map("importacao_registros")
 }

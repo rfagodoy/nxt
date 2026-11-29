@@ -4,6 +4,7 @@
    tela" com "o que chegou" — qualquer outra normalização acusaria alteração onde a pessoa
    não mexeu (padrões como reajustavel=true, valorPago null, aditivo sem flag…). */
 import { aditivoAtivo, normalizeSituacao } from './derive'
+import { textoDinheiro } from './decimal'
 
 /** Mostra pagamentos (Despesa/Ambos) */
 export const temPagamentos   = (n?: string) => n === 'DESPESA' || n === 'AMBOS'
@@ -101,6 +102,10 @@ export function emptyContractForm(): ContractFormValues {
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export function contractFromApi(c: Record<string, any>): ContractFormValues {
   const arr = (x: unknown) => (Array.isArray(x) ? x : [])
+  /* Dinheiro chega como número (JSON antigo), texto ('1234.5') ou Decimal do Prisma; a tela
+     e a conferência das travas enxergam sempre o MESMO texto ('1234.50') — senão o mesmo
+     valor gravado em dois formatos pareceria alteração. */
+  const dinStr = (x: unknown) => (x != null && x !== '' ? textoDinheiro(x) : '')
   /* Normaliza o lançamento para o modelo previsto/realizado. É o único lugar que traduz o
      LEGADO (um `valor` só + `status` textual; sem status = pago, herança de quando a seção
      se chamava "Pagamentos realizados"). `reajustavel` ausente = true. */
@@ -110,8 +115,8 @@ export function contractFromApi(c: Record<string, any>): ContractFormValues {
     const pago = legado ? ((l.status ?? 'pago') === 'pago' ? l.valor : null) : l.valorPago
     return {
       id: l.id ?? uid(), vencimento: l.vencimento ?? '', data: l.data ?? '',
-      valorPrevisto: previsto != null ? String(previsto) : '',
-      valorPago:     pago     != null ? String(pago)     : '',
+      valorPrevisto: dinStr(previsto),
+      valorPago:     dinStr(pago),
       forma: l.forma ?? '', documento: l.documento ?? '', observacao: l.observacao ?? '',
       reajustavel: l.reajustavel !== false,
       comprovante_nome: l.comprovante_nome ?? '', comprovante_key: l.comprovante_key ?? '',
@@ -127,7 +132,7 @@ export function contractFromApi(c: Record<string, any>): ContractFormValues {
     terminoVigencia: c.terminoVigencia ?? '', dataAssinatura: c.dataAssinatura ?? '',
     acaoTermino: c.acaoTermino || 'MANUAL', renovacaoAnos: numStr(c.renovacaoAnos), renovacaoMeses: numStr(c.renovacaoMeses), renovacaoDias: numStr(c.renovacaoDias),
     situacao: normalizeSituacao(c.situacao ?? 'EM_CADASTRO'), moeda: c.moeda ?? '',
-    valorParcela: numStr(c.valorParcela), valorTotal: numStr(c.valorTotal), qtdParcelas: numStr(c.qtdParcelas),
+    valorParcela: dinStr(c.valorParcela), valorTotal: dinStr(c.valorTotal), qtdParcelas: numStr(c.qtdParcelas),
     condicaoPagamento: c.condicaoPagamento ?? '', formaPagamento: c.formaPagamento ?? '', complementoValor: c.complementoValor ?? '',
     /* linha sem `aplicacao` é anterior à política: nasce MANUAL, nunca reajusta sozinha */
     /* só 'AUTOMATICA' liga o motor; o resto (inclusive o extinto 'SUSPENSA') vira MANUAL */
@@ -139,17 +144,17 @@ export function contractFromApi(c: Record<string, any>): ContractFormValues {
       id: a.id ?? uid(), numero: a.numero ?? '', situacao: a.situacao ?? 'ATIVO', tipos: arr(a.tipos) as string[], data: a.data ?? '', vigenciaInicio: a.vigenciaInicio ?? '', descricao: a.descricao ?? '',
       arquivo_nome: a.arquivo_nome ?? '', arquivo_key: a.arquivo_key ?? '',
       alteraTermino: !!a.alteraTermino, novoTermino: a.novoTermino ?? '',
-      alteraValor:   !!a.alteraValor,   novoValor:   a.novoValor != null ? String(a.novoValor) : '', novaParcela: a.novaParcela != null ? String(a.novaParcela) : '',
+      alteraValor:   !!a.alteraValor,   novoValor:   dinStr(a.novoValor), novaParcela: dinStr(a.novaParcela),
       novaCondicaoPagamento: a.novaCondicaoPagamento ?? '', novoComplemento: a.novoComplemento ?? '',
       alteraObjeto:  !!a.alteraObjeto,  novoObjeto:  arr(a.novoObjeto) as string[], novoTitulo: a.novoTitulo ?? '', novaDescricao: a.novaDescricao ?? '',
       alteraPartes:  !!a.alteraPartes,  cessoes:     arr(a.cessoes).map((c: any) => ({ id: c.id ?? uid(), parteId: c.parteId ?? '', ref_tipo: c.ref_tipo ?? '', ref_id: c.ref_id ?? '', nome: c.nome ?? '', documento: c.documento ?? '' })),
     })),
-    renovacoes: arr(c.renovacoes).map((r: any) => ({ id: r.id ?? uid(), data: r.data ?? '', terminoAnterior: r.terminoAnterior ?? '', novoTermino: r.novoTermino ?? '', automatica: r.automatica !== false, valorPeriodo: r.valorPeriodo != null ? String(r.valorPeriodo) : '' })),
+    renovacoes: arr(c.renovacoes).map((r: any) => ({ id: r.id ?? uid(), data: r.data ?? '', terminoAnterior: r.terminoAnterior ?? '', novoTermino: r.novoTermino ?? '', automatica: r.automatica !== false, valorPeriodo: dinStr(r.valorPeriodo) })),
     reajustesRealizados: arr(c.reajustesRealizados).map((r: any) => ({
       id: r.id ?? uid(), reajusteId: r.reajusteId ?? '', competencia: r.competencia ?? '', indiceSnapshot: r.indiceSnapshot ?? '',
       base: r.base ?? 'total',
-      percentual: r.percentual != null ? String(r.percentual) : '', valorAnterior: r.valorAnterior != null ? String(r.valorAnterior) : '', valorNovo: r.valorNovo != null ? String(r.valorNovo) : '',
-      parcelaAnterior: r.parcelaAnterior != null ? String(r.parcelaAnterior) : '', parcelaNova: r.parcelaNova != null ? String(r.parcelaNova) : '', parcelasReajustadas: r.parcelasReajustadas != null ? String(r.parcelasReajustadas) : '',
+      percentual: r.percentual != null ? String(r.percentual) : '', valorAnterior: dinStr(r.valorAnterior), valorNovo: dinStr(r.valorNovo),
+      parcelaAnterior: dinStr(r.parcelaAnterior), parcelaNova: dinStr(r.parcelaNova), parcelasReajustadas: r.parcelasReajustadas != null ? String(r.parcelasReajustadas) : '',
       dataAplicacao: r.dataAplicacao ?? '', observacao: r.observacao ?? '', user: r.user ?? '', createdAt: r.createdAt ?? '',
     })),
   }
@@ -175,24 +180,24 @@ export function contractToPayload(v: ContractFormValues, extra: Record<string, u
     renovacaoMeses: renovar ? intOrNull(v.renovacaoMeses) : undefined,
     renovacaoDias:  renovar ? intOrNull(v.renovacaoDias)  : undefined,
     dataAssinatura: v.dataAssinatura || undefined, moeda: v.moeda,
-    valorTotal: parseFloat(v.valorTotal) || 0, valorParcela: parseFloat(v.valorParcela) || 0,
+    valorTotal: textoDinheiro(v.valorTotal), valorParcela: textoDinheiro(v.valorParcela),
     qtdParcelas: v.prazoIndeterminado ? undefined : intOrNull(v.qtdParcelas),
     condicaoPagamento: v.condicaoPagamento || undefined, formaPagamento: v.formaPagamento || undefined, complementoValor: v.complementoValor || undefined,
     reajustes: v.reajustes, documentos: v.documentos,
     pagamentos:   pagamentos.map(l => ({
       id: l.id, vencimento: l.vencimento, data: l.data,
-      valorPrevisto: parseFloat(l.valorPrevisto) || 0,
+      valorPrevisto: textoDinheiro(l.valorPrevisto),
       /* `null` (e não 0) quando não há baixa: a AUSÊNCIA é o que significa "não pago" */
-      valorPago: l.valorPago === '' || l.valorPago == null ? null : parseFloat(l.valorPago) || 0,
+      valorPago: l.valorPago === '' || l.valorPago == null ? null : textoDinheiro(l.valorPago),
       forma: l.forma, documento: l.documento, observacao: l.observacao, reajustavel: l.reajustavel !== false,
       /* '' vira undefined: parcela sem comprovante não carrega chave vazia no JSON */
       comprovante_nome: l.comprovante_nome || undefined, comprovante_key: l.comprovante_key || undefined,
     })),
     recebimentos: recebimentos.map(l => ({
       id: l.id, vencimento: l.vencimento, data: l.data,
-      valorPrevisto: parseFloat(l.valorPrevisto) || 0,
+      valorPrevisto: textoDinheiro(l.valorPrevisto),
       /* `null` (e não 0) quando não há baixa: a AUSÊNCIA é o que significa "não pago" */
-      valorPago: l.valorPago === '' || l.valorPago == null ? null : parseFloat(l.valorPago) || 0,
+      valorPago: l.valorPago === '' || l.valorPago == null ? null : textoDinheiro(l.valorPago),
       forma: l.forma, documento: l.documento, observacao: l.observacao, reajustavel: l.reajustavel !== false,
       /* '' vira undefined: parcela sem comprovante não carrega chave vazia no JSON */
       comprovante_nome: l.comprovante_nome || undefined, comprovante_key: l.comprovante_key || undefined,
@@ -201,17 +206,17 @@ export function contractToPayload(v: ContractFormValues, extra: Record<string, u
       id: a.id, numero: a.numero, situacao: a.situacao || 'RASCUNHO', tipos: a.tipos, data: a.data, vigenciaInicio: a.vigenciaInicio, descricao: a.descricao,
       arquivo_nome: a.arquivo_nome, arquivo_key: a.arquivo_key,
       alteraTermino: a.alteraTermino, novoTermino: a.alteraTermino ? (a.novoTermino || null) : null,
-      alteraValor:   a.alteraValor,   novoValor:   a.alteraValor ? (parseFloat(a.novoValor) || 0) : null, novaParcela: a.alteraValor && a.novaParcela ? (parseFloat(a.novaParcela) || 0) : null,
+      alteraValor:   a.alteraValor,   novoValor:   a.alteraValor ? textoDinheiro(a.novoValor) : null, novaParcela: a.alteraValor && a.novaParcela ? textoDinheiro(a.novaParcela) : null,
       novaCondicaoPagamento: a.alteraValor ? (a.novaCondicaoPagamento || null) : null, novoComplemento: a.alteraValor ? (a.novoComplemento || null) : null,
       alteraObjeto:  a.alteraObjeto,  novoObjeto:  a.alteraObjeto ? a.novoObjeto : [], novoTitulo: a.alteraObjeto ? (a.novoTitulo || null) : null, novaDescricao: a.alteraObjeto ? (a.novaDescricao || null) : null,
       alteraPartes:  a.alteraPartes,  cessoes:     a.alteraPartes ? a.cessoes.map(c => ({ id: c.id, parteId: c.parteId, ref_tipo: c.ref_tipo, ref_id: c.ref_id, nome: c.nome, documento: c.documento })) : [],
     })),
     partes: v.partes.map(p => ({ id: p.id, papel: p.papel, ref_tipo: p.ref_tipo, ref_id: p.ref_id, nome: p.nome, documento: p.documento })),
-    renovacoes: v.renovacoes.map(r => ({ id: r.id, data: r.data, terminoAnterior: r.terminoAnterior, novoTermino: r.novoTermino, automatica: r.automatica, valorPeriodo: parseFloat(r.valorPeriodo) || 0 })),
+    renovacoes: v.renovacoes.map(r => ({ id: r.id, data: r.data, terminoAnterior: r.terminoAnterior, novoTermino: r.novoTermino, automatica: r.automatica, valorPeriodo: textoDinheiro(r.valorPeriodo) })),
     reajustesRealizados: (v.reajustesRealizados ?? []).map(r => ({
       id: r.id, reajusteId: r.reajusteId, competencia: r.competencia, indiceSnapshot: r.indiceSnapshot, base: r.base || 'total',
-      percentual: parseFloat(r.percentual) || 0, valorAnterior: parseFloat(r.valorAnterior) || 0, valorNovo: parseFloat(r.valorNovo) || 0,
-      parcelaAnterior: parseFloat(r.parcelaAnterior) || 0, parcelaNova: parseFloat(r.parcelaNova) || 0, parcelasReajustadas: parseInt(r.parcelasReajustadas, 10) || 0,
+      percentual: parseFloat(r.percentual) || 0, valorAnterior: textoDinheiro(r.valorAnterior), valorNovo: textoDinheiro(r.valorNovo),
+      parcelaAnterior: textoDinheiro(r.parcelaAnterior), parcelaNova: textoDinheiro(r.parcelaNova), parcelasReajustadas: parseInt(r.parcelasReajustadas, 10) || 0,
       dataAplicacao: r.dataAplicacao, observacao: r.observacao, user: r.user, createdAt: r.createdAt,
     })),
     ...extra,

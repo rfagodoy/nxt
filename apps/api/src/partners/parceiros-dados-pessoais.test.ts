@@ -35,7 +35,7 @@ function montar(pode: boolean) {
   const conferencia = { conferir: vi.fn(async () => undefined), registro: vi.fn(async () => ({ categoria: 'PF_BR' })) }
   const screens = { putValues: vi.fn() }
   const permissao = { podeVer: vi.fn(async () => pode) }
-  const ctrl = new PartnersController(service as never, conferencia as never, screens as never, permissao as never)
+  const ctrl = new PartnersController(service as never, screens as never, permissao as never)
   return { ctrl, service, conferencia, permissao }
 }
 
@@ -74,12 +74,12 @@ describe('PartnersController — saídas com dados pessoais', () => {
   })
 
   it('sem permissão: a gravação não leva os dados pessoais e a resposta vem mascarada', async () => {
-    const { ctrl, service, conferencia } = montar(false)
+    const { ctrl, service } = montar(false)
     const dto = { razaoSocial: 'Novo', categoria: 'PF_BR', documento: OCULTO, rg: OCULTO, contatos: [{ email: OCULTO }] }
     const r = await ctrl.update('p1', dto as never, 'o1', comum, {}) as Record<string, unknown>
     const enviado = (service.update.mock.calls[0] as unknown[])[1] as Record<string, unknown>
     expect(enviado).toEqual({ razaoSocial: 'Novo', categoria: 'PF_BR' })
-    expect((conferencia.conferir.mock.calls[0] as unknown as [{ depois: unknown }])[0].depois).toEqual({ razaoSocial: 'Novo', categoria: 'PF_BR' })
+    // a conferência da tela agora roda no service (S-22), sobre o mesmo pedido já sem dados pessoais
     expect(r.documento).toBe(OCULTO)
   })
 

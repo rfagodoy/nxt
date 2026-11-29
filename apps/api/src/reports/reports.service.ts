@@ -59,7 +59,7 @@ export class ReportsService {
     }
 
     const brutos = await this.prisma.contract.findMany({
-      where: { organizationId },
+      where: { organizationId, arquivadoEm: null }, /* arquivado (L-04) fica de fora */
       select: {
         id: true, numero: true, titulo: true, tipo: true, natureza: true, situacao: true,
         inicioVigencia: true, terminoVigencia: true, prazoIndeterminado: true,
@@ -122,8 +122,8 @@ export class ReportsService {
   /** Valores existentes hoje, para montar os filtros da tela sem chutar opção. */
   async opcoes(organizationId: string) {
     const [contratos, parceiros, nomesDosTipos] = await Promise.all([
-      this.prisma.contract.findMany({ where: { organizationId }, select: { tipo: true, natureza: true } }),
-      this.prisma.partner.findMany({ where: { organizationId }, select: { id: true, razaoSocial: true }, orderBy: { razaoSocial: 'asc' } }),
+      this.prisma.contract.findMany({ where: { organizationId, arquivadoEm: null }, select: { tipo: true, natureza: true } }),
+      this.prisma.partner.findMany({ where: { organizationId, arquivadoEm: null }, select: { id: true, razaoSocial: true }, orderBy: { razaoSocial: 'asc' } }),
       this.tabela(organizationId, CHAVE_TIPOS),
     ])
     const tipos = [...new Set(contratos.map((c) => (c.tipo ? (nomesDosTipos.get(c.tipo) ?? c.tipo) : '')).filter((t): t is string => !!t))].sort((a, b) => a.localeCompare(b, 'pt-BR'))

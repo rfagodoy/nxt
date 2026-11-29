@@ -27,6 +27,7 @@ import { useDensidade, DENS_CEL, DENS_CAB, DENS_TABELA } from '@/lib/densidade'
 import { Indicadores } from '@/components/list/indicadores'
 import { useFiltroColuna, BotaoFiltroColuna, LinhaFiltroColuna } from '@/components/list/filtro-coluna'
 import { buscarTodasAsPaginas, TETO_DA_PAGINA } from '@/lib/buscar-todas-as-paginas'
+import { MostrarArquivados } from '@/components/list/mostrar-arquivados'
 
 
 
@@ -189,6 +190,8 @@ export default function ContratosPage() {
   const [logic,        setLogic]        = useState<'AND' | 'OR'>('AND')
   const [filters,      setFilters]      = useState<FilterRow[]>([])
   const [page,         setPage]         = useState(1)
+  /* arquivado (L-04) fica fora da lista até pedirem */
+  const [mostrarArquivados, setMostrarArquivados] = useState(false)
   const [pageSize,     setPageSize]     = useState(25)
   const [showFields,   setShowFields]   = useState(false)
   const [situacaoFiltro, setSituacaoFiltro] = useState<string | null>(null)
@@ -203,6 +206,7 @@ export default function ContratosPage() {
       const res = await apiFetch(`/api/contracts/query`, {
         method: 'POST',
         body: JSON.stringify({
+          mostrarArquivados,
           page,
           pageSize,
           search:  debouncedSearch || undefined,
@@ -223,7 +227,7 @@ export default function ContratosPage() {
         setErroCarga(false)
       } else setErroCarga(true)
     } catch { if (reqId === reqIdRef.current) setErroCarga(true) }
-  }, [page, pageSize, debouncedSearch, sort, filters, logic, situacaoFiltro, columnFilters])
+  }, [mostrarArquivados, page, pageSize, debouncedSearch, sort, filters, logic, situacaoFiltro, columnFilters])
   useEffect(() => { void queryServer() }, [queryServer])
 
   /* ── área de trabalho global (abas no shell, sobrevivem à navegação) ── */
@@ -279,6 +283,7 @@ export default function ContratosPage() {
         const res = await apiFetch(`/api/contracts/query`, {
           method: 'POST',
           body: JSON.stringify({
+            mostrarArquivados,
             page,
             pageSize,
             search:  debouncedSearch || undefined,
@@ -449,6 +454,7 @@ export default function ContratosPage() {
         }
         filteredCount={totalFiltered} totalCount={totalAll}
       />
+      <MostrarArquivados ligado={mostrarArquivados} onChange={(v) => { setMostrarArquivados(v); setPage(1) }} />
 
       {/* tabela */}
       <div className="rounded-xl border bg-card shadow-sm flex-1 min-h-0 flex flex-col overflow-clip">

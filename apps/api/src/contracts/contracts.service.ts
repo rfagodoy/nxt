@@ -1,11 +1,13 @@
-import { Injectable, Logger, NotFoundException, BadRequestException, ServiceUnavailableException } from '@nestjs/common'
+import { Injectable, Logger, NotFoundException, Optional, BadRequestException, ServiceUnavailableException } from '@nestjs/common'
 import {
-  aditivoAtivo, parcelaVigente, terminoVigente, valorVigente,
+  aditivoAtivo, parcelaVigente, terminoVigente, valorVigente, num,
   lancPago, lancPrevisto, lancRealizado, lancDesvio,
   type CoreAditivo, type CoreContract,
   CONTRACT_NUMBERING_KEY, formatNumero, type NumberingCfg,
 } from '@nxt/contracts-core'
 import { PrismaService } from '../prisma.service'
+import { ConferenciaTelaService, type OrigemDaGravacao } from '../screens/conferencia-tela.service'
+import type { CurrentUserData } from '../auth/current-user.decorator'
 import { StorageService } from '../files/storage.service'
 import { collectAttachmentKeys } from '../files/attachment-keys'
 import { CreateContractDto } from './dto/create-contract.dto'
@@ -14,6 +16,13 @@ import { QueryContractsDto } from './dto/query-contracts.dto'
 import {
   applyQuery, cabeNaLeituraLeve, computeStats, linhaLeve, SELECT_DA_LEITURA_LEVE, tamanhoDaPagina, type ListRow,
 } from './list-query'
+import { dinheiroParaGravar } from './dinheiro-do-contrato'
+import { semDuplicado } from '../database/duplicado'
+import { conflitoDeEdicao, mesmaVersao, versaoDoPedido } from '../database/edicao-simultanea'
+import {
+  conferirNaoArquivado, dadosDeArquivar, dadosDeRestaurar, exigir, motivoParaNaoArquivar, motivoParaNaoRestaurar,
+  mudancasDoArquivamento, filtroDeArquivados, type Autor as AutorDoArquivamento,
+} from '../database/arquivamento'
 import type { CustomFieldMeta } from '../partners/custom-field-query'
 
 /* Numeração automática de contratos (Parâmetros gerais): config em AppSetting (org-level,
@@ -23,7 +32,8 @@ type ContractRecord = {
   id: string; numero: string; titulo: string; tipo: string
   situacao: string; inicioVigencia: string | null; terminoVigencia: string | null
   maoDeObra?: boolean | null; maoDeObraLocal?: string | null
-  dataAssinatura: string | null; moeda: string; valorTotal: number; valorParcela: number | null
+  arquivadoEm?: Date | null
+  dataAssinatura: string | null; moeda: string; valorTotal: unknown; valorParcela: unknown
   condicaoPagamento: string | null
   objeto: unknown
   partes: unknown
@@ -38,20 +48,21 @@ function toRow(c: ContractRecord) {
   const ctd = findP(/contratad/i)
   return {
     id:                 c.id,
+    arquivado:          !!c.arquivadoEm,
     numero:             c.numero,
     titulo:             c.titulo,
     tipo:               c.tipo,
     parte_principal:    p0.nome ?? '',
     inicio:             c.inicioVigencia ?? '',
     termino:            c.terminoVigencia ?? null,
-    valor_total:        c.valorTotal ?? 0,
+    valor_total:        num(c.valorTotal as never),
     situacao:           c.situacao,
     documento:          p0.documento ?? '',
     papel:              p0.papel ?? '',
     data_assinatura:    c.dataAssinatura ?? '',
     mao_de_obra:        c.maoDeObra == null ? '' : (c.maoDeObra ? 'Sim' : 'Não'),
     moeda:              c.moeda ?? '',
-    valor_parcela:      c.valorParcela ?? 0,
+    valor_parcela:      num(c.valorParcela as never),
     condicao_pagamento: c.condicaoPagamento ?? '',
     objeto:             (c.objeto as string[]) ?? [],
     contratante_nome:   ctn?.nome ?? '',
@@ -67,7 +78,7 @@ function toRow(c: ContractRecord) {
    Mesmo formato do PartnerAuditLog: [{ field, label, before, after }]. */
 type AuditChange = { field: string; label: string; before: string; after: string }
 type CRec = Record<string, unknown>
-type Maps = { tipo: Map<string, string>; condicao: Map<string, string>; objeto: Map<string, string>; papel: Map<string, string>; forma: Map<string, string> }
+export type Maps = { tipo: Map<string, string>; condicao: Map<string, string>; objeto: Map<string, string>; papel: Map<string, string>; forma: Map<string, string> }
 
 const aVal = (x: unknown): string => (x == null ? '' : String(x))
 const aArr = (x: unknown): CRec[] => (Array.isArray(x) ? (x as CRec[]) : [])
@@ -221,6 +232,12 @@ function diffContract(o: CRec, n: CRec, maps: Maps): AuditChange[] {
   return ch
 }
 
+/** Trilha da CRIAÇÃO (L-04): o "depois" de cada campo preenchido, no mesmo formato da
+ *  alteração — o diff a partir do contrato vazio. Antes, a criação registrava só a situação. */
+export function mudancasDaCriacao(criado: CRec, maps: Maps): AuditChange[] {
+  return diffContract({}, criado, maps)
+}
+
 /* Classifica UMA mudança no seu evento: a transição de situação é ATIVADO/EM_REVISAO/...
    (só ela); aditivo/lançamento/documento têm seus eventos; o resto é ATUALIZAÇÃO.
    Assim, alterar campos + ativar num mesmo salvar gera logs SEPARADOS. */
@@ -240,10 +257,34 @@ function classifyChange(c: AuditChange, novaSituacao: string): string {
 }
 const isTransitionEvent = (ev: string) => ['ATIVADO', 'EM_REVISAO', 'ENCERRADO', 'RESCINDIDO'].includes(ev)
 
+
+/** De onde vem a gravação (S-22). Ausente = sistema (importação, conector do workflow):
+ *  valem os obrigatórios da tela padrão, não as travas. */
+export interface ConferenciaDaGravacao {
+  actor: CurrentUserData
+  origem: OrigemDaGravacao
+  customDepois?: Record<string, string>
+}
+const ATOR_DO_SISTEMA: CurrentUserData = { sub: '', name: 'Sistema', roles: [] } as unknown as CurrentUserData
+
 @Injectable()
 export class ContractsService {
   private readonly logger = new Logger('ContractsService')
-  constructor(private readonly prisma: PrismaService, private readonly storage: StorageService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storage: StorageService,
+    /* opcional só para os testes de unidade; no Nest sempre vem (ScreensModule) */
+    @Optional() private readonly conferencia?: ConferenciaTelaService,
+  ) {}
+
+  /** Regras da tela antes de gravar (S-22) — da tela que vale, ou do sistema. */
+  private conferir(organizationId: string, entidadeId: string | null, antes: Record<string, unknown> | null, depois: Record<string, unknown>, c?: ConferenciaDaGravacao) {
+    return this.conferencia?.conferir({
+      organizationId, subject: 'CONTRATO', entidadeId, antes, depois,
+      actor: c?.actor ?? ATOR_DO_SISTEMA, origem: c?.origem ?? {}, customDepois: c?.customDepois,
+      modo: c ? 'tela' : 'sistema',
+    })
+  }
 
   /* Resolve nome/documento das partes "ao vivo" a partir da entidade referenciada
      (parceiro/empresa/unidade) pelo ref_id — assim o contrato sempre reflete os
@@ -275,23 +316,30 @@ export class ContractsService {
     }
   }
 
-  async create(dto: CreateContractDto, organizationId: string, actor?: string, actorId?: string) {
+  async create(dto: CreateContractDto, organizationId: string, actor?: string, actorId?: string, conferencia?: ConferenciaDaGravacao) {
     /* `user` do payload é DESCARTADO (só serve para não vazar como coluna): o autor da
        auditoria vem do token autenticado (`actor`/`actorId`), que o cliente não consegue forjar.
        `user` é o snapshot do nome; `userId` resolve o nome ATUAL na leitura (renome reflete). */
     const { user: _clientUser, ...data } = dto
+    await this.conferir(organizationId, null, null, data as Record<string, unknown>, conferencia)
     const numero = await this.resolveNumero(organizationId, (data as { numero?: string }).numero)
-    const created = await this.prisma.contract.create({ data: { ...data, numero, organizationId } as never })
-    await this.prisma.contractAuditLog.create({
-      data: {
-        contractId: created.id,
-        user:       actor ?? 'Usuário do sistema',
-        userId:     actorId ?? null,
-        event:      'CRIADO',
-        changes:    [{ field: 'situacao', label: 'Situação', before: '—', after: SIT_LABEL[created.situacao] ?? created.situacao }] as never,
-      },
+    const maps = await this.loadMaps(organizationId)
+    /* contrato + trilha na MESMA transação (B-10/L-05): se a trilha falhar, o contrato não
+       nasce. A trilha da criação traz o "depois" de cada campo preenchido (L-04) — o mesmo
+       diff da alteração, partindo do vazio. */
+    return this.prisma.$transaction(async (tx) => {
+      const created = await semDuplicado(() => tx.contract.create({ data: { ...dinheiroParaGravar(data), numero, organizationId } as never }), numero)
+      await tx.contractAuditLog.create({
+        data: {
+          contractId: created.id,
+          user:       actor ?? 'Usuário do sistema',
+          userId:     actorId ?? null,
+          event:      'CRIADO',
+          changes:    mudancasDaCriacao(created as CRec, maps) as never,
+        },
+      })
+      return created
     })
-    return created
   }
 
   /** Resolve o número do contrato: no modo AUTO gera pela config e incrementa o contador;
@@ -376,10 +424,15 @@ export class ContractsService {
   }
 
   /** Linhas da org já DERIVADAS (aditivos aplicados, partes/rótulos ao vivo) — base do
-   *  findAll e da consulta paginada. Com `ids`, deriva só esses (a página da listagem). */
-  private async loadDerivedRows(organizationId: string, ids?: string[]): Promise<ListRow[]> {
+   *  findAll e da consulta paginada. Com `ids`, deriva só esses (a página da listagem).
+   *  Arquivados ficam de fora, a menos que a tela peça "Mostrar arquivados" (L-04). */
+  private async loadDerivedRows(
+    organizationId: string,
+    opcoes: { ids?: string[]; mostrarArquivados?: boolean } = {},
+  ): Promise<ListRow[]> {
+    const onde = this.ondeDaListagem(organizationId, opcoes.mostrarArquivados)
     const data = await this.prisma.contract.findMany({
-      where:   ids ? { ...this.ondeDaListagem(organizationId), id: { in: ids } } : this.ondeDaListagem(organizationId),
+      where:   opcoes.ids ? { ...onde, id: { in: opcoes.ids } } : onde,
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     })
     for (const c of data as Array<Record<string, unknown>>) this.applyAditivos(c)
@@ -402,8 +455,8 @@ export class ContractsService {
   }
 
   /** Quais contratos entram na listagem (um lugar só, para os dois caminhos da consulta). */
-  private ondeDaListagem(organizationId: string) {
-    return { organizationId }
+  private ondeDaListagem(organizationId: string, mostrarArquivados?: boolean) {
+    return { organizationId, ...filtroDeArquivados(mostrarArquivados) } // L-04: "Mostrar arquivados"
   }
 
   /** Campos personalizados de CONTRATO: CHAVE do campo → tipo/opções (rótulos).
@@ -437,7 +490,7 @@ export class ContractsService {
 
     if (cabeNaLeituraLeve(dto)) {
       const leves = (await this.prisma.contract.findMany({
-        where:   this.ondeDaListagem(organizationId),
+        where:   this.ondeDaListagem(organizationId, dto.mostrarArquivados),
         select:  SELECT_DA_LEITURA_LEVE,
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       })).map((c) => linhaLeve(c as Parameters<typeof linhaLeve>[0]))
@@ -449,7 +502,7 @@ export class ContractsService {
       const idsDaPagina = filtered.slice(inicio, inicio + pageSize).map((r) => r.id)
       const [completas, valores] = idsDaPagina.length
         ? await Promise.all([
-            this.loadDerivedRows(organizationId, idsDaPagina),
+            this.loadDerivedRows(organizationId, { ids: idsDaPagina, mostrarArquivados: dto.mostrarArquivados }),
             this.prisma.screenFieldValue.findMany({
               where:  { organizationId, subjectType: 'CONTRACT', subjectId: { in: idsDaPagina } },
               select: { subjectId: true, fieldId: true, value: true },
@@ -464,7 +517,7 @@ export class ContractsService {
     }
 
     const [rows, customMeta, valores] = await Promise.all([
-      this.loadDerivedRows(organizationId),
+      this.loadDerivedRows(organizationId, { mostrarArquivados: dto.mostrarArquivados }),
       this.loadContractCustomFields(organizationId),
       this.prisma.screenFieldValue.findMany({
         where:  { organizationId, subjectType: 'CONTRACT' },
@@ -502,40 +555,60 @@ export class ContractsService {
     return contract
   }
 
-  async update(id: string, dto: UpdateContractDto, organizationId: string, actor?: string, actorId?: string) {
+  async update(id: string, dto: UpdateContractDto, organizationId: string, actor?: string, actorId?: string, conferencia?: ConferenciaDaGravacao) {
     /* busca o BRUTO (sem resolvePartesLive) para o diff comparar estado gravado vs novo */
     const old = await this.prisma.contract.findFirst({ where: { id, organizationId } })
     if (!old) throw new NotFoundException('Contrato não encontrado')
+    conferirNaoArquivado('contrato', old)
     /* `user` do payload é descartado — o autor vem do token (`actor`), não do cliente */
-    const { user: _clientUser, motivo, ...data } = dto
-    const updated = await this.prisma.contract.update({ where: { id }, data: data as never })
+    const { user: _clientUser, motivo, versao: versaoLida, ...data } = dto
+    /* edição simultânea (B-16): a tela diz qual versão leu; outra gravação no meio = 409 */
+    const versao = versaoDoPedido(versaoLida)
+    if (versao && !mesmaVersao(old.updatedAt, versao)) throw conflitoDeEdicao('contrato', await this.ultimaAlteracao(id))
+    await this.conferir(organizationId, id, old as Record<string, unknown>, data as Record<string, unknown>, conferencia)
+    const maps = await this.loadMaps(organizationId)
 
-    const changes = diffContract(old as CRec, updated as CRec, await this.loadMaps(organizationId))
-    if (changes.length) {
-      /* cada mudança vai pro SEU evento (situação → transição; campos → Atualização; etc.),
-         gerando um log por evento. O motivo acompanha só a transição de situação. */
-      const na = aVal(updated.situacao)
-      const byEvent = new Map<string, AuditChange[]>()
-      for (const c of changes) {
-        const ev = classifyChange(c, na)
-        const list = byEvent.get(ev) ?? []
-        list.push(c); byEvent.set(ev, list)
+    /* gravação + trilha na MESMA transação (B-10/L-05): se a trilha falhar, a alteração
+       volta junto — não existe mudança no contrato sem rastro. */
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const numero = (data as { numero?: string }).numero ?? old.numero
+      const salvo = versao
+        /* o UPDATE só casa se a versão ainda for a lida — duas gravações simultâneas não passam */
+        ? await semDuplicado(async () => {
+            const r = await tx.contract.updateMany({ where: { id, organizationId, updatedAt: versao }, data: dinheiroParaGravar(data) as never })
+            if (r.count !== 1) throw conflitoDeEdicao('contrato', await this.ultimaAlteracao(id, tx))
+            return (await tx.contract.findFirst({ where: { id } }))!
+          }, numero)
+        : await semDuplicado(() => tx.contract.update({ where: { id }, data: dinheiroParaGravar(data) as never }), numero)
+
+      const changes = diffContract(old as CRec, salvo as CRec, maps)
+      if (changes.length) {
+        /* cada mudança vai pro SEU evento (situação → transição; campos → Atualização; etc.),
+           gerando um log por evento. O motivo acompanha só a transição de situação. */
+        const na = aVal(salvo.situacao)
+        const byEvent = new Map<string, AuditChange[]>()
+        for (const c of changes) {
+          const ev = classifyChange(c, na)
+          const list = byEvent.get(ev) ?? []
+          list.push(c); byEvent.set(ev, list)
+        }
+        /* não-transições primeiro; a transição por último (createdAt maior → topo do histórico) */
+        const order = [...byEvent.keys()].sort((a, b) => Number(isTransitionEvent(a)) - Number(isTransitionEvent(b)))
+        for (const ev of order) {
+          await tx.contractAuditLog.create({
+            data: {
+              contractId: id,
+              user:       actor ?? 'Usuário do sistema',
+              userId:     actorId ?? null,
+              event:      ev,
+              motivo:     isTransitionEvent(ev) && motivo?.trim() ? motivo.trim() : null,
+              changes:    byEvent.get(ev) as never,
+            },
+          })
+        }
       }
-      /* não-transições primeiro; a transição por último (createdAt maior → topo do histórico) */
-      const order = [...byEvent.keys()].sort((a, b) => Number(isTransitionEvent(a)) - Number(isTransitionEvent(b)))
-      for (const ev of order) {
-        await this.prisma.contractAuditLog.create({
-          data: {
-            contractId: id,
-            user:       actor ?? 'Usuário do sistema',
-            userId:     actorId ?? null,
-            event:      ev,
-            motivo:     isTransitionEvent(ev) && motivo?.trim() ? motivo.trim() : null,
-            changes:    byEvent.get(ev) as never,
-          },
-        })
-      }
-    }
+      return salvo
+    })
 
     /* FRENTE 1 — apagar no salvar: as keys que estavam no contrato e sumiram nesta atualização
        (anexo removido ou substituído na UI) viram lixo no storage no instante do salvar. Apaga
@@ -551,6 +624,11 @@ export class ContractsService {
     }
 
     return updated
+  }
+
+  /** Quem alterou por último (para a frase do 409 da edição simultânea). */
+  private async ultimaAlteracao(contractId: string, db: Pick<PrismaService, 'contractAuditLog'> = this.prisma) {
+    return db.contractAuditLog.findFirst({ where: { contractId }, orderBy: { createdAt: 'desc' }, select: { user: true, createdAt: true } })
   }
 
   async getAuditLogs(contractId: string, organizationId: string) {
@@ -574,22 +652,45 @@ export class ContractsService {
     return [...collectAttachmentKeys(c)]
   }
 
-  /** Exclui o contrato E os seus anexos. O storage não tem integridade referencial: se o
-   *  registro some sem que os arquivos sumam, ninguém mais sabe que eles existiram nem a
-   *  quem pertenciam. Os arquivos vão primeiro só na intenção — a falha ao apagar um deles
-   *  não impede a exclusão do contrato (o arquivo vira órfão, o inverso seria um contrato
-   *  imortal por causa de um PDF travado). */
-  async remove(id: string, organizationId: string) {
-    const contrato = await this.findOne(id, organizationId) as unknown as Record<string, unknown>
-    const keys = this.anexosDo(contrato)
+  /** Arquiva o contrato (L-04): sai das listas, dos avisos e da rotina automática, mas nada
+   *  é apagado — nem o registro, nem a trilha, nem os anexos. A marca e a trilha vão na
+   *  mesma transação. O `updateMany` com `arquivadoEm: null` resolve a corrida de dois
+   *  arquivamentos simultâneos: só um conta. */
+  async arquivar(id: string, organizationId: string, autor: AutorDoArquivamento, motivo?: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const atual = await tx.contract.findFirst({ where: { id, organizationId }, select: { arquivadoEm: true, arquivadoPor: true } })
+      if (!atual) throw new NotFoundException('Contrato não encontrado')
+      exigir(motivoParaNaoArquivar('contrato', atual))
+      const agora = new Date()
+      const r = await tx.contract.updateMany({ where: { id, organizationId, arquivadoEm: null }, data: dadosDeArquivar(autor, agora) })
+      if (r.count !== 1) exigir('Este contrato acabou de ser arquivado por outra pessoa.')
+      await tx.contractAuditLog.create({
+        data: {
+          contractId: id, user: autor.nome, userId: autor.id ?? null, event: 'ARQUIVADO',
+          motivo: motivo?.trim() || null,
+          changes: mudancasDoArquivamento('ARQUIVADO', atual, agora, autor) as never,
+        },
+      })
+      return tx.contract.findFirst({ where: { id } })
+    })
+  }
 
-    const deletado = await this.prisma.contract.delete({ where: { id } })
-
-    for (const key of keys) {
-      try { await this.storage.delete(key) }
-      catch (e) { this.logger.warn(`anexo ${key} do contrato ${id} não pôde ser removido: ${String(e)}`) }
-    }
-    return deletado
+  /** Restaura um contrato arquivado (só admin, no controller). */
+  async restaurar(id: string, organizationId: string, autor: AutorDoArquivamento) {
+    return this.prisma.$transaction(async (tx) => {
+      const atual = await tx.contract.findFirst({ where: { id, organizationId }, select: { arquivadoEm: true, arquivadoPor: true } })
+      if (!atual) throw new NotFoundException('Contrato não encontrado')
+      exigir(motivoParaNaoRestaurar('contrato', atual))
+      const r = await tx.contract.updateMany({ where: { id, organizationId, arquivadoEm: { not: null } }, data: dadosDeRestaurar() })
+      if (r.count !== 1) exigir('Este contrato acabou de ser restaurado por outra pessoa.')
+      await tx.contractAuditLog.create({
+        data: {
+          contractId: id, user: autor.nome, userId: autor.id ?? null, event: 'RESTAURADO',
+          changes: mudancasDoArquivamento('RESTAURADO', atual, null, autor) as never,
+        },
+      })
+      return tx.contract.findFirst({ where: { id } })
+    })
   }
 
   /* Consulta a série mensal de um índice na API pública do Banco Central (SGS) e devolve

@@ -27,6 +27,9 @@ const EVENT_META: Record<string, { label: string; color: string; icon: LucideIco
   LANCAMENTO: { label: 'Lançamento financeiro', color: 'teal',    icon: Banknote },
   DOCUMENTO:  { label: 'Documento',             color: 'slate',   icon: Paperclip },
   RESPONSAVEL:{ label: 'Responsável',           color: 'blue',    icon: UserCog },
+  ARQUIVADO:  { label: 'Contrato arquivado',    color: 'gray',    icon: Lock },
+  RESTAURADO: { label: 'Contrato restaurado',   color: 'teal',    icon: RotateCw },
+  IMPORTACAO_DESFEITA: { label: 'Importação desfeita', color: 'amber', icon: RotateCcw },
 }
 const FALLBACK = { label: 'Alteração', color: 'blue', icon: Pencil }
 const DOT_CLS: Record<string, string> = {

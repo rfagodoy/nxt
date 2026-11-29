@@ -1,11 +1,20 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common'
+import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common'
 import { PrismaService } from '../prisma.service'
+import { ConferenciaTelaService } from '../screens/conferencia-tela.service'
+import type { CurrentUserData } from '../auth/current-user.decorator'
+import type { ConferenciaDaGravacao } from '../contracts/contracts.service'
 import { CreatePartnerDto } from './dto/create-partner.dto'
 import { UpdatePartnerDto } from './dto/update-partner.dto'
 import { QueryPartnersDto } from './dto/query-partners.dto'
 import { isDocumentoValido } from '@nxt/contracts-core'
 import { compararValoresDaLista, ordemDaLista } from './ordem-da-lista'
 import { tamanhoDaPagina } from '../contracts/list-query'
+import { semDuplicado } from '../database/duplicado'
+import { conflitoDeEdicao, mesmaVersao, versaoDoPedido } from '../database/edicao-simultanea'
+import {
+  conferirNaoArquivado, dadosDeArquivar, dadosDeRestaurar, exigir, motivoParaNaoArquivar, motivoParaNaoRestaurar,
+  mudancasDoArquivamento, filtroDeArquivados, type Autor as AutorDoArquivamento,
+} from '../database/arquivamento'
 import {
   type CustomFieldMeta, isNegateOp, customValueWhere, displayCustomValue, customSearchOr,
 } from './custom-field-query'
@@ -143,6 +152,11 @@ function diffPartner(oldP: PartnerLike, newP: PartnerLike, cnaeLabel: (code: str
   return changes
 }
 
+/** Trilha da CRIAÇÃO (L-04): o "depois" de cada campo preenchido, no mesmo formato da alteração. */
+export function mudancasDaCriacaoDoParceiro(criado: PartnerLike, cnaeLabel: (code: string) => string = (c) => c): AuditChange[] {
+  return diffPartner({}, criado, cnaeLabel).map((c) => ({ ...c, before: c.before || '—' }))
+}
+
 function statusEvent(oldS: string, newS: string): string {
   if (oldS === newS) return 'ALTERADO'
   if (newS === 'ATIVO')            return oldS === 'INATIVO' ? 'REATIVADO' : 'ATIVADO'
@@ -161,6 +175,7 @@ const SORT_FIELD: Record<string, string> = {
 
 type PartnerSelectRow = {
   id: string; razaoSocial: string; categoria: string; status: string
+  arquivadoEm?: Date | null
   documento: string | null; nomeFantasia: string | null
   ie: string | null; im: string | null
   rg: string | null; orgaoExpedidor: string | null; dataNascimento: string | null
@@ -179,6 +194,7 @@ function toRow(p: PartnerSelectRow, res?: RowResolvers) {
   const b0 = ((p.bancos    as Array<Record<string,string>>) ?? [])[0] ?? {}
   const s0 = ((p.socios    as Array<Record<string,string>>) ?? [])[0] ?? {}
   return {
+    arquivado:     !!p.arquivadoEm,
     id:            p.id,
     nome:          p.razaoSocial,
     categoria:     CAT_LABEL[p.categoria] ?? p.categoria,
@@ -328,38 +344,72 @@ const PARTNER_SELECT = {
   documento: true, nomeFantasia: true, ie: true, im: true,
   rg: true, orgaoExpedidor: true, dataNascimento: true, paisOrigem: true,
   dataAbertura: true, naturezaJuridica: true, cnaePrincipal: true, cnaesSecundarios: true,
-  contatos: true, enderecos: true, bancos: true, socios: true,
+  contatos: true, enderecos: true, bancos: true, socios: true, arquivadoEm: true,
 } satisfies Record<string, true>
 
 @Injectable()
 export class PartnersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    /* opcional só para os testes de unidade; no Nest sempre vem (ScreensModule) */
+    @Optional() private readonly conferencia?: ConferenciaTelaService,
+  ) {}
 
-  async create(dto: CreatePartnerDto, organizationId: string, actor?: string, actorId?: string) {
+  /** Regras da tela antes de gravar (S-22) — da tela que vale, ou do sistema. */
+  private conferir(organizationId: string, entidadeId: string | null, antes: Record<string, unknown> | null, depois: Record<string, unknown>, c?: ConferenciaDaGravacao) {
+    return this.conferencia?.conferir({
+      organizationId, subject: 'FORNECEDOR', entidadeId, antes, depois,
+      actor: c?.actor ?? ({ sub: '', name: 'Sistema', roles: [] } as unknown as CurrentUserData), origem: c?.origem ?? {}, customDepois: c?.customDepois,
+      modo: c ? 'tela' : 'sistema',
+    })
+  }
+
+  async create(dto: CreatePartnerDto, organizationId: string, actor?: string, actorId?: string, conferencia?: ConferenciaDaGravacao) {
     if (!isDocumentoValido(dto.categoria, dto.documento ?? '')) {
       throw new BadRequestException('Documento (CPF/CNPJ) inválido')
     }
     /* `user` do payload é descartado — o autor vem do token (`actor`/`actorId`), não do cliente.
        `user` = snapshot do nome; `userId` resolve o nome ATUAL na leitura (renome reflete). */
     const { user: _clientUser, ...data } = dto
-    const created = await this.prisma.partner.create({
-      data: { ...data, organizationId } as never,
+    await this.conferir(organizationId, null, null, data as Record<string, unknown>, conferencia)
+    /* parceiro + trilha na MESMA transação (B-10/L-05); a trilha da criação traz o
+       "depois" de cada campo preenchido (L-04) — o mesmo diff da alteração, a partir do vazio */
+    return this.prisma.$transaction(async (tx) => {
+      const created = await semDuplicado(() => tx.partner.create({
+        data: { ...data, organizationId } as never,
+      }), data.documento)
+      const cnaeLabel = await this.rotuloDeCnae(tx, [created as PartnerLike])
+      await tx.partnerAuditLog.create({
+        data: {
+          partnerId: created.id,
+          user:      actor ?? 'Usuário do sistema',
+          userId:    actorId ?? null,
+          event:     created.status === 'ATIVO' ? 'ATIVADO' : 'EM_CADASTRAMENTO',
+          changes:   mudancasDaCriacaoDoParceiro(created as PartnerLike, cnaeLabel) as never,
+        },
+      })
+      return created
     })
-    await this.prisma.partnerAuditLog.create({
-      data: {
-        partnerId: created.id,
-        user:      actor ?? 'Usuário do sistema',
-        userId:    actorId ?? null,
-        event:     created.status === 'ATIVO' ? 'ATIVADO' : 'EM_CADASTRAMENTO',
-        changes:   [{ field: 'status', label: 'Situação', before: '—', after: STATUS_LABEL[created.status] ?? created.status }] as never,
-      },
-    })
-    return created
+  }
+
+  /** "código — descrição" dos CNAEs dos registros (principal + secundários), para o histórico. */
+  private async rotuloDeCnae(db: Pick<PrismaService, 'cnae'>, registros: PartnerLike[]): Promise<(c: string) => string> {
+    const cnaeCodes = new Set<string>()
+    for (const p of registros) {
+      if (p.cnaePrincipal) cnaeCodes.add(String(p.cnaePrincipal))
+      for (const c of (p.cnaesSecundarios as string[] | undefined) ?? []) cnaeCodes.add(String(c))
+    }
+    let cnaeMap = new Map<string, string>()
+    if (cnaeCodes.size) {
+      const rows = await db.cnae.findMany({ where: { code: { in: [...cnaeCodes] } } })
+      cnaeMap = new Map(rows.map((r) => [r.code, r.descricao]))
+    }
+    return (c: string) => { const d = cnaeMap.get(c); return d ? `${c} — ${d}` : c }
   }
 
   findAll(organizationId: string) {
     return this.prisma.partner.findMany({
-      where: { organizationId },
+      where: { organizationId, ...filtroDeArquivados(false) }, // arquivado (L-04) some das buscas
       orderBy: { createdAt: 'desc' },
     })
   }
@@ -370,8 +420,9 @@ export class PartnersService {
     return partner
   }
 
-  async update(id: string, dto: UpdatePartnerDto, organizationId: string, actor?: string, actorId?: string) {
+  async update(id: string, dto: UpdatePartnerDto, organizationId: string, actor?: string, actorId?: string, conferencia?: ConferenciaDaGravacao) {
     const old = await this.findOne(id, organizationId)
+    conferirNaoArquivado('parceiro', old)
     // valida o documento efetivo (o que vier no payload, senão o já gravado)
     const cat = (dto.categoria ?? (old as { categoria?: string }).categoria) ?? ''
     const doc = (dto.documento ?? (old as { documento?: string }).documento) ?? ''
@@ -379,50 +430,58 @@ export class PartnersService {
       throw new BadRequestException('Documento (CPF/CNPJ) inválido')
     }
     /* `user` do payload é descartado — o autor vem do token (`actor`), não do cliente */
-    const { user: _clientUser, motivo, ...data } = dto
-    const updated = await this.prisma.partner.update({ where: { id }, data: data as never })
+    const { user: _clientUser, motivo, versao: versaoLida, ...data } = dto
+    /* edição simultânea (B-16): a tela diz qual versão leu; outra gravação no meio = 409 */
+    const versao = versaoDoPedido(versaoLida)
+    if (versao && !mesmaVersao((old as { updatedAt: Date }).updatedAt, versao)) throw conflitoDeEdicao('parceiro', await this.ultimaAlteracao(id))
+    await this.conferir(organizationId, id, old as Record<string, unknown>, data as Record<string, unknown>, conferencia)
+    /* gravação + trilha na MESMA transação (B-10/L-05): sem rastro, nada muda */
+    return this.prisma.$transaction(async (tx) => {
+      const updated = versao
+        ? await semDuplicado(async () => {
+            const r = await tx.partner.updateMany({ where: { id, organizationId, updatedAt: versao }, data: data as never })
+            if (r.count !== 1) throw conflitoDeEdicao('parceiro', await this.ultimaAlteracao(id, tx))
+            return (await tx.partner.findFirst({ where: { id } }))!
+          }, doc)
+        : await semDuplicado(() => tx.partner.update({ where: { id }, data: data as never }), doc)
 
-    /* resolvedor de CNAE (principal + secundários, antes e depois) → "código — descrição" no histórico */
-    const cnaeCodes = new Set<string>()
-    for (const p of [old, updated] as PartnerLike[]) {
-      if (p.cnaePrincipal) cnaeCodes.add(String(p.cnaePrincipal))
-      for (const c of (p.cnaesSecundarios as string[] | undefined) ?? []) cnaeCodes.add(String(c))
-    }
-    let cnaeMap = new Map<string, string>()
-    if (cnaeCodes.size) {
-      const rows = await this.prisma.cnae.findMany({ where: { code: { in: [...cnaeCodes] } } })
-      cnaeMap = new Map(rows.map((r) => [r.code, r.descricao]))
-    }
-    const cnaeLabel = (c: string) => { const d = cnaeMap.get(c); return d ? `${c} — ${d}` : c }
+      /* resolvedor de CNAE (principal + secundários, antes e depois) → "código — descrição" no histórico */
+      const cnaeLabel = await this.rotuloDeCnae(tx, [old, updated] as PartnerLike[])
 
-    const changes = diffPartner(old as PartnerLike, updated as PartnerLike, cnaeLabel)
-    if (changes.length) {
-      /* cada mudança vai pro SEU evento: a transição de status vira Ativado/Inativado/...
-         (só a mudança de situação) e os campos viram Atualização — logs separados. */
-      const transEvent = statusEvent(val(old.status), val(updated.status))
-      const byEvent = new Map<string, AuditChange[]>()
-      for (const c of changes) {
-        const ev = c.field === 'status' ? transEvent : 'ALTERADO'
-        const list = byEvent.get(ev) ?? []
-        list.push(c); byEvent.set(ev, list)
+      const changes = diffPartner(old as PartnerLike, updated as PartnerLike, cnaeLabel)
+      if (changes.length) {
+        /* cada mudança vai pro SEU evento: a transição de status vira Ativado/Inativado/...
+           (só a mudança de situação) e os campos viram Atualização — logs separados. */
+        const transEvent = statusEvent(val(old.status), val(updated.status))
+        const byEvent = new Map<string, AuditChange[]>()
+        for (const c of changes) {
+          const ev = c.field === 'status' ? transEvent : 'ALTERADO'
+          const list = byEvent.get(ev) ?? []
+          list.push(c); byEvent.set(ev, list)
+        }
+        const isTransition = (ev: string) => ev !== 'ALTERADO'
+        /* não-transição primeiro; a transição por último (createdAt maior → topo do histórico) */
+        const order = [...byEvent.keys()].sort((a, b) => Number(isTransition(a)) - Number(isTransition(b)))
+        for (const ev of order) {
+          await tx.partnerAuditLog.create({
+            data: {
+              partnerId: id,
+              user:      actor ?? 'Usuário do sistema',
+              userId:    actorId ?? null,
+              event:     ev,
+              motivo:    isTransition(ev) && motivo?.trim() ? motivo.trim() : null,
+              changes:   byEvent.get(ev) as never,
+            },
+          })
+        }
       }
-      const isTransition = (ev: string) => ev !== 'ALTERADO'
-      /* não-transição primeiro; a transição por último (createdAt maior → topo do histórico) */
-      const order = [...byEvent.keys()].sort((a, b) => Number(isTransition(a)) - Number(isTransition(b)))
-      for (const ev of order) {
-        await this.prisma.partnerAuditLog.create({
-          data: {
-            partnerId: id,
-            user:      actor ?? 'Usuário do sistema',
-            userId:    actorId ?? null,
-            event:     ev,
-            motivo:    isTransition(ev) && motivo?.trim() ? motivo.trim() : null,
-            changes:   byEvent.get(ev) as never,
-          },
-        })
-      }
-    }
-    return updated
+      return updated
+    })
+  }
+
+  /** Quem alterou por último (para a frase do 409 da edição simultânea). */
+  private async ultimaAlteracao(partnerId: string, db: Pick<PrismaService, 'partnerAuditLog'> = this.prisma) {
+    return db.partnerAuditLog.findFirst({ where: { partnerId }, orderBy: { createdAt: 'desc' }, select: { user: true, createdAt: true } })
   }
 
   async getAuditLogs(partnerId: string, organizationId: string) {
@@ -439,9 +498,44 @@ export class PartnersService {
     return logs.map(l => ({ ...l, user: (l.userId && nome.get(l.userId)) || l.user }))
   }
 
-  async remove(id: string, organizationId: string) {
-    await this.findOne(id, organizationId)
-    return this.prisma.partner.delete({ where: { id } })
+  /** Arquiva o parceiro (L-04): sai das listas e das buscas, nada é apagado. Contratos que o
+   *  citam continuam mostrando o nome (o vínculo é por id). Marca e trilha na mesma transação;
+   *  o `updateMany` com `arquivadoEm: null` resolve dois arquivamentos simultâneos. */
+  async arquivar(id: string, organizationId: string, autor: AutorDoArquivamento, motivo?: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const atual = await tx.partner.findFirst({ where: { id, organizationId }, select: { arquivadoEm: true, arquivadoPor: true } })
+      if (!atual) throw new NotFoundException('Parceiro não encontrado')
+      exigir(motivoParaNaoArquivar('parceiro', atual))
+      const agora = new Date()
+      const r = await tx.partner.updateMany({ where: { id, organizationId, arquivadoEm: null }, data: dadosDeArquivar(autor, agora) })
+      if (r.count !== 1) exigir('Este parceiro acabou de ser arquivado por outra pessoa.')
+      await tx.partnerAuditLog.create({
+        data: {
+          partnerId: id, user: autor.nome, userId: autor.id ?? null, event: 'ARQUIVADO',
+          motivo: motivo?.trim() || null,
+          changes: mudancasDoArquivamento('ARQUIVADO', atual, agora, autor) as never,
+        },
+      })
+      return tx.partner.findFirst({ where: { id } })
+    })
+  }
+
+  /** Restaura um parceiro arquivado (só admin, no controller). */
+  async restaurar(id: string, organizationId: string, autor: AutorDoArquivamento) {
+    return this.prisma.$transaction(async (tx) => {
+      const atual = await tx.partner.findFirst({ where: { id, organizationId }, select: { arquivadoEm: true, arquivadoPor: true } })
+      if (!atual) throw new NotFoundException('Parceiro não encontrado')
+      exigir(motivoParaNaoRestaurar('parceiro', atual))
+      const r = await tx.partner.updateMany({ where: { id, organizationId, arquivadoEm: { not: null } }, data: dadosDeRestaurar() })
+      if (r.count !== 1) exigir('Este parceiro acabou de ser restaurado por outra pessoa.')
+      await tx.partnerAuditLog.create({
+        data: {
+          partnerId: id, user: autor.nome, userId: autor.id ?? null, event: 'RESTAURADO',
+          changes: mudancasDoArquivamento('RESTAURADO', atual, null, autor) as never,
+        },
+      })
+      return tx.partner.findFirst({ where: { id } })
+    })
   }
 
   /**
@@ -505,10 +599,10 @@ export class PartnersService {
    *  (não soma dos 3 status) → não some registro com status fora do trio conhecido. */
   private async computeStats(organizationId: string) {
     const [total, ativo, inativo, emCad] = await this.prisma.$transaction([
-      this.prisma.partner.count({ where: { organizationId } }),
-      this.prisma.partner.count({ where: { organizationId, status: 'ATIVO' } }),
-      this.prisma.partner.count({ where: { organizationId, status: 'INATIVO' } }),
-      this.prisma.partner.count({ where: { organizationId, status: 'EM_CADASTRAMENTO' } }),
+      this.prisma.partner.count({ where: { organizationId, arquivadoEm: null } }),
+      this.prisma.partner.count({ where: { organizationId, arquivadoEm: null, status: 'ATIVO' } }),
+      this.prisma.partner.count({ where: { organizationId, arquivadoEm: null, status: 'INATIVO' } }),
+      this.prisma.partner.count({ where: { organizationId, arquivadoEm: null, status: 'EM_CADASTRAMENTO' } }),
     ])
     return { total, ativo, inativo, emCadastramento: emCad }
   }
@@ -582,6 +676,7 @@ export class PartnersService {
       extras.push(buildWhere(organizationId, undefined, colFilters, 'AND', [...colJson, ...colCustom], [], ocultar))
     }
     if (dto.status) extras.push({ status: dto.status })
+    extras.push(filtroDeArquivados(dto.mostrarArquivados)) // L-04: "Mostrar arquivados"
     const where = extras.length ? { AND: [base, ...extras] } : base
     const stats = await this.computeStats(organizationId)
 

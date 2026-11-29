@@ -37,3 +37,13 @@ describe('montarVariavelContrato', () => {
     expect(evalCondition("contrato.fld_patrimonio == 'Nao'", vars)).toBe(false)
   })
 })
+
+describe('valor do contrato em DECIMAL(18,2) (B-04)', () => {
+  it('Decimal do Prisma vira número para a condição do workflow', () => {
+    const decimal = (s: string) => ({ toString: () => s, valueOf: () => s })
+    const v = montarVariavelContrato({ valorTotal: decimal('250000.50'), valorParcela: decimal('10.10') }, [])
+    expect(v.valorTotal).toBe(250000.5)
+    expect(v.valorParcela).toBe(10.1)
+    expect(evalCondition('contrato.valorTotal > 250000', { contrato: v })).toBe(true)
+  })
+})

@@ -1,4 +1,5 @@
-import { num, round2 } from './num'
+import { num } from './num'
+import { arredondar, numeroDecimal, somar, subtrair, type Decimal } from './decimal'
 import type { CoreAditivo, CoreContract, CoreLancamento, LancField } from './types'
 
 /* ─── derivação do estado VIGENTE ────────────────────────────────────────────
@@ -41,18 +42,26 @@ const legadoPago = (l: CoreLancamento) => (l.status || 'pago') === 'pago'
 export const lancPago = (l: CoreLancamento): boolean =>
   presente(l.valorPago) ? true : ehLegado(l) ? legadoPago(l) : false
 
+/* Valores crus (número antigo, texto novo ou Decimal do Prisma): as somas partem DELES,
+   em decimal exato — nunca de um `number` já convertido. */
+const brutoPrevisto = (l: CoreLancamento): unknown => (presente(l.valorPrevisto) ? l.valorPrevisto : l.valor)
+const brutoRealizado = (l: CoreLancamento): unknown =>
+  presente(l.valorPago) ? l.valorPago : ehLegado(l) && legadoPago(l) ? l.valor : 0
+/** Previsto da parcela em decimal exato. */
+export const lancPrevistoDecimal = (l: CoreLancamento): Decimal => somar(brutoPrevisto(l))
+/** Realizado da parcela em decimal exato. */
+export const lancRealizadoDecimal = (l: CoreLancamento): Decimal => somar(brutoRealizado(l))
+
 /** Valor contratado da parcela. */
-export const lancPrevisto = (l: CoreLancamento): number =>
-  num(presente(l.valorPrevisto) ? l.valorPrevisto : l.valor)
+export const lancPrevisto = (l: CoreLancamento): number => num(brutoPrevisto(l) as never)
 
 /** Valor efetivamente pago/recebido. 0 quando a parcela ainda não foi baixada. */
-export const lancRealizado = (l: CoreLancamento): number =>
-  presente(l.valorPago) ? num(l.valorPago) : ehLegado(l) && legadoPago(l) ? num(l.valor) : 0
+export const lancRealizado = (l: CoreLancamento): number => num(brutoRealizado(l) as never)
 
 /** Quanto o realizado se afastou do previsto: + juros/multa, − desconto/glosa.
  *  Zero enquanto a parcela não é paga (não há desvio contra o que ainda não aconteceu). */
 export const lancDesvio = (l: CoreLancamento): number =>
-  lancPago(l) ? round2(lancRealizado(l) - lancPrevisto(l)) : 0
+  lancPago(l) ? numeroDecimal(arredondar(subtrair(brutoRealizado(l), brutoPrevisto(l)))) : 0
 
 /** Devolve a parcela com um novo valor PREVISTO, descartando o `valor` legado para
  *  não deixar dois números discordando no mesmo registro. */
@@ -79,10 +88,15 @@ export function terminoVigente(c: CoreContract): string {
  *  + deltas dos reajustes aplicados (valorNovo − valorAnterior) + valor dos períodos renovados.
  *  Somar o DELTA (e não recalcular pelo percentual) torna o resultado independente de ordem. */
 export function valorVigente(c: CoreContract): number {
-  let val = num(c.valorTotal)
-  for (const a of c.aditivos ?? []) if (aditivoAtivo(a) && a.alteraValor) val += num(a.novoValor)
-  for (const r of c.reajustesRealizados ?? []) val += num(r.valorNovo) - num(r.valorAnterior)
-  for (const r of c.renovacoes ?? []) val += num(r.valorPeriodo)
+  return numeroDecimal(valorVigenteDecimal(c))
+}
+
+/** `valorVigente` em decimal exato — para quem continua a conta (saldo, reajuste). */
+export function valorVigenteDecimal(c: CoreContract): Decimal {
+  let val = somar(c.valorTotal)
+  for (const a of c.aditivos ?? []) if (aditivoAtivo(a) && a.alteraValor) val += somar(a.novoValor)
+  for (const r of c.reajustesRealizados ?? []) val += subtrair(r.valorNovo, r.valorAnterior)
+  for (const r of c.renovacoes ?? []) val += somar(r.valorPeriodo)
   return val
 }
 
@@ -109,7 +123,7 @@ export function parcelaVigente(c: CoreContract): number {
  *  para que a extração não mude nenhum número. Ver nota em docs. */
 export function consumo(c: CoreContract): number {
   const arr = (c.natureza === 'RECEITA' ? c.recebimentos : c.pagamentos) ?? []
-  return round2(arr.reduce((s, l) => s + lancRealizado(l), 0))
+  return numeroDecimal(arredondar(somar(...arr.map(brutoRealizado))))
 }
 
 /* ─── situação ───────────────────────────────────────────────────────────────
@@ -161,8 +175,9 @@ export function effectiveSituacao(situacao: string, termino: string | null | und
 }
 
 /** Soma do que está CONTRATADO (previsto) numa lista de parcelas. */
-export const somaLancamentos = (arr: CoreLancamento[]) => round2(arr.reduce((s, l) => s + lancPrevisto(l), 0))
+export const somaLancamentos = (arr: CoreLancamento[]) => numeroDecimal(arredondar(somar(...arr.map(brutoPrevisto))))
 /** Soma do que foi efetivamente PAGO (realizado). */
-export const somaLancamentosPagos = (arr: CoreLancamento[]) => round2(arr.reduce((s, l) => s + lancRealizado(l), 0))
+export const somaLancamentosPagos = (arr: CoreLancamento[]) => numeroDecimal(arredondar(somar(...arr.map(brutoRealizado))))
 /** Soma dos desvios (realizado − previsto) das parcelas já pagas. */
-export const somaDesvios = (arr: CoreLancamento[]) => round2(arr.reduce((s, l) => s + lancDesvio(l), 0))
+export const somaDesvios = (arr: CoreLancamento[]) =>
+  numeroDecimal(arredondar(somar(...arr.filter(lancPago).map(l => subtrair(brutoRealizado(l), brutoPrevisto(l))))))

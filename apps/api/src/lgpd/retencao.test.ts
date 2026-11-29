@@ -62,6 +62,12 @@ function bancoFalso(prazos: Record<string, unknown> | null, parceiros: Array<Rec
     },
     contractAuditLog: { count: async () => 3 },
     processAuditLog: { count: async () => 2 },
+    /* contagem das trilhas por organização: as trilhas não têm FK (L-06), o serviço cruza
+       com o cadastro em SQL. 7 de parceiro, 3 de contrato, 2 de workflow. */
+    $queryRaw: async (partes: TemplateStringsArray) => {
+      const sql = partes.join('?')
+      return [{ n: sql.includes('partner_audit_logs') ? 7 : sql.includes('contract_audit_logs') ? 3 : 2 }]
+    },
     contract: { findMany: async () => contratos },
     registroLgpd: { create: async ({ data }: { data: Record<string, unknown> }) => { registros.push(data); return data } },
   }
