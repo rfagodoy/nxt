@@ -5,6 +5,7 @@ import { Search, X, Plus, Lock } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { apiFetch } from '@/lib/http'
 import { ORIGEM } from '@/lib/contract-roles'
+import { LoadErrorInline } from '@/components/list/load-error'
 
 const inputCls = 'flex h-7 w-full rounded-md border border-input bg-background px-2.5 text-xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring transition-colors'
 
@@ -20,9 +21,11 @@ export interface EmpresaItem { id: string; nome: string; documento: string }
  * - UNIDADE: unidades da estrutura (busca server)
  * Busca server-side escala para milhares de registros.
  */
-export function EntitySearchModal({ origem, empresas, excludeIds, somente, onSelect, onClose, onNewPartner }: {
+export function EntitySearchModal({ origem, empresas, falhaEmpresas, excludeIds, somente, onSelect, onClose, onNewPartner }: {
   origem: string
   empresas: EmpresaItem[]
+  /** as empresas do grupo não carregaram: mostra o erro com "Tentar de novo" (Q-03) */
+  falhaEmpresas?: () => void
   /** ids de entidades já usadas neste papel — não devem aparecer (evita duplicidade) */
   excludeIds?: string[]
   /** só estas entidades podem ser escolhidas (regra "Quem inicia" no contrato novo), com a frase do porquê */
@@ -102,6 +105,9 @@ export function EntitySearchModal({ origem, empresas, excludeIds, somente, onSel
           </p>
         )}
         <div className="overflow-y-auto divide-y divide-border/60 flex-1">
+          {!isUnidade && falhaEmpresas && (
+            <LoadErrorInline onRetry={falhaEmpresas} texto="Não foi possível carregar as empresas do grupo." />
+          )}
           {loading && <p className="px-4 py-3 text-xs text-muted-foreground">Buscando...</p>}
 
           {!isUnidade && empresasFiltered.map(e => (

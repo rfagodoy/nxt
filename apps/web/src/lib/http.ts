@@ -1,5 +1,7 @@
 'use client'
 
+import { FalhaDaApi, textoDoErro } from './mensagem-de-erro'
+
 /**
  * Fetch autenticado (cliente). Fala com o BFF (`/bff/...`, MESMA origem) — NUNCA
  * diretamente com a API. O token vive só no cookie httpOnly e é anexado pelo
@@ -25,16 +27,19 @@ export async function apiFetch(path: string, init: RequestInit = {}): Promise<Re
 }
 
 /** Mensagem de falha que diz O MOTIVO devolvido pela API (Nest: `{ message: string | string[] }`),
- *  em vez de só "Erro (400)". Sem corpo legível, cai no texto padrão com o código. */
+ *  em vez de só "Erro (400)". No erro do sistema (5xx), nunca o texto do servidor: frase
+ *  fixa com o código de referência (S-41, S-43). Regra em `mensagem-de-erro.ts`. */
 export async function motivoDoErro(res: Response, padrao: string): Promise<string> {
+  let corpo: unknown = null
   try {
-    const body = await res.clone().json() as { message?: unknown }
-    const m = Array.isArray(body?.message)
-      ? body.message.filter((x): x is string => typeof x === 'string').join('; ')
-      : typeof body?.message === 'string' ? body.message : ''
-    if (m.trim()) return `${padrao}: ${m.trim()}`
-  } catch { /* resposta sem JSON */ }
-  return `${padrao} (erro ${res.status}).`
+    corpo = await res.clone().json()
+  } catch { /* resposta sem JSON: fica só o status */ }
+  return textoDoErro(res.status, corpo, res.headers.get('x-request-id'), padrao)
+}
+
+/** O mesmo texto, já como erro para `throw` — o `catch` mostra com `mensagemDeFalha`. */
+export async function falhaDaResposta(res: Response, padrao: string): Promise<FalhaDaApi> {
+  return new FalhaDaApi(await motivoDoErro(res, padrao))
 }
 
 /** Variante que já faz parse de JSON e retorna null em erro/!ok. */

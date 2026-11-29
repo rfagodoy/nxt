@@ -12,7 +12,7 @@ import {
   Mail, Loader2, Save, Check, Send, PlugZap, Trash2, AlertTriangle, ShieldCheck, Eye, EyeOff,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { apiFetch, apiJson } from '@/lib/http'
+import { apiFetch, apiJson, motivoDoErro } from '@/lib/http'
 import { cn } from '@/lib/utils'
 import { useSession } from '@/lib/session-context'
 
@@ -35,6 +35,9 @@ const SEGURANCA: Array<{ value: Security; label: string; hint: string }> = [
   { value: 'NONE',     label: 'Nenhuma',  hint: 'Porta 25 — só em rede interna confiável' },
 ]
 
+/** Portas aceitas pelo servidor (S-30). */
+const PORTAS_SMTP = [25, 465, 587, 2525]
+
 const VAZIO: Config = {
   host: '', port: 587, security: 'STARTTLS', user: '',
   fromName: 'Nxt', fromEmail: '', replyTo: '', allowSelfSigned: false,
@@ -56,9 +59,13 @@ export default function EmailConfigPage() {
   const [erro, setErro] = useState<string | null>(null)
   const [invalidos, setInvalidos] = useState<Destinatario[]>([])
 
+  /* servidor, porta e usuário como estão gravados: se mudarem, a senha guardada deixa
+     de valer (o servidor a apaga ao salvar — S-30) e a tela avisa antes */
+  const [gravado, setGravado] = useState<Pick<Config, 'host' | 'port' | 'user'> | null>(null)
   const load = useCallback(async () => {
     const data = await apiJson<Config>('/api/notifications/email-config').catch(() => null)
     setCfg(data ?? VAZIO)
+    setGravado(data ? { host: data.host, port: data.port, user: data.user } : null)
     setTrocarSenha(!(data?.hasPassword))
     /* Quem tem e-mail impossível de entregar. Sem isto, o canal parece funcionando
        (o teste chega na SUA caixa) e o silêncio dos outros só aparece quando alguém
@@ -82,9 +89,10 @@ export default function EmailConfigPage() {
       // só manda a senha quando o usuário decidiu trocá-la
       if (trocarSenha) body.password = senha
       const res = await apiFetch('/api/notifications/email-config', { method: 'PUT', body: JSON.stringify(body) })
+      if (!res.ok) { setErro(await motivoDoErro(res, 'Não foi possível salvar')); return }
       const data = await res.json().catch(() => null)
-      if (!res.ok) { setErro(data?.message || 'Não foi possível salvar.'); return }
       setCfg(data as Config); setSenha(''); setTrocarSenha(!(data as Config).hasPassword)
+      setGravado({ host: (data as Config).host, port: (data as Config).port, user: (data as Config).user })
       setSaved(true); setTimeout(() => setSaved(false), 2500)
     } finally { setSaving(false) }
   }
@@ -202,8 +210,13 @@ export default function EmailConfigPage() {
               </label>
               <label className="space-y-1">
                 <span className="text-xs font-medium">Porta</span>
-                <input disabled={!isAdmin} type="number" className={input} value={cfg.port}
-                  onChange={(e) => patch({ port: Number(e.target.value) || 0 })} />
+                {/* só as portas de e-mail: o servidor recusa qualquer outra (S-30) */}
+                <select disabled={!isAdmin} className={input} value={cfg.port}
+                  onChange={(e) => patch({ port: Number(e.target.value) })}>
+                  {[...new Set([...PORTAS_SMTP, cfg.port])].map((p) => (
+                    <option key={p} value={p} disabled={!PORTAS_SMTP.includes(p)}>{p}</option>
+                  ))}
+                </select>
               </label>
             </div>
 
@@ -245,6 +258,15 @@ export default function EmailConfigPage() {
 
               <label className="space-y-1">
                 <span className="text-xs font-medium">Senha</span>
+                {cfg.hasPassword && !trocarSenha && gravado && (
+                  gravado.host.trim().toLowerCase() !== cfg.host.trim().toLowerCase() ||
+                  gravado.port !== cfg.port ||
+                  gravado.user.trim().toLowerCase() !== cfg.user.trim().toLowerCase()
+                ) && (
+                  <span className="block text-xs text-amber-700 dark:text-amber-400">
+                    Você mudou o servidor, a porta ou o usuário: ao salvar, a senha guardada será apagada. Clique em Trocar e informe a senha de novo.
+                  </span>
+                )}
                 {cfg.hasPassword && !trocarSenha ? (
                   <div className="flex items-center gap-2">
                     <span className="flex h-8 flex-1 items-center rounded-md border border-input bg-muted/40 px-2.5 text-xs text-muted-foreground">

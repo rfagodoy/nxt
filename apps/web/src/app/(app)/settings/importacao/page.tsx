@@ -16,7 +16,9 @@ import {
   Upload, FileSpreadsheet, Loader2, AlertTriangle, CheckCircle2, Download,
   ArrowRight, RotateCcw, Info,
 } from 'lucide-react'
-import { apiFetch, apiJson } from '@/lib/http'
+import { apiFetch, apiJson, motivoDoErro } from '@/lib/http'
+import { mensagemDeFalha } from '@/lib/mensagem-de-erro'
+import { avisoDeTamanho } from '@/lib/teto-planilha'
 import { cn } from '@/lib/utils'
 import { SELO } from '@/components/list/selo'
 import { DENS_CEL, DENS_CAB, DENS_TABELA } from '@/lib/densidade'
@@ -107,7 +109,10 @@ export default function ImportacaoPage() {
   }
 
   const lerArquivo = async (file: File) => {
-    setOcupado('lendo'); setErro(null); setResultado(null)
+    setErro(null); setResultado(null)
+    const grande = avisoDeTamanho(file.size)
+    if (grande) { setErro(grande); return }
+    setOcupado('lendo')
     try {
       const cols = colunas.length ? colunas : await carregarColunas(tipo)
       const { default: ExcelJS } = await import('exceljs')
@@ -154,8 +159,9 @@ export default function ImportacaoPage() {
       }
       setArquivo(file.name)
       setLinhas(out)
-    } catch (e) {
-      setErro(`Não foi possível ler o arquivo: ${e instanceof Error ? e.message : 'formato não reconhecido'}`)
+    } catch {
+      // O texto do ExcelJS é técnico e em inglês: a tela diz o que fazer (F-01).
+      setErro('Não foi possível ler o arquivo. Confira se é uma planilha .xlsx salva pelo Excel ou baixe o modelo e preencha nele.')
     } finally {
       setOcupado(null)
     }
@@ -168,9 +174,10 @@ export default function ImportacaoPage() {
         method: 'POST',
         body: JSON.stringify({ linhas, modo }),
       })
-      const data = await res.json().catch(() => null)
-      if (!res.ok) { setErro(data?.message ?? 'Não foi possível processar a planilha.'); return }
-      setResultado(data as Resultado)
+      if (!res.ok) { setErro(await motivoDoErro(res, 'Não foi possível processar a planilha')); return }
+      setResultado(await res.json() as Resultado)
+    } catch (e) {
+      setErro(mensagemDeFalha(e, 'Não foi possível processar a planilha'))
     } finally {
       setOcupado(null)
     }
