@@ -548,3 +548,16 @@ As 8 etapas foram executadas em paralelo e integradas na branch `aderencia-padra
 | L-15, E-06, F-07, A-01 | Ausente | Médio/Baixo, fora do escopo desta rodada (riscos residuais) |
 | A-10, T-12, F-04 (parte), F-09 (parte) | Parcial | Arquivos grandes em quebra gradual; tipos de violação de acessibilidade conhecidos (risco 14); verde da marca é decisão de identidade visual |
 | F-05, T-09 | Não verificado | Uso só com teclado e revisão independente de mudanças de segurança |
+
+### Decisões do PO depois da integração (quiz de 29/11/2026)
+
+| Tema | Decisão |
+|---|---|
+| Campos e seções da organização (`nxt:fields:`, `nxt:sections:`) | **Só admin altera**; preferências pessoais seguem livres |
+| CPF da parte dentro do contrato e campos personalizados | **Mantém visível** — risco aceito pelo PO (risco 13 do `SECURITY.md`) |
+| Contraste do verde da marca no Nxt-Claro | **Escurecer o verde** até passar de 4,5:1 |
+| Checks obrigatórios do master | **`banco` e `segredos`**, além do `build-test-audit` |
+| Importação de parceiros | **A planilha ganha colunas de endereço**, e o endereço volta a ser exigido também na importação |
+| OWASP ZAP | **Rodar nesta máquina**, parando temporariamente os containers dos outros projetos |
+| Segundo fator (S-08) | **Ainda nesta versão**: TOTP obrigatório para admin, opcional para os demais |
+| Sobras de teste | Apagar worktrees, branches `aderencia-e*` e bancos `nxt_ad_*`; manter `nxt_aderencia` |
