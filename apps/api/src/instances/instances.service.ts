@@ -589,7 +589,13 @@ export class InstancesService {
     try {
       return returnTargets(graph, state, task.tokenId)
     } catch (e) {
-      throw new BadRequestException(e instanceof Error ? e.message : String(e))
+      /* Só o erro do motor é esperado (a tarefa andou em outra aba); a frase dele traz o
+         id do token, que não diz nada a quem usa. Qualquer outro é defeito: sobe para o
+         filtro global, que responde a frase genérica com a referência (S-43). */
+      if (e instanceof WfError) {
+        throw new BadRequestException('Esta tarefa não pode ser devolvida agora. Atualize a tela e tente de novo.')
+      }
+      throw e
     }
   }
 
