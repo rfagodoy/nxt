@@ -6,7 +6,12 @@
  * sobem (mesmos diretórios e comandos de deploy/windows/nxt-*.xml) e bate em
  * /api/health e /sign-in. Encerra os dois no fim.
  *
- * Uso: DATABASE_URL=... AUTH_JWT_SECRET=... node tools/provar-pacote.mjs <pasta-do-pacote> [portaApi] [portaWeb]
+ * Uso: DATABASE_URL=... AUTH_JWT_SECRET=... MAIL_ENCRYPTION_KEY=...  *        node tools/provar-pacote.mjs <pasta-do-pacote> [portaApi] [portaWeb]
+ *
+ * NODE_ENV da prova: `production`, como o serviço, a menos que PROVA_NODE_ENV diga outro.
+ * O CI usa `test`, porque o SQL Server em container tem certificado autoassinado e a API
+ * em produção recusa `trustServerCertificate=true` (B-11, conexao-segura.ts) — regra que
+ * tem teste próprio. Esta prova é sobre o pacote resolver os módulos e subir.
  */
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
@@ -21,7 +26,7 @@ if (!process.argv[2] || !existsSync(join(pasta, 'VERSAO.txt'))) {
   console.error('Informe a pasta do pacote descompactado (a que tem VERSAO.txt).')
   process.exit(2)
 }
-for (const v of ['DATABASE_URL', 'AUTH_JWT_SECRET']) {
+for (const v of ['DATABASE_URL', 'AUTH_JWT_SECRET', 'MAIL_ENCRYPTION_KEY']) {
   if (!process.env[v]) {
     console.error(`Defina ${v}.`)
     process.exit(2)
@@ -32,7 +37,7 @@ const processos = []
 function subir(nome, args, cwd, env) {
   const p = spawn(process.execPath, args, {
     cwd,
-    env: { ...process.env, NODE_ENV: 'production', ...env },
+    env: { ...process.env, NODE_ENV: process.env.PROVA_NODE_ENV || 'production', ...env },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   const log = []

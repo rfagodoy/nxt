@@ -268,6 +268,9 @@ jobs:
           (cd pacote && sha256sum -c "$(basename "$ZIP").sha256")
           mkdir -p "$RUNNER_TEMP/prova" && unzip -q "$ZIP" -d "$RUNNER_TEMP/prova"
           export AUTH_JWT_SECRET="$(openssl rand -hex 48)"; echo "::add-mask::$AUTH_JWT_SECRET"
+          export MAIL_ENCRYPTION_KEY="$(openssl rand -hex 48)"; echo "::add-mask::$MAIL_ENCRYPTION_KEY"
+          # certificado autoassinado do container: em produção a API o recusaria (B-11)
+          export PROVA_NODE_ENV=test
           export DATABASE_URL="sqlserver://localhost:1433;database=nxt_pacote;user=sa;password=$SA_SENHA;encrypt=true;trustServerCertificate=true"
           export STORAGE_DIR="$RUNNER_TEMP/storage" WEB_URL=http://localhost:3300
           node tools/provar-pacote.mjs "$RUNNER_TEMP/prova" 3301 3300
