@@ -32,6 +32,35 @@ const PRISMA_ESPERADOS: Record<string, { status: number; message: string }> = {
 
 const DEPENDENCIA_FORA = new Set([502, 503, 504])
 
+/* F-01: o Nest, o Passport, o Throttler e o Multer respondem em inglês quando ninguém
+   passou frase ("Forbidden resource", "Cannot GET /x", "File too large"…). Só essas
+   frases conhecidas são trocadas; a frase própria de quem lançou passa intacta. */
+const FRASES_DO_FRAMEWORK = new Set([
+  'bad request', 'unauthorized', 'forbidden', 'forbidden resource', 'not found', 'conflict',
+  'payload too large', 'file too large', 'too many requests', 'unexpected field',
+  'method not allowed', 'not acceptable', 'unsupported media type', 'unprocessable entity',
+  'request entity too large', 'gone',
+])
+function ehFraseDoFramework(m: string): boolean {
+  const t = m.trim().toLowerCase()
+  return FRASES_DO_FRAMEWORK.has(t) || /^cannot (get|post|put|patch|delete|head|options) /.test(t) || t.startsWith('throttlerexception')
+}
+
+const FRASE_POR_STATUS: Record<number, string> = {
+  400: 'Dados inválidos.',
+  401: 'Sua sessão terminou. Entre de novo.',
+  403: 'Você não tem permissão para fazer isto.',
+  404: 'Não encontrado.',
+  405: 'Operação não permitida.',
+  406: 'Formato de resposta não aceito.',
+  409: 'Os dados mudaram enquanto você editava. Atualize a tela e tente de novo.',
+  410: 'Não encontrado.',
+  413: 'O arquivo ou os dados enviados passam do tamanho permitido.',
+  415: 'Formato de envio não aceito.',
+  422: 'Dados inválidos.',
+  429: 'Muitas tentativas em pouco tempo. Aguarde um instante e tente de novo.',
+}
+
 function codigoDoPrisma(erro: unknown): string | null {
   if (!erro || typeof erro !== 'object') return null
   const e = erro as { name?: unknown; code?: unknown }
@@ -52,9 +81,12 @@ export function classificarErro(erro: unknown): ErroClassificado {
        (Banco Central, CEP, CNPJ): frase nossa, nada a esconder, não é defeito. */
     if (status >= 500 && !DEPENDENCIA_FORA.has(status)) return { ...inesperado(), status }
     const resposta = erro.getResponse()
-    const corpo = typeof resposta === 'string'
+    const corpo: Record<string, unknown> = typeof resposta === 'string'
       ? { statusCode: status, message: resposta }
       : { statusCode: status, ...(resposta as Record<string, unknown>) }
+    if (typeof corpo.message === 'string' && ehFraseDoFramework(corpo.message) && FRASE_POR_STATUS[status]) {
+      corpo.message = FRASE_POR_STATUS[status]
+    }
     return { status, corpo, inesperado: false }
   }
 

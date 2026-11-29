@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   BadRequestException, ForbiddenException, HttpException, InternalServerErrorException, NotFoundException,
-  ServiceUnavailableException,
+  PayloadTooLargeException, ServiceUnavailableException, UnauthorizedException,
 } from '@nestjs/common'
 import { classificarErro, FRASE_ERRO_INESPERADO } from './classificar-erro'
 
@@ -67,5 +67,25 @@ describe('classificarErro', () => {
   it('corpo de objeto do Nest é preservado (lista de validação)', () => {
     const r = classificarErro(new BadRequestException({ statusCode: 400, message: ['a', 'b'], error: 'Bad Request' }))
     expect(r.corpo.message).toEqual(['a', 'b'])
+  })
+})
+
+describe('frase padrão do Nest em inglês vira português (F-01)', () => {
+  it.each([
+    [new ForbiddenException(), 403, 'Você não tem permissão para fazer isto.'],
+    [new NotFoundException('Cannot GET /api/nada'), 404, 'Não encontrado.'],
+    [new HttpException('ThrottlerException: Too Many Requests', 429), 429, 'Muitas tentativas em pouco tempo. Aguarde um instante e tente de novo.'],
+    [new PayloadTooLargeException('File too large'), 413, 'O arquivo ou os dados enviados passam do tamanho permitido.'],
+    [new UnauthorizedException(), 401, 'Sua sessão terminou. Entre de novo.'],
+    [new BadRequestException(), 400, 'Dados inválidos.'],
+  ])('%#', (erro, status, frase) => {
+    const r = classificarErro(erro)
+    expect(r.status).toBe(status)
+    expect(r.corpo.message).toBe(frase)
+  })
+
+  it('frase própria em português não é trocada', () => {
+    expect(classificarErro(new ForbiddenException('Só administradores.')).corpo.message).toBe('Só administradores.')
+    expect(classificarErro(new UnauthorizedException('Credenciais inválidas')).corpo.message).toBe('Credenciais inválidas')
   })
 })
