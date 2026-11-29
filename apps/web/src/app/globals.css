@@ -105,12 +105,15 @@
     --secondary-foreground: 156 28% 11%;
 
     --muted: 150 16% 92%;
-    --muted-foreground: 150 8% 42%;
+    /* 40% (era 42%): 42% dava 4,40:1 sobre o fundo, abaixo do AA (F-09, contraste.test.ts) */
+    --muted-foreground: 150 8% 40%;
 
     --accent: 150 16% 92%;
     --accent-foreground: 156 28% 11%;
 
-    --destructive: 0 84% 60%;
+    /* vermelho-600 (era 0 84% 60%, 3,78:1 com texto branco — abaixo do AA; F-09).
+       Os temas claros herdam este valor. */
+    --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 100%;
 
     --ring: 154 76% 35%;
