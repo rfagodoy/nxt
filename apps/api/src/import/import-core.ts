@@ -64,6 +64,11 @@ export const COLUNAS_PARCEIRO: ColunaImport[] = [
   { chave: 'dataAbertura', titulo: 'Data de abertura', ajuda: 'dd/mm/aaaa', exemplo: '01/03/2015' },
   { chave: 'dataNascimento', titulo: 'Data de nascimento', ajuda: 'dd/mm/aaaa (pessoa física)' },
   {
+    chave: 'paisOrigem',
+    titulo: 'País de origem',
+    ajuda: 'Obrigatório para ativar parceiro estrangeiro (PJ_EST ou PF_EST)',
+  },
+  {
     chave: 'status',
     titulo: 'Situação',
     ajuda: 'ATIVO, INATIVO ou EM_CADASTRAMENTO (vazio = EM_CADASTRAMENTO)',
@@ -71,6 +76,37 @@ export const COLUNAS_PARCEIRO: ColunaImport[] = [
   },
   { chave: 'email', titulo: 'E-mail', ajuda: 'Vira o primeiro contato do parceiro' },
   { chave: 'telefone', titulo: 'Telefone' },
+  /* Endereço (decisão do PO de 29/11/2026): vira o PRIMEIRO endereço do parceiro, o mesmo
+     que a tela exige para ativar. Primeiro as colunas do endereço brasileiro, na ordem em
+     que se escreve um; depois as do estrangeiro, que a tela mostra no lugar delas. */
+  {
+    chave: 'cep',
+    titulo: 'CEP',
+    ajuda: '8 dígitos, com ou sem hífen. Estrangeiro: o ZIP/código postal, livre.',
+    exemplo: '01310-100',
+  },
+  { chave: 'logradouro', titulo: 'Logradouro', ajuda: 'PJ_BR e PF_BR', exemplo: 'Av. Paulista' },
+  { chave: 'numero', titulo: 'Número', ajuda: 'Número do endereço', exemplo: '1000' },
+  { chave: 'complemento', titulo: 'Complemento', exemplo: 'Sala 12' },
+  { chave: 'bairro', titulo: 'Bairro', exemplo: 'Bela Vista' },
+  { chave: 'cidade', titulo: 'Cidade', exemplo: 'São Paulo' },
+  {
+    chave: 'estado',
+    titulo: 'UF',
+    ajuda: 'Sigla do estado (SP, RJ…). Estrangeiro: estado ou província, livre.',
+    exemplo: 'SP',
+  },
+  {
+    chave: 'address1',
+    titulo: 'Endereço linha 1',
+    ajuda: 'Só para estrangeiro (PJ_EST ou PF_EST), no lugar de Logradouro e Número',
+  },
+  { chave: 'address2', titulo: 'Endereço linha 2', ajuda: 'Só para estrangeiro' },
+  {
+    chave: 'paisEndereco',
+    titulo: 'País do endereço',
+    ajuda: 'Só para estrangeiro: obrigatório para ativar',
+  },
 ]
 
 export const COLUNAS_CONTRATO: ColunaImport[] = [
@@ -273,6 +309,51 @@ export const SITUACOES_CONTRATO_IMPORT = [
   'CANCELADO',
 ]
 export const NATUREZAS_CONTRATO = ['DESPESA', 'RECEITA', 'AMBOS']
+/** As 27 unidades da federação — as mesmas opções do campo Estado da tela. */
+export const UFS = [
+  'AC',
+  'AL',
+  'AP',
+  'AM',
+  'BA',
+  'CE',
+  'DF',
+  'ES',
+  'GO',
+  'MA',
+  'MT',
+  'MS',
+  'MG',
+  'PA',
+  'PB',
+  'PR',
+  'PE',
+  'PI',
+  'RJ',
+  'RN',
+  'RS',
+  'RO',
+  'RR',
+  'SC',
+  'SP',
+  'SE',
+  'TO',
+]
+
+/** Endereço com as MESMAS chaves que a tela grava em `enderecos` (sem o id, que nasce na
+ *  gravação): o parceiro importado abre na tela como um cadastrado à mão. */
+export interface EnderecoImportado {
+  cep: string
+  estado: string
+  logradouro: string
+  numero: string
+  complemento: string
+  bairro: string
+  cidade: string
+  address1: string
+  address2: string
+  pais_endereco: string
+}
 
 export interface ParceiroImportado {
   categoria: string
@@ -283,9 +364,12 @@ export interface ParceiroImportado {
   im?: string
   dataAbertura?: string
   dataNascimento?: string
+  paisOrigem?: string
   status: string
   email?: string
   telefone?: string
+  /** ausente quando a linha não traz nenhuma coluna de endereço */
+  endereco?: EnderecoImportado
 }
 
 export interface ContratoImportado {
@@ -361,6 +445,10 @@ export function avaliarParceiro(bruta: Bruta, linha: number): LinhaAvaliada<Parc
       `"${texto(bruta.status)}" não é uma situação válida. Use ATIVO, INATIVO ou EM_CADASTRAMENTO.`,
     )
 
+  const endereco = CATEGORIAS_PARCEIRO.includes(categoria)
+    ? enderecoDaLinha(bruta, categoria === 'PJ_BR' || categoria === 'PF_BR', erro)
+    : undefined
+
   /* Chave natural: documento quando existe; senão a razão social. Sem chave não há como
      reimportar sem duplicar — e reimportar depois de corrigir a planilha é a regra, não
      a exceção. */
@@ -381,9 +469,93 @@ export function avaliarParceiro(bruta: Bruta, linha: number): LinhaAvaliada<Parc
       im: texto(bruta.im) || undefined,
       dataAbertura: abertura ?? undefined,
       dataNascimento: nascimento ?? undefined,
+      paisOrigem: texto(bruta.paisOrigem) || undefined,
       email: texto(bruta.email) || undefined,
       telefone: texto(bruta.telefone) || undefined,
+      endereco,
     },
+  }
+}
+
+/* Colunas de cada lado do endereço: a tela mostra umas OU outras conforme o tipo, e o que
+   fosse gravado no lado escondido ficaria invisível — por isso a linha é recusada. */
+const SO_DO_BRASIL: [string, string][] = [
+  ['logradouro', 'Logradouro'],
+  ['numero', 'Número'],
+  ['complemento', 'Complemento'],
+  ['bairro', 'Bairro'],
+]
+const SO_DO_ESTRANGEIRO: [string, string][] = [
+  ['address1', 'Endereço linha 1'],
+  ['address2', 'Endereço linha 2'],
+  ['paisEndereco', 'País do endereço'],
+]
+const COLUNAS_DO_ENDERECO = [
+  'cep',
+  'cidade',
+  'estado',
+  ...SO_DO_BRASIL.map(([k]) => k),
+  ...SO_DO_ESTRANGEIRO.map(([k]) => k),
+]
+
+/** CEP com 8 dígitos, com ou sem hífen. O Excel guarda "01310100" digitado como número e
+ *  perde o zero à esquerda: número com 7 dígitos é esse CEP, não um erro de quem digitou. */
+function cepDaLinha(v: unknown): string | null {
+  const s = typeof v === 'number' && Number.isInteger(v) ? String(v).padStart(8, '0') : texto(v)
+  const m = s.match(/^(\d{5})-?(\d{3})$/)
+  return m ? `${m[1]}-${m[2]}` : null
+}
+
+/** Endereço da linha, ou `undefined` quando nenhuma coluna de endereço foi preenchida.
+ *  Endereço incompleto passa daqui: o que falta para ATIVAR quem cobra é a regra da tela
+ *  (S-22), a mesma do cadastro à mão — aqui só se recusa o que está escrito errado. */
+function enderecoDaLinha(
+  bruta: Bruta,
+  brasileiro: boolean,
+  erro: (coluna: string, mensagem: string) => void,
+): EnderecoImportado | undefined {
+  const t = (k: string) => texto(bruta[k])
+  if (COLUNAS_DO_ENDERECO.every((k) => !t(k))) return undefined
+
+  const fora = (brasileiro ? SO_DO_ESTRANGEIRO : SO_DO_BRASIL).find(([k]) => t(k))
+  if (fora)
+    erro(
+      fora[1],
+      brasileiro
+        ? 'Endereço linha 1, linha 2 e País do endereço são do parceiro estrangeiro (PJ_EST ou PF_EST). Para PJ_BR e PF_BR, use Logradouro, Número e Bairro.'
+        : 'Logradouro, Número, Complemento e Bairro são do endereço brasileiro. Para PJ_EST e PF_EST, use Endereço linha 1 e Endereço linha 2.',
+    )
+
+  let cep = t('cep')
+  let estado = t('estado')
+  if (brasileiro) {
+    if (cep) {
+      const c = cepDaLinha(bruta.cep)
+      if (c === null)
+        erro('CEP', `CEP "${cep}" é inválido: use 8 dígitos, com ou sem hífen (ex.: 01310-100).`)
+      else cep = c
+    }
+    if (estado) {
+      estado = estado.toUpperCase()
+      if (!UFS.includes(estado))
+        erro(
+          'UF',
+          `"${t('estado')}" não é uma UF válida. Use a sigla do estado com 2 letras (ex.: SP, RJ, MG).`,
+        )
+    }
+  }
+
+  return {
+    cep,
+    estado,
+    logradouro: brasileiro ? t('logradouro') : '',
+    numero: brasileiro ? t('numero') : '',
+    complemento: brasileiro ? t('complemento') : '',
+    bairro: brasileiro ? t('bairro') : '',
+    cidade: t('cidade'),
+    address1: brasileiro ? '' : t('address1'),
+    address2: brasileiro ? '' : t('address2'),
+    pais_endereco: brasileiro ? '' : t('paisEndereco'),
   }
 }
 
