@@ -15,6 +15,8 @@
 import { PrismaClient } from '@prisma/client'
 
 const API = 'http://localhost:3001/api'
+/* o lote exige nome e SHA-256 do arquivo (L-09); o smoke não tem arquivo de verdade */
+const ARQUIVO = { nome: 'smoke-import.xlsx', sha256: '0'.repeat(64) }
 const PASS = process.env.SMOKE_PASS || 'Nxt@2026'
 const prisma = new PrismaClient()
 
@@ -66,7 +68,7 @@ async function main() {
   ]
 
   console.log('\n1) Conferir NÃO grava nada')
-  const conf = await chamar(token, '/import/parceiros/conferir', { linhas: parceiros, modo: 'CRIAR' })
+  const conf = await chamar(token, '/import/parceiros/conferir', { linhas: parceiros, modo: 'CRIAR', arquivo: ARQUIVO })
   check(conf.status === 200 || conf.status === 201, 'conferência responde', String(conf.status))
   check(conf.body?.total === 3, 'linha em branco descartada (3 de 4)', `total=${conf.body?.total}`)
   check(conf.body?.criar === 2 && conf.body?.erro === 1, '2 a criar, 1 com erro', JSON.stringify({ criar: conf.body?.criar, erro: conf.body?.erro }))
@@ -77,7 +79,7 @@ async function main() {
   check(/dígito verificador/i.test(erroDoc?.problemas?.[0]?.mensagem ?? ''), 'o erro explica o motivo', erroDoc?.problemas?.[0]?.mensagem)
 
   console.log('\n2) Importar de verdade')
-  const ap = await chamar(token, '/import/parceiros/aplicar', { linhas: parceiros, modo: 'CRIAR' })
+  const ap = await chamar(token, '/import/parceiros/aplicar', { linhas: parceiros, modo: 'CRIAR', arquivo: ARQUIVO })
   check(ap.body?.aplicado?.criados === 2, '2 parceiros criados', JSON.stringify(ap.body?.aplicado))
   const criados = await prisma.partner.findMany({ where: { documento: { in: [DOC_A, DOC_B] } }, select: { documento: true, status: true, contatos: true } })
   check(criados.length === 2, 'estão no banco')
@@ -86,7 +88,7 @@ async function main() {
   check(String(comContato?.contatos ?? '').includes('a@smoke-import.local'), 'e-mail virou contato do parceiro')
 
   console.log('\n3) Reimportar o MESMO arquivo não duplica')
-  const denovo = await chamar(token, '/import/parceiros/aplicar', { linhas: parceiros, modo: 'CRIAR' })
+  const denovo = await chamar(token, '/import/parceiros/aplicar', { linhas: parceiros, modo: 'CRIAR', arquivo: ARQUIVO })
   check(denovo.body?.aplicado?.criados === 0, 'nada criado na segunda vez', JSON.stringify(denovo.body?.aplicado))
   check(denovo.body?.ignorar === 2, 'as duas linhas foram reconhecidas como já existentes', `ignorar=${denovo.body?.ignorar}`)
   const total = await prisma.partner.count({ where: { documento: { in: [DOC_A, DOC_B] } } })
@@ -97,13 +99,13 @@ async function main() {
     { numero: NUM_CONTRATO, titulo: 'Contrato do smoke', documentoParceiro: '11.222.333/0001-81', situacao: 'Vigente', inicioVigencia: '01/01/2024', terminoVigencia: '31/12/2026', valorTotal: 'R$ 120.000,00' },
     { numero: 'SMOKE-IMP-ORFAO', titulo: 'Sem parceiro', documentoParceiro: '99.999.999/0001-99', situacao: 'VIGENTE', valorTotal: '1000' },
   ]
-  const confC = await chamar(token, '/import/contratos/conferir', { linhas: contratos, modo: 'CRIAR' })
+  const confC = await chamar(token, '/import/contratos/conferir', { linhas: contratos, modo: 'CRIAR', arquivo: ARQUIVO })
   check(confC.body?.criar === 1 && confC.body?.erro === 1, '1 a criar, 1 órfão barrado', JSON.stringify({ criar: confC.body?.criar, erro: confC.body?.erro }))
   const orfao = confC.body?.linhas?.find((l) => l.acao === 'ERRO')
   check(/Importe os parceiros primeiro/i.test(orfao?.problemas?.[0]?.mensagem ?? ''), 'o erro diz o que fazer', orfao?.problemas?.[0]?.mensagem)
 
   console.log('\n5) Linha com erro não derruba o lote')
-  const apC = await chamar(token, '/import/contratos/aplicar', { linhas: contratos, modo: 'CRIAR' })
+  const apC = await chamar(token, '/import/contratos/aplicar', { linhas: contratos, modo: 'CRIAR', arquivo: ARQUIVO })
   check(apC.body?.aplicado?.criados === 1, 'o contrato bom entrou mesmo com o outro em erro', JSON.stringify(apC.body?.aplicado))
 
   const contrato = await prisma.contract.findFirst({ where: { numero: NUM_CONTRATO } })
@@ -118,7 +120,7 @@ async function main() {
 
   console.log('\n6) Modo "atualizar" sobrescreve em vez de ignorar')
   const alterado = [{ ...contratos[0], titulo: 'Título alterado pelo import' }]
-  const upd = await chamar(token, '/import/contratos/aplicar', { linhas: alterado, modo: 'CRIAR_E_ATUALIZAR' })
+  const upd = await chamar(token, '/import/contratos/aplicar', { linhas: alterado, modo: 'CRIAR_E_ATUALIZAR', arquivo: ARQUIVO })
   check(upd.body?.aplicado?.atualizados === 1, '1 atualizado', JSON.stringify(upd.body?.aplicado))
   const depois = await prisma.contract.findFirst({ where: { numero: NUM_CONTRATO }, select: { titulo: true } })
   check(depois?.titulo === 'Título alterado pelo import', 'o título mudou no banco', depois?.titulo)

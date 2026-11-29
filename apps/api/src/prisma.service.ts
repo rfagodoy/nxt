@@ -25,6 +25,7 @@ const JSON_FIELDS: Record<string, string[]> = {
   ScreenField: ['options', 'validation', 'hiddenCategories', 'requiredCategories'],
   WorkflowCompensation: ['undoData'],
   WorkflowEvent: ['payload'],
+  ImportacaoRegistro: ['antes', 'depois'],
 }
 
 function serialize(model: string | undefined, data: unknown) {

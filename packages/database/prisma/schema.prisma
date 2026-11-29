@@ -34,6 +34,7 @@ model Organization {
   screens        Screen[]
   groupCompanies GroupCompany[]
   orgUnits       OrgUnit[]
+  importacoes    ImportacaoLote[]
 
   @@map("organizations")
 }
@@ -804,4 +805,58 @@ model OrgUnit {
   @@index([groupCompanyId])
   @@index([parentId])
   @@map("org_units")
+}
+
+// ─── Importação de planilha: lote auditado e reversível (L-09, E-05) ─────────
+// Decisão do PO de 29/11/2026: lote + desfazer. O lote guarda quem, quando, quanto tempo,
+// o arquivo (nome + SHA-256 calculado na tela) e o SHA-256 das linhas que chegaram à API;
+// cada registro gravado guarda o antes e o depois dos campos da planilha, na MESMA
+// transação da gravação. No banco, triggers impedem apagar o lote e alterar o registro;
+// do lote só mudam as colunas de conclusão e de desfazer (migração 20261130040005).
+
+model ImportacaoLote {
+  id             String    @id @default(cuid())
+  organizationId String
+  tipo           String // parceiros | contratos
+  modo           String // CRIAR | CRIAR_E_ATUALIZAR
+  arquivoNome    String
+  arquivoSha256  String // do arquivo enviado (bytes), calculado na tela
+  conteudoSha256 String // das linhas recebidas, calculado na API
+  autor          String
+  autorId        String? // id estável (sem FK, como a trilha)
+  iniciadoEm     DateTime
+  concluidoEm    DateTime?
+  duracaoMs      Int?
+  total          Int       @default(0)
+  criados        Int       @default(0)
+  atualizados    Int       @default(0)
+  ignorados      Int       @default(0)
+  erros          Int       @default(0)
+  desfeitoEm     DateTime?
+  desfeitoPor    String?
+  desfeitoPorId  String?
+
+  organization Organization         @relation(fields: [organizationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  registros    ImportacaoRegistro[]
+
+  @@index([organizationId, iniciadoEm])
+  @@map("importacao_lotes")
+}
+
+model ImportacaoRegistro {
+  id           String   @id @default(cuid())
+  loteId       String
+  linha        Int
+  entidadeTipo String // CONTRATO | PARCEIRO
+  entidadeId   String // sem FK: o registro do lote sobrevive ao que ele aponta, como a trilha
+  acao         String // CRIAR | ATUALIZAR
+  antes        String?  @db.NVarChar(Max) // [JSON] campos da planilha antes (null na criação)
+  depois       String   @db.NVarChar(Max) // [JSON] campos da planilha depois
+  versaoDepois DateTime // updatedAt do registro logo após a gravação — o desfazer só age se ainda for este
+  createdAt    DateTime @default(now())
+
+  lote ImportacaoLote @relation(fields: [loteId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([loteId])
+  @@map("importacao_registros")
 }
