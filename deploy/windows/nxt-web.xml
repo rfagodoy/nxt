@@ -8,9 +8,10 @@
   <name>Nxt — Web</name>
   <description>Interface web do Nxt.</description>
 
-  <!-- `npm` resolve o script `start` do workspace (next start). -->
+  <!-- `npm` resolve o script `start` do workspace (next start). `-H 127.0.0.1`: o web só
+       atende a máquina local; quem fala com o mundo é o nginx (decisão do PO, 29/11/2026). -->
   <executable>cmd.exe</executable>
-  <arguments>/c npm run start</arguments>
+  <arguments>/c npm run start -- -H 127.0.0.1</arguments>
   <workingdirectory>C:\nxt\apps\web</workingdirectory>
 
   <envfile>C:\nxt\config\web.env</envfile>

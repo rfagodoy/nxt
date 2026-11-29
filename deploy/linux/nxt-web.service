@@ -21,7 +21,8 @@ Group=nxt
 WorkingDirectory=/opt/nxt/apps/web
 EnvironmentFile=/etc/nxt/web.env
 Environment=NODE_ENV=production
-ExecStart=/usr/bin/npm run start
+# -H 127.0.0.1: o web só atende a máquina local; quem fala com o mundo é o nginx.
+ExecStart=/usr/bin/npm run start -- -H 127.0.0.1
 
 Restart=always
 RestartSec=5

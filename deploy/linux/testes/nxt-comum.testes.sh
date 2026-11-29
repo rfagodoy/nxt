@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# Testes das funções de deploy/linux/nxt-comum.sh.
+#
+# Sem framework (bats etc.): o servidor do cliente não tem, e um teste que só roda na
+# máquina de quem escreveu não protege nada. Uso:
+#   bash deploy/linux/testes/nxt-comum.testes.sh
+# (ou node tools/testar-deploy.mjs, que roda este e os do Windows)
+
+set -uo pipefail
+
+AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../nxt-comum.sh
+. "$AQUI/../nxt-comum.sh"
+
+FALHAS=0
+TOTAL=0
+TMP_TESTES="$(mktemp -d)"
+trap 'rm -rf "$TMP_TESTES"' EXIT
+
+deve() {
+  local nome="$1"; shift
+  TOTAL=$((TOTAL + 1))
+  if ( "$@" ) >/dev/null 2>&1; then
+    printf '  ok  %s\n' "$nome"
+  else
+    FALHAS=$((FALHAS + 1))
+    printf '  XX  %s\n' "$nome"
+  fi
+}
+
+nao_deve() {
+  local nome="$1"; shift
+  TOTAL=$((TOTAL + 1))
+  if ( "$@" ) >/dev/null 2>&1; then
+    FALHAS=$((FALHAS + 1))
+    printf '  XX  %s (deveria falhar)\n' "$nome"
+  else
+    printf '  ok  %s\n' "$nome"
+  fi
+}
+
+echo 'comparar_versao'
+t_menor()   { [[ "$(comparar_versao 2.3.0 3.0.0)" == "-1" ]]; }
+t_igual()   { [[ "$(comparar_versao v3.0.0-codd 3.0.0)" == "0" ]]; }
+t_numero()  { [[ "$(comparar_versao 3.0.10 3.0.9)" == "1" ]]; }
+t_patch()   { [[ "$(comparar_versao 3.0.0 3.0.1)" == "-1" ]]; }
+t_invalida() { comparar_versao abc 1.0.0; }
+deve 'menor' t_menor
+deve 'igual com v e codinome' t_igual
+deve 'compara número, não texto' t_numero
+deve 'menor no patch' t_patch
+nao_deve 'recusa texto que não é versão' t_invalida
+
+echo 'versao_da_pasta'
+t_versao() {
+  local p="$TMP_TESTES/v"; mkdir -p "$p"
+  printf '{\n  "name": "nxt",\n  "version": "3.0.0",\n  "private": true\n}\n' > "$p/package.json"
+  [[ "$(versao_da_pasta "$p")" == "3.0.0" ]]
+}
+t_sem_versao() { [[ -z "$(versao_da_pasta "$TMP_TESTES/nao-existe")" ]]; }
+deve 'lê o package.json' t_versao
+deve 'pasta sem package.json devolve vazio' t_sem_versao
+
+echo 'ajustar_web_env'
+t_web_url() {
+  local f="$TMP_TESTES/web1.env"
+  printf 'PORT=3100\n' > "$f"
+  ajustar_web_env "$f" 3005 >/dev/null
+  grep -qx 'NXT_API_URL=http://127.0.0.1:3005' "$f" && grep -qx 'PORT=3100' "$f" && grep -qx 'NODE_ENV=production' "$f"
+}
+t_web_porta() {
+  local f="$TMP_TESTES/web2.env"; : > "$f"
+  ajustar_web_env "$f" 3001 >/dev/null
+  grep -qx 'PORT=3000' "$f"
+}
+t_web_publicas() {
+  local f="$TMP_TESTES/web3.env"
+  printf '%s\nOUTRA=fica\n' "NEXT_PUBLIC_""X=/api" > "$f"
+  local removidas; removidas="$(ajustar_web_env "$f" 3001)"
+  ! grep -q '^NEXT_PUBLIC_' "$f" && grep -qx 'OUTRA=fica' "$f" && [[ "$removidas" == "NEXT_PUBLIC_""X" ]]
+}
+t_web_novo() {
+  local f="$TMP_TESTES/web4.env"; rm -f "$f"
+  ajustar_web_env "$f" 3001 >/dev/null
+  grep -qx 'NXT_API_URL=http://127.0.0.1:3001' "$f"
+}
+deve 'grava NXT_API_URL com a porta da API e preserva PORT' t_web_url
+deve 'porta padrão do web é 3000' t_web_porta
+deve 'remove toda chave NEXT_PUBLIC_ e devolve as removidas' t_web_publicas
+deve 'cria o arquivo quando não existe' t_web_novo
+
+echo 'ler_env'
+t_ler_env() {
+  local f="$TMP_TESTES/a.env"
+  printf 'A=x=y\nB="2"\n' > "$f"
+  [[ "$(ler_env "$f" A)" == "x=y" && "$(ler_env "$f" B)" == "2" && -z "$(ler_env "$f" C)" ]]
+}
+deve 'lê valor com = e tira aspas' t_ler_env
+
+echo 'novo_segredo'
+t_segredo() { local s; s="$(novo_segredo)"; [[ ${#s} -eq 64 ]]; }
+t_segredos() { [[ "$(novo_segredo)" != "$(novo_segredo)" ]]; }
+deve '48 bytes em base64 (64 caracteres)' t_segredo
+deve 'duas chamadas, dois segredos' t_segredos
+
+echo ''
+if [[ $FALHAS -gt 0 ]]; then
+  echo "REPROVADO: $FALHAS de $TOTAL teste(s)"
+  exit 1
+fi
+echo "OK: $TOTAL teste(s)"

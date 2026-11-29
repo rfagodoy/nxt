@@ -77,34 +77,15 @@ function Assert-Admin {
   }
 }
 
-# Segredo forte o suficiente para assinar JWT. `New-Guid` NÃO serve: é previsível
-# demais para material criptográfico.
-function Novo-Segredo {
-  $bytes = [byte[]]::new(48)
-  [System.Security.Cryptography.RandomNumberGenerator]::Fill($bytes)
-  return [Convert]::ToBase64String($bytes)
-}
+. (Join-Path $PSScriptRoot 'nxt-comum.ps1')
 
-# Lê um .env já existente para preservar o que não deve mudar numa atualização.
-function Ler-Env($caminho) {
-  $mapa = @{}
-  if (Test-Path $caminho) {
-    foreach ($linha in Get-Content $caminho) {
-      if ($linha -match '^\s*([A-Z_][A-Z0-9_]*)\s*=\s*(.*)$') {
-        $mapa[$Matches[1]] = $Matches[2].Trim('"')
-      }
-    }
-  }
-  return $mapa
-}
-
+# Grava o .env e restringe a SYSTEM e Administradores (SIDs, não nomes: o nome do grupo
+# muda com o idioma do Windows). O arquivo tem a senha do banco e o segredo de
+# assinatura dos tokens: herdar a permissão da pasta deixaria qualquer usuário lendo.
 function Escrever-Env($caminho, $mapa) {
-  $linhas = $mapa.GetEnumerator() | Sort-Object Name | ForEach-Object { "$($_.Name)=$($_.Value)" }
-  Set-Content -Path $caminho -Value $linhas -Encoding UTF8
-  # Só SYSTEM e Administradores. O arquivo tem a senha do banco e o segredo de
-  # assinatura dos tokens: herdar a permissão da pasta deixaria qualquer usuário lendo.
-  icacls $caminho /inheritance:r /grant:r "SYSTEM:(R,W)" "BUILTIN\Administradores:(R,W)" 2>$null | Out-Null
-  if ($LASTEXITCODE -ne 0) { icacls $caminho /inheritance:r /grant:r "SYSTEM:(R,W)" "BUILTIN\Administrators:(R,W)" | Out-Null }
+  Gravar-Env $caminho $mapa
+  icacls $caminho /inheritance:r /grant:r "*S-1-5-18:(R,W)" "*S-1-5-32-544:(R,W)" | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw "Falha ao restringir a permissão de $caminho (icacls $LASTEXITCODE)." }
 }
 
 Assert-Admin
@@ -180,9 +161,7 @@ Escrever-Env "$Root\config\api.env" $api
 Ok 'config\api.env escrito (somente SYSTEM e Administradores)'
 
 $web = Ler-Env "$Root\config\web.env"
-$web['NODE_ENV'] = 'production'
-$web['PORT'] = if ($web['PORT']) { $web['PORT'] } else { '3000' }
-$web['NEXT_PUBLIC_API_URL'] = if ($web['NEXT_PUBLIC_API_URL']) { $web['NEXT_PUBLIC_API_URL'] } else { '/api' }
+foreach ($k in (Ajustar-WebEnv $web $api['PORT'])) { Aviso "web.env: $k removida (vale só no build; o web fala com a API por NXT_API_URL)" }
 Escrever-Env "$Root\config\web.env" $web
 Ok 'config\web.env escrito'
 

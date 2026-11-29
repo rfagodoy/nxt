@@ -57,6 +57,8 @@ done
 [[ $EUID -eq 0 ]] || erro 'Rode como root (systemd e /etc/nxt exigem privilégio).'
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=nxt-comum.sh
+. "$AQUI/nxt-comum.sh"
 [[ -n "$ORIGEM" ]] || ORIGEM="$(cd "$AQUI/../.." && pwd)"
 [[ -d "$ORIGEM" ]] || erro "Pasta de origem não encontrada: $ORIGEM"
 
@@ -105,9 +107,6 @@ for parte in apps/api apps/web packages deploy tools node_modules package.json p
 done
 
 passo 'Configuração e segredos'
-novo_segredo() { head -c 48 /dev/urandom | base64 | tr -d '\n'; }
-
-ler_env() { [[ -f "$1" ]] && grep -E "^$2=" "$1" | tail -1 | cut -d= -f2- || true; }
 
 API_ENV="$CONFIG_DIR/api.env"
 DATABASE_URL_ATUAL="$(ler_env "$API_ENV" DATABASE_URL)"
@@ -147,11 +146,10 @@ fi
 chown root:"$USUARIO" "$API_ENV"; chmod 640 "$API_ENV"
 ok 'api.env escrito (leitura só para root e o usuário de serviço)'
 
-cat > "$CONFIG_DIR/web.env" <<EOF
-NODE_ENV=production
-PORT=3000
-NEXT_PUBLIC_API_URL=/api
-EOF
+# Preserva o que o cliente acrescentou ao web.env (antes o arquivo era reescrito inteiro).
+while IFS= read -r removida; do
+  [[ -n "$removida" ]] && aviso "web.env: $removida removida (vale só no build; o web fala com a API por NXT_API_URL)"
+done < <(ajustar_web_env "$CONFIG_DIR/web.env" 3001)
 chown root:"$USUARIO" "$CONFIG_DIR/web.env"; chmod 640 "$CONFIG_DIR/web.env"
 ok 'web.env escrito'
 

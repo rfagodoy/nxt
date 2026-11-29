@@ -1,0 +1,101 @@
+﻿<#
+  Funções comuns dos scripts de implantação do Windows (instalador, serviços, backup,
+  volta e verificação).
+
+  Por que existe: a lógica que decide alguma coisa — comparar versões, montar o .env,
+  escolher permissões, ler a conexão do banco — ficava espalhada no meio dos
+  instaladores, onde só dava para testar instalando. Aqui ela é pequena, sem efeito
+  colateral sempre que possível, e tem teste (testes\nxt-comum.testes.ps1).
+
+  Uso (dot-source):  . (Join-Path $PSScriptRoot 'nxt-comum.ps1')
+
+  Compatível com o Windows PowerShell 5.1 do Windows Server: nada de ??, ?:, && nem
+  APIs do .NET Core (ex.: RandomNumberGenerator::Fill não existe no .NET Framework).
+#>
+
+# ── Versão ─────────────────────────────────────────────────────────────────────
+
+# Compara duas versões X.Y.Z. Aceita "v" na frente e sufixo de codinome ("3.0.0-codd"),
+# que não entra na comparação. Devolve -1, 0 ou 1. Lança se não for versão: comparar
+# texto inválido como se fosse zero deixaria instalar por cima de qualquer coisa.
+function Comparar-Versao([string]$a, [string]$b) {
+  $pa = Converter-Versao $a
+  $pb = Converter-Versao $b
+  for ($i = 0; $i -lt 3; $i++) {
+    if ($pa[$i] -lt $pb[$i]) { return -1 }
+    if ($pa[$i] -gt $pb[$i]) { return 1 }
+  }
+  return 0
+}
+
+function Converter-Versao([string]$v) {
+  if ($v -notmatch '^\s*v?(\d+)\.(\d+)\.(\d+)') { throw "Versão inválida: '$v' (esperado X.Y.Z)." }
+  return @([int]$Matches[1], [int]$Matches[2], [int]$Matches[3])
+}
+
+# Versão gravada no package.json da raiz de uma instalação ou de uma origem.
+function Ler-VersaoDaPasta([string]$pasta) {
+  $pkg = Join-Path $pasta 'package.json'
+  if (-not (Test-Path $pkg)) { return $null }
+  try {
+    $json = Get-Content $pkg -Raw | ConvertFrom-Json
+    if ($json.version) { return [string]$json.version }
+  } catch { }
+  return $null
+}
+
+# ── Arquivos .env ──────────────────────────────────────────────────────────────
+
+function Ler-Env([string]$caminho) {
+  $mapa = @{}
+  if (Test-Path $caminho) {
+    # -Encoding UTF8: sem ele o PowerShell 5.1 lê arquivo sem BOM como ANSI e o "ç" vira lixo.
+    foreach ($linha in Get-Content -Encoding UTF8 $caminho) {
+      if ($linha -match '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$') {
+        $mapa[$Matches[1]] = $Matches[2].Trim().Trim('"')
+      }
+    }
+  }
+  return $mapa
+}
+
+function Linhas-DoEnv([hashtable]$mapa) {
+  return @($mapa.GetEnumerator() | Sort-Object Name | ForEach-Object { "$($_.Name)=$($_.Value)" })
+}
+
+# Grava em UTF-8 SEM BOM. O Set-Content -Encoding UTF8 do PowerShell 5.1 põe BOM, e o
+# `node --env-file` leria o BOM como parte do nome da primeira variável — que então
+# "some" sem erro nenhum. A permissão do arquivo é aplicada depois, por Aplicar-Acl.
+function Gravar-Env([string]$caminho, [hashtable]$mapa) {
+  $pasta = Split-Path -Parent $caminho
+  if ($pasta -and -not (Test-Path $pasta)) { New-Item -ItemType Directory -Path $pasta -Force | Out-Null }
+  [IO.File]::WriteAllLines($caminho, [string[]](Linhas-DoEnv $mapa), (New-Object Text.UTF8Encoding $false))
+}
+
+# Ajusta o web.env da instalação (o mapa é alterado no lugar).
+#  · NXT_API_URL: endereço interno da API, lido pelo servidor do Next em tempo de
+#    execução. O navegador nunca fala com a API direto (decisão do PO, 29/11/2026).
+#  · Remove toda chave NEXT_PUBLIC_*: elas são embutidas no bundle no BUILD; num .env
+#    de execução não fazem nada além de confundir quem lê. A antiga, do endereço
+#    público da API, é exatamente a que a decisão aposentou.
+# Devolve os nomes removidos, para o instalador avisar.
+function Ajustar-WebEnv([hashtable]$web, [string]$portaApi) {
+  if (-not $portaApi) { $portaApi = '3001' }
+  $removidas = @($web.Keys | Where-Object { $_ -like 'NEXT_PUBLIC_*' })
+  foreach ($k in $removidas) { $web.Remove($k) }
+  $web['NODE_ENV'] = 'production'
+  if (-not $web['PORT']) { $web['PORT'] = '3000' }
+  $web['NXT_API_URL'] = "http://127.0.0.1:$portaApi"
+  return $removidas
+}
+
+# ── Segredos ───────────────────────────────────────────────────────────────────
+
+# Segredo forte o bastante para assinar JWT. `New-Guid` NÃO serve: é previsível demais
+# para material criptográfico.
+function Novo-Segredo {
+  $bytes = New-Object byte[] 48
+  $rng = New-Object System.Security.Cryptography.RNGCryptoServiceProvider
+  try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
+  return [Convert]::ToBase64String($bytes)
+}
