@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common'
 import { PrismaService } from '../prisma.service'
-import { ConferenciaTelaService, type OrigemDaGravacao } from '../screens/conferencia-tela.service'
+import { ConferenciaTelaService } from '../screens/conferencia-tela.service'
 import type { CurrentUserData } from '../auth/current-user.decorator'
 import type { ConferenciaDaGravacao } from '../contracts/contracts.service'
 import { CreatePartnerDto } from './dto/create-partner.dto'

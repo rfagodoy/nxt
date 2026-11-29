@@ -2,7 +2,7 @@ import { Injectable, NotFoundException, BadRequestException, ConflictException }
 import { PrismaService } from '../prisma.service'
 import {
   conferirNaoArquivado, dadosDeArquivar, dadosDeRestaurar, exigir, motivoParaNaoArquivar, motivoParaNaoRestaurar,
-  mudancasDoArquivamento, statusAoRestaurarWorkflow, filtroDeArquivados, type Autor as AutorDoArquivamento,
+  mudancasDoArquivamento, statusAoRestaurarWorkflow, filtroDeArquivados,
 } from '../database/arquivamento'
 import { CreateProcessDto } from './dto/create-process.dto'
 import { UpdateProcessDto } from './dto/update-process.dto'
