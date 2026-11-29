@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { urlDaApi, cabecalhoDeIp } from '@/lib/api-interna'
+import { recusaOutraOrigem } from '@/lib/mesma-origem'
 
 
 /**
@@ -11,6 +12,8 @@ import { urlDaApi, cabecalhoDeIp } from '@/lib/api-interna'
  * não servir — inválido, usado e vencido dão a mesma resposta.
  */
 export async function POST(req: Request) {
+  const recusa = recusaOutraOrigem(req)
+  if (recusa) return recusa
   const body = await req.json().catch(() => null)
   if (!body?.token || !body?.newPassword) {
     return NextResponse.json({ error: 'Link inválido ou senha não informada.' }, { status: 400 })

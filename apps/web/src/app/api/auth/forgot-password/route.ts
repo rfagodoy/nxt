@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { urlDaApi, cabecalhoDeIp } from '@/lib/api-interna'
+import { recusaOutraOrigem } from '@/lib/mesma-origem'
 
 
 /**
@@ -14,6 +15,8 @@ import { urlDaApi, cabecalhoDeIp } from '@/lib/api-interna'
 const NEUTRA = { ok: true, mensagem: 'Se houver uma conta ativa com esse e-mail, o link de redefinição foi enviado.' }
 
 export async function POST(req: Request) {
+  const recusa = recusaOutraOrigem(req)
+  if (recusa) return recusa
   const body = await req.json().catch(() => null)
   if (!body?.email) return NextResponse.json({ error: 'Informe o e-mail.' }, { status: 400 })
 

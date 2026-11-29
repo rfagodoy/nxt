@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { urlDaApi, cabecalhoDeIp } from '@/lib/api-interna'
+import { recusaOutraOrigem } from '@/lib/mesma-origem'
 import { cookies } from 'next/headers'
 import { setAuthCookies } from '@/lib/auth-cookies'
 
@@ -10,6 +11,8 @@ import { setAuthCookies } from '@/lib/auth-cookies'
  * para a UI mostrar a mensagem certa.
  */
 export async function POST(req: Request) {
+  const recusa = recusaOutraOrigem(req)
+  if (recusa) return recusa
   const body = await req.json().catch(() => null)
   if (!body?.email || !body?.password) {
     return NextResponse.json({ error: 'Informe e-mail e senha.' }, { status: 400 })
