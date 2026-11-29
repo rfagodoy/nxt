@@ -1,8 +1,9 @@
 /* Smoke das BORDAS de processo, direto na API (produção local).
    Cobre: aviso ao criar tarefa · delegação (troca de dono + aviso) · aviso preventivo
    e de prazo vencido (varredura) · cancelamento com motivo (histórico + aviso). */
-const API = 'http://localhost:3001/api'
-const PASS = process.env.SMOKE_PASS || 'Nxt@2026'
+const API = `${process.env.SMOKE_API ?? 'http://localhost:3001'}/api`
+import { senhaDoSmoke } from './ambiente.mjs'
+const PASS = senhaDoSmoke()
 
 /* O painel do sininho devolve { items, unread } (antes era um array cru): a leitura
    passou a ser paginada quando o histórico deixou de ser descartável. */

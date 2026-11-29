@@ -3,8 +3,9 @@
    (contrato, aditivo, distrato) e exercita o ciclo completo. */
 import { PrismaClient } from '@prisma/client'
 const p = new PrismaClient()
-const API = 'http://localhost:3001/api'
-const PASS = process.env.SMOKE_PASS || 'Nxt@2026'
+const API = `${process.env.SMOKE_API ?? 'http://localhost:3001'}/api`
+import { senhaDoSmoke } from './ambiente.mjs'
+const PASS = senhaDoSmoke()
 
 let pass = 0, fail = 0
 const check = (ok, label, extra = '') => { if (ok) { pass++; console.log(`  OK   ${label}`) } else { fail++; console.log(`  FALHA ${label} ${extra}`) } }

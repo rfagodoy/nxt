@@ -2,7 +2,10 @@
  * para avaliar os gráficos do dashboard e a caixa de tarefas com volume real.
  *
  * Tudo que este script cria fica marcado com o prefixo "DEMO" na razão social / no
- * título — é assim que `--limpar` encontra o que remover sem tocar em dado de verdade.
+ * título, e o id de cada registro vai para `.nxt-roteiros/seed-demo.json`. O `--limpar`
+ * apaga SÓ esses ids (T-05) — antes apagava tudo que começasse com "DEMO", inclusive
+ * um parceiro "DEMO Engenharia" cadastrado de verdade. Se houver algo "DEMO" que não
+ * está no registro, o script para em vez de misturar.
  *
  *   node tools/smoke/run-with-env.mjs tools/seed-demo.mjs            (cria)
  *   node tools/smoke/run-with-env.mjs tools/seed-demo.mjs --limpar   (remove)
@@ -11,6 +14,7 @@
  */
 import { PrismaClient } from '@prisma/client'
 import { randomUUID } from 'node:crypto'
+import { novoRegistro, carregarRegistro, apagarCriados, exigirMarcaLivre } from './smoke/registro-de-criados.mjs'
 
 const prisma = new PrismaClient()
 const MARCA = 'DEMO'
@@ -70,24 +74,41 @@ const NOMES_TAREFA = [
   'Conferir o cadastro bancário para o primeiro pagamento',
 ]
 
-async function limpar() {
-  const insts = await prisma.processInstance.findMany({
-    where: { state: { contains: MARCA } }, select: { id: true },
-  })
-  const ids = insts.map((i) => i.id)
-  if (ids.length) {
-    await prisma.workflowTask.deleteMany({ where: { instanceId: { in: ids } } })
-    await prisma.workflowEvent.deleteMany({ where: { instanceId: { in: ids } } })
-    await prisma.processInstance.deleteMany({ where: { id: { in: ids } } })
-  }
-  const c = await prisma.contract.deleteMany({ where: { titulo: { startsWith: MARCA } } })
-  const p = await prisma.partner.deleteMany({ where: { razaoSocial: { startsWith: MARCA } } })
-  return { instancias: ids.length, contratos: c.count, parceiros: p.count }
+/* dependentes antes: tarefa e evento apontam para a instância */
+const ORDEM = ['workflowTask', 'workflowEvent', 'processInstance', 'contract', 'partner']
+const NOME_DO_REGISTRO = 'seed-demo'
+let registro = novoRegistro(NOME_DO_REGISTRO)
+
+/** Apaga o que uma execução anterior registrou. Sem registro, não apaga nada. */
+async function limparAnterior() {
+  const anterior = carregarRegistro(NOME_DO_REGISTRO)
+  if (!anterior) return null
+  const apagados = await apagarCriados(prisma, anterior, ORDEM)
+  anterior.apagarArquivo()
+  return apagados
+}
+
+async function exigirDemoLivre() {
+  exigirMarcaLivre({
+    [`parceiro(s) "${MARCA} …" fora do registro`]: await prisma.partner.count({ where: { razaoSocial: { startsWith: `${MARCA} ` } } }),
+    [`contrato(s) "${MARCA} …" fora do registro`]: await prisma.contract.count({ where: { titulo: { startsWith: `${MARCA} ` } } }),
+    [`processo(s) com origem ${MARCA} fora do registro`]: await prisma.processInstance.count({ where: { state: { contains: `"origem":"${MARCA}"` } } }),
+  }, 'Eles não foram criados por um seed-demo registrado nesta máquina; confira e remova à mão, ou use outro banco.')
+}
+
+/** Cria e anota o id na hora (o registro vai para o disco a cada criação: se o script
+ *  cair no meio, o `--limpar` ainda sabe o que apagar). */
+async function criar(modelo, args) {
+  const feito = await prisma[modelo].create(args)
+  registro.anotar(modelo, [feito.id])
+  registro.salvar()
+  return feito
 }
 
 async function main() {
   if (process.argv.includes('--limpar')) {
-    console.log('Removido:', await limpar())
+    const apagados = await limparAnterior()
+    console.log(apagados ? `Removido: ${JSON.stringify(apagados)}` : `Nada registrado em ${registro.arquivo} — nada removido.`)
     return
   }
 
@@ -96,13 +117,15 @@ async function main() {
   const admin = await prisma.user.findFirst({ where: { role: 'admin', status: 'ATIVO' }, select: { id: true, email: true } })
   const def = await prisma.processDefinition.findFirst({ where: { organizationId: org.id }, orderBy: { createdAt: 'desc' } })
 
-  console.log('Limpando massa DEMO anterior…', await limpar())
+  console.log('Limpando massa DEMO anterior (pelo registro)…', (await limparAnterior()) ?? 'nada registrado')
+  await exigirDemoLivre()
+  registro = novoRegistro(NOME_DO_REGISTRO)
 
   /* ── Parceiros ────────────────────────────────────────────────────────────── */
   const statusParceiro = [...Array(28).fill('ATIVO'), ...Array(9).fill('INATIVO'), ...Array(8).fill('EM_CADASTRAMENTO')]
   const parceiros = []
   for (let i = 0; i < statusParceiro.length; i++) {
-    parceiros.push(await prisma.partner.create({
+    parceiros.push(await criar('partner', {
       data: {
         organizationId: org.id,
         categoria: 'PJ_BR',
@@ -127,7 +150,7 @@ async function main() {
        situação seria criar um estado que o sistema não conhece. */
     const termino = vencido ? dias(-inteiro(1, 90)) : dias(inteiro(30, 900))
 
-    await prisma.contract.create({
+    await criar('contract', {
       data: {
         organizationId: org.id,
         numero: `${MARCA}-${String(seq).padStart(4, '0')}`,
@@ -186,7 +209,7 @@ async function main() {
         edges: [],
       }
 
-      const inst = await prisma.processInstance.create({
+      const inst = await criar('processInstance', {
         data: {
           processDefinitionId: def.id,
           status,
@@ -207,7 +230,7 @@ async function main() {
       /* Cancelamento com MOTIVO: ele vive em workflow_events, não numa coluna —
          um processo que termina em silêncio é um processo que ninguém explica. */
       if (tipo === 'CANCELLED') {
-        await prisma.workflowEvent.create({
+        await criar('workflowEvent', {
           data: {
             instanceId: inst.id,
             event: 'CANCELADO',
@@ -221,7 +244,7 @@ async function main() {
          O atraso vem do dueAt no passado. */
       if (rodando) {
         const atrasado = tipo === 'RUNNING_ATRASADO'
-        await prisma.workflowTask.create({
+        await criar('workflowTask', {
           data: {
             instanceId: inst.id,
             tokenId: randomUUID(),
@@ -240,12 +263,13 @@ async function main() {
   }
 
   const [cc, pp, ii, tt] = await Promise.all([
-    prisma.contract.count({ where: { titulo: { startsWith: MARCA } } }),
-    prisma.partner.count({ where: { razaoSocial: { startsWith: MARCA } } }),
-    prisma.processInstance.count({ where: { state: { contains: MARCA } } }),
-    prisma.workflowTask.count({ where: { status: 'PENDING' } }),
+    prisma.contract.count({ where: { id: { in: registro.ids('contract') } } }),
+    prisma.partner.count({ where: { id: { in: registro.ids('partner') } } }),
+    prisma.processInstance.count({ where: { id: { in: registro.ids('processInstance') } } }),
+    prisma.workflowTask.count({ where: { id: { in: registro.ids('workflowTask') }, status: 'PENDING' } }),
   ])
   console.log(`\nNo banco: ${pp} parceiros · ${cc} contratos · ${ii} processos · ${tt} tarefas pendentes`)
+  console.log(`Registro dos ids: ${registro.arquivo}`)
   console.log('Para remover: node tools/smoke/run-with-env.mjs tools/seed-demo.mjs --limpar')
 }
 

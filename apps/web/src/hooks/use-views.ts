@@ -24,7 +24,7 @@ export function useViews(moduleSlug: string) {
     try {
       const raw = localStorage.getItem(key)
       setViews(raw ? JSON.parse(raw) : [])
-    } catch {}
+    } catch { /* localStorage indisponível (navegação privada, cota cheia): segue sem a preferência */ }
   }, [key])
 
   useEffect(() => {

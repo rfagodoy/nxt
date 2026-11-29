@@ -51,7 +51,7 @@ function readLogs(partnerId: string): LogEntry[] {
 }
 
 function writeLogs(partnerId: string, entries: LogEntry[]) {
-  try { localStorage.setItem(storageKey(partnerId), JSON.stringify(entries)) } catch {}
+  try { localStorage.setItem(storageKey(partnerId), JSON.stringify(entries)) } catch { /* localStorage indisponível (navegação privada, cota cheia): segue sem a preferência */ }
 }
 
 export function getLogUser(): string {

@@ -18,7 +18,7 @@
 import { PrismaClient } from '@prisma/client'
 import { createHash, randomBytes } from 'crypto'
 
-const API = 'http://localhost:3001/api'
+const API = `${process.env.SMOKE_API ?? 'http://localhost:3001'}/api`
 const prisma = new PrismaClient()
 
 const EMAIL = 'smoke-reset@nxt-smoke.com.br'
