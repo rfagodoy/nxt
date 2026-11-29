@@ -5,6 +5,7 @@ import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler'
 import { AuthModule } from './auth/auth.module'
 import { JwtAuthGuard } from './auth/jwt-auth.guard'
 import { RolesGuard } from './auth/roles.guard'
+import { TrocaDeSenhaGuard } from './auth/troca-de-senha.guard'
 import { HealthController } from './health/health.controller'
 import { DiagnosticoService } from './health/diagnostico.service'
 import { PrismaService } from './prisma.service'
@@ -74,6 +75,8 @@ const throttleLimit = Number(process.env.THROTTLE_LIMIT ?? 300)
     // Depois da sessão: toda rota declara o acesso (@Public, @Autenticado, @Roles) e a
     // que não declara é recusada (auth/roles.guard.ts).
     { provide: APP_GUARD, useClass: RolesGuard },
+    // Senha provisória: só deixa trocar a senha (auth/troca-de-senha.guard.ts).
+    { provide: APP_GUARD, useClass: TrocaDeSenhaGuard },
     // Tempo real: toda gravação bem-sucedida avisa os navegadores da organização.
     { provide: APP_INTERCEPTOR, useClass: RealtimeInterceptor },
     DiagnosticoService,
