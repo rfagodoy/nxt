@@ -81,3 +81,16 @@ O `seed-demo` grava os ids em `.nxt-roteiros/seed-demo.json` (fora do Git) para 
 `--limpar` rodado depois. Sem esse arquivo, `--limpar` não apaga nada.
 
 O endereço da API vem de `SMOKE_API` (padrão `http://localhost:3001`).
+
+### Rollback com falha provocada (T-04)
+
+```bash
+SMOKE_PASS=... node tools/smoke/run-with-env.mjs tools/smoke/smoke-rollback.mjs
+```
+
+Instala por alguns segundos um gatilho no banco que faz falhar a gravação da trilha no
+meio de uma importação e de uma ativação de workflow, e confere que nada ficou pela
+metade (parceiro sem trilha, workflow ativo sem registro de quem ativou). Remove os
+gatilhos e o que criou no fim. Só roda em banco com nome `nxt_ad_*`, `nxt_ci*` ou
+`*_teste`. **Falha hoje de propósito**: importação e ativação ainda não gravam em
+transação — é o teste que a etapa de transações tem de fazer passar.
