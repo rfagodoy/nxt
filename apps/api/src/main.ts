@@ -9,6 +9,7 @@ import { PrismaService } from './prisma.service'
 import { assertMigrations } from './database/migrations-guard'
 import { StructuredLogger } from './observability/structured-logger'
 import { semCache } from './observability/sem-cache'
+import { excecaoDeValidacao } from './erros/mensagens-de-validacao'
 
 async function bootstrap() {
   /* Logger próprio desde o create(): assim TODA linha — inclusive as que o Nest emite
@@ -65,6 +66,8 @@ async function bootstrap() {
       whitelist: true,
       transform: true,
       forbidNonWhitelisted: true,
+      // Frases em português, sem o "must be a string" da biblioteca (F-01).
+      exceptionFactory: excecaoDeValidacao,
     }),
   )
 
