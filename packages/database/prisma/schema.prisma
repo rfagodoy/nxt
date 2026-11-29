@@ -97,7 +97,8 @@ model RefreshToken {
 }
 
 // Auditoria de login (sucesso e falha). Sem FK de propósito: o registro deve
-// sobreviver à deleção do usuário, para investigação de incidentes.
+// sobreviver à deleção do usuário, para investigação de incidentes. Imutável no banco
+// (trigger que recusa UPDATE e DELETE, migração 20261130040001).
 model LoginEvent {
   id             String   @id @default(cuid())
   organizationId String?
@@ -133,7 +134,6 @@ model ProcessDefinition {
   organization Organization      @relation(fields: [organizationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   instances    ProcessInstance[]
   versions     ProcessDefinitionVersion[]
-  auditLogs    ProcessAuditLog[]
 
   @@map("process_definitions")
 }
@@ -163,6 +163,10 @@ model ProcessDefinitionVersion {
   @@map("process_definition_versions")
 }
 
+// Trilha de auditoria do workflow. SEM FK de propósito (L-06, decisão do PO de 29/11/2026): a
+// trilha sobrevive ao registro — antes, o onDelete: Cascade apagava o histórico junto. No
+// banco, um trigger recusa UPDATE e DELETE nesta tabela (migração 20261130040001): só se
+// acrescenta linha, nunca se reescreve o passado.
 // Auditoria da DEFINIÇÃO do workflow (quem mexeu no desenho), no molde de
 // ContractAuditLog. Não confundir com WorkflowEvent, que é o histórico de EXECUÇÃO
 // de uma instância — este responde "quem alterou o processo", aquele "o que aconteceu
@@ -176,9 +180,7 @@ model ProcessAuditLog {
   changes   String   @default("[]") @db.NVarChar(Max) // [JSON] [{ field, label, before, after }]
   createdAt DateTime @default(now())
 
-  process ProcessDefinition @relation(fields: [processId], references: [id], onDelete: Cascade)
-
-  @@index([processId])
+  @@index([processId, createdAt])
   @@map("process_audit_logs")
 }
 
@@ -388,12 +390,14 @@ model Partner {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
-  auditLogs PartnerAuditLog[]
-
   @@index([organizationId])
   @@map("partners")
 }
 
+// Trilha de auditoria do parceiro. SEM FK de propósito (L-06, decisão do PO de 29/11/2026): a
+// trilha sobrevive ao registro — antes, o onDelete: Cascade apagava o histórico junto. No
+// banco, um trigger recusa UPDATE e DELETE nesta tabela (migração 20261130040001): só se
+// acrescenta linha, nunca se reescreve o passado.
 model PartnerAuditLog {
   id        String   @id @default(cuid())
   partnerId String
@@ -404,9 +408,7 @@ model PartnerAuditLog {
   changes   String   @default("[]") @db.NVarChar(Max) // [JSON] [{ field, label, before, after }]
   createdAt DateTime @default(now())
 
-  partner Partner @relation(fields: [partnerId], references: [id], onDelete: Cascade)
-
-  @@index([partnerId])
+  @@index([partnerId, createdAt])
   @@map("partner_audit_logs")
 }
 
@@ -471,13 +473,16 @@ model Contract {
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
 
-  auditLogs     ContractAuditLog[]
   notifications Notification[]
 
   @@index([organizationId])
   @@map("contracts")
 }
 
+// Trilha de auditoria do contrato. SEM FK de propósito (L-06, decisão do PO de 29/11/2026): a
+// trilha sobrevive ao registro — antes, o onDelete: Cascade apagava o histórico junto. No
+// banco, um trigger recusa UPDATE e DELETE nesta tabela (migração 20261130040001): só se
+// acrescenta linha, nunca se reescreve o passado.
 model ContractAuditLog {
   id         String   @id @default(cuid())
   contractId String
@@ -488,9 +493,7 @@ model ContractAuditLog {
   changes    String   @default("[]") @db.NVarChar(Max) // [JSON] [{ field, label, before, after }]
   createdAt  DateTime @default(now())
 
-  contract Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
-
-  @@index([contractId])
+  @@index([contractId, createdAt])
   @@map("contract_audit_logs")
 }
 
