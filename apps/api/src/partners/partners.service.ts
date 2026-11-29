@@ -4,6 +4,8 @@ import { CreatePartnerDto } from './dto/create-partner.dto'
 import { UpdatePartnerDto } from './dto/update-partner.dto'
 import { QueryPartnersDto } from './dto/query-partners.dto'
 import { isDocumentoValido } from '@nxt/contracts-core'
+import { compararValoresDaLista, ordemDaLista } from './ordem-da-lista'
+import { tamanhoDaPagina } from '../contracts/list-query'
 import {
   type CustomFieldMeta, isNegateOp, customValueWhere, displayCustomValue, customSearchOr,
 } from './custom-field-query'
@@ -309,10 +311,7 @@ function buildWhere(
 }
 
 function buildOrder(sort?: { col: string; dir: 'asc' | 'desc' }) {
-  if (!sort) return { createdAt: 'desc' as const }
-  const field = SORT_FIELD[sort.col]
-  if (!field) return { createdAt: 'desc' as const }
-  return { [field]: sort.dir as 'asc' | 'desc' }
+  return ordemDaLista(sort, SORT_FIELD) // sempre com desempate por id (E-01)
 }
 
 /** Colunas do Partner trazidas para a listagem (reutilizado nos dois caminhos de query). */
@@ -525,7 +524,7 @@ export class PartnersService {
 
   async query(dto: QueryPartnersDto, organizationId: string) {
     const page     = Math.max(1, dto.page ?? 1)
-    const pageSize = Math.min(Math.max(1, dto.pageSize ?? 50), 10000)
+    const pageSize = tamanhoDaPagina(dto.pageSize, 50)
 
     /* Filtro na coluna = "contém" em cada coluna preenchida, sempre em E — passa pelos
        MESMOS tradutores dos Filtros avançados (nativos, JSON e personalizados). */
@@ -608,15 +607,8 @@ export class PartnersService {
       for (const v of vals) valMap.set(v.subjectId, displayCustomValue(v.value, meta))
     }
 
-    const mult = dir === 'asc' ? 1 : -1
-    const sorted = [...allIds].sort((a, b) => {
-      const va = valMap.get(a) ?? ''
-      const vb = valMap.get(b) ?? ''
-      if (va === vb) return 0
-      if (!va) return 1  // vazios sempre por último, independentemente da direção
-      if (!vb) return -1
-      return mult * va.localeCompare(vb, 'pt-BR', { numeric: true, sensitivity: 'base' })
-    })
+    // vazios sempre por último, independentemente da direção; empate desempata por id
+    const sorted = [...allIds].sort((a, b) => compararValoresDaLista(valMap.get(a) ?? '', valMap.get(b) ?? '', a, b, dir))
 
     const pageIds = sorted.slice((page - 1) * pageSize, page * pageSize)
     const rows = pageIds.length

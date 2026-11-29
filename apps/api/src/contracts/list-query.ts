@@ -8,7 +8,7 @@
  * linhas da organização, filtra/ordena aqui e devolve SÓ a página — o navegador
  * deixa de receber a base inteira (o problema real da escala).
  */
-import { effectiveSituacao, todayISO } from '@nxt/contracts-core'
+import { effectiveSituacao, terminoVigente, todayISO, type CoreContract } from '@nxt/contracts-core'
 import { displayCustomValue, type CustomFieldMeta } from '../partners/custom-field-query'
 
 /** Linha da listagem — shape do toRow (contracts.service). */
@@ -206,8 +206,12 @@ export function applyQuery(
     out = [...out].sort((a, b) => {
       const va = customMeta.has(sort.col) ? norm(customText(a, sort.col)) : sortValue(a, sort.col)
       const vb = customMeta.has(sort.col) ? norm(customText(b, sort.col)) : sortValue(b, sort.col)
-      if (typeof va === 'number' && typeof vb === 'number') return (va - vb) * dir
-      return String(va).localeCompare(String(vb), 'pt-BR', { sensitivity: 'base', numeric: true }) * dir
+      const c = typeof va === 'number' && typeof vb === 'number'
+        ? (va - vb) * dir
+        : String(va).localeCompare(String(vb), 'pt-BR', { sensitivity: 'base', numeric: true }) * dir
+      /* desempate por id (E-01): sem ele, linhas empatadas trocam de lugar entre uma
+         página e outra, e a mesma linha pode aparecer duas vezes (ou nenhuma). */
+      return c || desempate(a.id, b.id)
     })
   }
 
@@ -220,3 +224,66 @@ const NATIVE_SEARCH_COLS = [
   'situacao', 'documento', 'papel', 'data_assinatura', 'moeda', 'valor_parcela',
   'condicao_pagamento', 'objeto',
 ]
+
+/* ── Paginação (aderência E-01, 29/11/2026) ─────────────────────────────────────── */
+
+/** Maior página que a listagem entrega de uma vez. A exportação busca o recorte em
+ *  páginas deste tamanho (web: buscarTodasAsPaginas) em vez de pedir 10.000 linhas. */
+export const TETO_DA_PAGINA = 1000
+
+/** Tamanho de página pedido, cortado em 1..TETO_DA_PAGINA (inteiro). */
+export function tamanhoDaPagina(pedido: number | undefined, padrao: number): number {
+  const n = Math.trunc(pedido ?? padrao)
+  return Math.min(Math.max(1, Number.isFinite(n) ? n : padrao), TETO_DA_PAGINA)
+}
+
+/** Desempate estável: comparação simples de texto, igual em qualquer máquina. */
+export const desempate = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
+
+/** Colunas que a leitura LEVE ordena com exatamente o mesmo resultado da linha completa:
+ *  as gravadas no contrato (sem tabela auxiliar nem parte resolvida ao vivo) mais término
+ *  e situação, que saem de aditivos e renovações. */
+export const COLUNAS_DA_LEITURA_LEVE: ReadonlySet<string> = new Set([
+  'numero', 'titulo', 'inicio', 'termino', 'situacao', 'data_assinatura', 'moeda', 'condicao_pagamento',
+])
+
+/** A consulta pode ser decidida pela leitura leve? Busca, filtros e ordenação por coluna
+ *  derivada (valor, partes, tipo…) ou personalizada pedem a linha completa. */
+export function cabeNaLeituraLeve(dto: {
+  search?: string
+  situacao?: string
+  filters?: { col?: string; op?: string; value?: string }[]
+  columnFilters?: { col?: string; value?: string }[]
+  sort?: { col?: string; dir?: 'asc' | 'desc' } | null
+}): boolean {
+  if (dto.search?.trim()) return false
+  if ((dto.filters ?? []).some((f) => f.value?.trim())) return false
+  if ((dto.columnFilters ?? []).some((f) => f.value?.trim())) return false
+  const col = dto.sort?.col
+  return !col || COLUNAS_DA_LEITURA_LEVE.has(col)
+}
+
+/** Campos que a leitura leve traz do banco (o resto do registro só vem para a página). */
+export const SELECT_DA_LEITURA_LEVE = {
+  id: true, numero: true, titulo: true, situacao: true, inicioVigencia: true, terminoVigencia: true,
+  dataAssinatura: true, moeda: true, condicaoPagamento: true, aditivos: true, renovacoes: true,
+} as const
+
+/** Registro da leitura leve → ListRow com as colunas de COLUNAS_DA_LEITURA_LEVE iguais às
+ *  do toRow (contracts.service); as demais ficam vazias e não são usadas neste caminho. */
+export function linhaLeve(c: {
+  id: string; numero: string; titulo: string; situacao: string
+  inicioVigencia: string | null; terminoVigencia: string | null
+  dataAssinatura: string | null; moeda: string | null; condicaoPagamento: string | null
+  aditivos?: unknown; renovacoes?: unknown
+}): ListRow {
+  return {
+    id: c.id, numero: c.numero, titulo: c.titulo, tipo: '', parte_principal: '',
+    inicio: c.inicioVigencia ?? '',
+    termino: terminoVigente(c as unknown as CoreContract) || (c.terminoVigencia ?? null),
+    valor_total: 0, situacao: c.situacao, documento: '', papel: '',
+    data_assinatura: c.dataAssinatura ?? '', moeda: c.moeda ?? '', valor_parcela: 0,
+    condicao_pagamento: c.condicaoPagamento ?? '', objeto: [],
+    contratante_nome: '', contratante_doc: '', contratada_nome: '', contratada_doc: '',
+  }
+}

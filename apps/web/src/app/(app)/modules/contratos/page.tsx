@@ -26,6 +26,7 @@ import { fieldValueKey } from '@/lib/screen-types'
 import { useDensidade, DENS_CEL, DENS_CAB, DENS_TABELA } from '@/lib/densidade'
 import { Indicadores } from '@/components/list/indicadores'
 import { useFiltroColuna, BotaoFiltroColuna, LinhaFiltroColuna } from '@/components/list/filtro-coluna'
+import { buscarTodasAsPaginas, TETO_DA_PAGINA } from '@/lib/buscar-todas-as-paginas'
 
 
 
@@ -269,27 +270,32 @@ export default function ContratosPage() {
 
   const handleExport = async () => {
     /* A exportação leva o RECORTE atual inteiro (não só a página): repete a consulta
-       com teto de 10.000 — mesmo desenho do módulo Parceiros. Os valores custom vêm
-       na própria resposta. */
+       em páginas do tamanho máximo que a API entrega (E-01), até 10.000 linhas — mesmo
+       desenho do módulo Parceiros. Os valores custom vêm em cada página. */
     let rows: Row[] = []
-    let vals: Record<string, Record<string, string>> = {}
+    const vals: Record<string, Record<string, string>> = {}
     try {
-      const res = await apiFetch(`/api/contracts/query`, {
-        method: 'POST',
-        body: JSON.stringify({
-          page: 1,
-          pageSize: 10000,
-          search:  debouncedSearch || undefined,
-          sort:    sort ?? undefined,
-          filters: filters.filter(f => f.value.trim()).map(({ col, op, value }) => ({ col, op, value })),
-          logic,
-          situacao: situacaoFiltro ?? undefined,
-          columnFilters,
-        }),
-      })
-      if (!res.ok) return
-      const data = await res.json() as { rows: Row[]; customValues: Record<string, Record<string, string>> }
-      rows = data.rows; vals = data.customValues ?? {}
+      const todas = await buscarTodasAsPaginas<Row>(async (page, pageSize) => {
+        const res = await apiFetch(`/api/contracts/query`, {
+          method: 'POST',
+          body: JSON.stringify({
+            page,
+            pageSize,
+            search:  debouncedSearch || undefined,
+            sort:    sort ?? undefined,
+            filters: filters.filter(f => f.value.trim()).map(({ col, op, value }) => ({ col, op, value })),
+            logic,
+            situacao: situacaoFiltro ?? undefined,
+            columnFilters,
+          }),
+        })
+        if (!res.ok) return null
+        const data = await res.json() as { rows: Row[]; total: number; customValues: Record<string, Record<string, string>> }
+        Object.assign(vals, data.customValues ?? {})
+        return data
+      }, TETO_DA_PAGINA)
+      if (!todas) return
+      rows = todas
     } catch { return }
     if (!rows.length) return
     const fieldById = new Map(screenCustomFields.map(f => [fieldValueKey(f), f]))

@@ -11,7 +11,9 @@ import { collectAttachmentKeys } from '../files/attachment-keys'
 import { CreateContractDto } from './dto/create-contract.dto'
 import { UpdateContractDto } from './dto/update-contract.dto'
 import { QueryContractsDto } from './dto/query-contracts.dto'
-import { applyQuery, computeStats, type ListRow } from './list-query'
+import {
+  applyQuery, cabeNaLeituraLeve, computeStats, linhaLeve, SELECT_DA_LEITURA_LEVE, tamanhoDaPagina, type ListRow,
+} from './list-query'
 import type { CustomFieldMeta } from '../partners/custom-field-query'
 
 /* Numeração automática de contratos (Parâmetros gerais): config em AppSetting (org-level,
@@ -373,12 +375,12 @@ export class ContractsService {
     return { rows: await this.loadDerivedRows(organizationId) }
   }
 
-  /** Todas as linhas da org já DERIVADAS (aditivos aplicados, partes/rótulos ao vivo) —
-   *  base do findAll e da consulta paginada. */
-  private async loadDerivedRows(organizationId: string): Promise<ListRow[]> {
+  /** Linhas da org já DERIVADAS (aditivos aplicados, partes/rótulos ao vivo) — base do
+   *  findAll e da consulta paginada. Com `ids`, deriva só esses (a página da listagem). */
+  private async loadDerivedRows(organizationId: string, ids?: string[]): Promise<ListRow[]> {
     const data = await this.prisma.contract.findMany({
-      where:   { organizationId },
-      orderBy: { createdAt: 'desc' },
+      where:   ids ? { ...this.ondeDaListagem(organizationId), id: { in: ids } } : this.ondeDaListagem(organizationId),
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     })
     for (const c of data as Array<Record<string, unknown>>) this.applyAditivos(c)
     await this.resolvePartesLive(data as Array<{ partes: unknown }>, organizationId)
@@ -399,6 +401,11 @@ export class ContractsService {
     return data.map(c => toRow(c as ContractRecord)) as ListRow[]
   }
 
+  /** Quais contratos entram na listagem (um lugar só, para os dois caminhos da consulta). */
+  private ondeDaListagem(organizationId: string) {
+    return { organizationId }
+  }
+
   /** Campos personalizados de CONTRATO: CHAVE do campo → tipo/opções (rótulos).
    *  Chaveado por `fieldKey`, não pelo id da linha: o mesmo campo tem uma linha por tela,
    *  e o valor gravado responde pela chave. Por id, a coluna sairia vazia na tela em que
@@ -415,11 +422,46 @@ export class ContractsService {
   }
 
   /** Consulta PAGINADA da listagem (ver list-query.ts para o porquê de derivar em
-   *  memória). Devolve só a página + os valores custom DELA (o front deixou de baixar
-   *  a base inteira e o lote de valores de todos os contratos). */
+   *  memória). Devolve só a página + os valores custom DELA.
+   *
+   *  Dois caminhos (aderência E-01, 29/11/2026):
+   *  - LEVE (a lista ao abrir, os indicadores e a ordenação por coluna gravada): lê do
+   *    banco só as colunas de ordenação e situação, decide a ordem e o recorte com as
+   *    MESMAS funções do caminho completo e busca o registro inteiro só da página;
+   *  - COMPLETO (busca, filtros, ordenação por coluna derivada ou personalizada): deriva
+   *    todas as linhas em memória, como antes — essas colunas não existem no banco. */
   async query(dto: QueryContractsDto, organizationId: string) {
-    const page     = Math.max(1, dto.page ?? 1)
-    const pageSize = Math.min(Math.max(1, dto.pageSize ?? 25), 10000)
+    const page     = Math.max(1, Math.trunc(dto.page ?? 1) || 1)
+    const pageSize = tamanhoDaPagina(dto.pageSize, 25)
+    const inicio   = (page - 1) * pageSize
+
+    if (cabeNaLeituraLeve(dto)) {
+      const leves = (await this.prisma.contract.findMany({
+        where:   this.ondeDaListagem(organizationId),
+        select:  SELECT_DA_LEITURA_LEVE,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      })).map((c) => linhaLeve(c as Parameters<typeof linhaLeve>[0]))
+      const stats = computeStats(leves) // tiles contam a ORG inteira, não o recorte
+      const filtered = applyQuery(leves, {
+        situacao: dto.situacao, sort: dto.sort ?? null,
+        customMeta: new Map(), customValues: new Map(),
+      })
+      const idsDaPagina = filtered.slice(inicio, inicio + pageSize).map((r) => r.id)
+      const [completas, valores] = idsDaPagina.length
+        ? await Promise.all([
+            this.loadDerivedRows(organizationId, idsDaPagina),
+            this.prisma.screenFieldValue.findMany({
+              where:  { organizationId, subjectType: 'CONTRACT', subjectId: { in: idsDaPagina } },
+              select: { subjectId: true, fieldId: true, value: true },
+            }),
+          ])
+        : [[], []]
+      const porId = new Map(completas.map((r) => [r.id, r]))
+      const pageRows = idsDaPagina.map((id) => porId.get(id)).filter((r): r is ListRow => !!r)
+      const pageValues: Record<string, Record<string, string>> = {}
+      for (const v of valores) (pageValues[v.subjectId] ??= {})[v.fieldId] = v.value ?? ''
+      return { rows: pageRows, total: filtered.length, stats, customValues: pageValues }
+    }
 
     const [rows, customMeta, valores] = await Promise.all([
       this.loadDerivedRows(organizationId),
@@ -441,7 +483,7 @@ export class ContractsService {
       filters: dto.filters, logic: dto.logic, sort: dto.sort ?? null,
       customMeta, customValues,
     })
-    const pageRows = filtered.slice((page - 1) * pageSize, page * pageSize)
+    const pageRows = filtered.slice(inicio, inicio + pageSize)
 
     /* Valores custom BRUTOS só da página — o front formata para exibir, como antes. */
     const pageValues: Record<string, Record<string, string>> = {}

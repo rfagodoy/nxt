@@ -120,3 +120,82 @@ describe('filtro por situação (indicador clicado) e filtro na coluna', () => {
     expect(formasVisiveis('2026-03-15')).toEqual(['2026-03-15', '15/03/2026'])
   })
 })
+
+/* ── E-01: ordenação estável, teto de página e leitura leve ─────────────────────── */
+import { cabeNaLeituraLeve, linhaLeve, tamanhoDaPagina, TETO_DA_PAGINA } from './list-query'
+
+describe('ordenação estável (desempate por id)', () => {
+  const empatadas = [row({ id: 'b', numero: 'X' }), row({ id: 'a', numero: 'X' }), row({ id: 'c', numero: 'W' })]
+  it('empate na coluna ordenada sai por id crescente, nas duas direções', () => {
+    const asc = applyQuery(empatadas, { ...semCustom, sort: { col: 'numero', dir: 'asc' } })
+    expect(asc.map((r) => r.id)).toEqual(['c', 'a', 'b'])
+    const desc = applyQuery(empatadas, { ...semCustom, sort: { col: 'numero', dir: 'desc' } })
+    expect(desc.map((r) => r.id)).toEqual(['a', 'b', 'c'])
+  })
+  it('empate em coluna numérica também desempata por id', () => {
+    const rs = [row({ id: 'z', valor_total: 5 }), row({ id: 'y', valor_total: 5 })]
+    expect(applyQuery(rs, { ...semCustom, sort: { col: 'valor_total', dir: 'desc' } }).map((r) => r.id)).toEqual(['y', 'z'])
+  })
+})
+
+describe('tamanhoDaPagina', () => {
+  it('sem pedido usa o padrão; fora da faixa é cortado', () => {
+    expect(tamanhoDaPagina(undefined, 25)).toBe(25)
+    expect(tamanhoDaPagina(0, 25)).toBe(1)
+    expect(tamanhoDaPagina(-5, 25)).toBe(1)
+    expect(tamanhoDaPagina(10000, 25)).toBe(TETO_DA_PAGINA)
+    expect(tamanhoDaPagina(40.7, 25)).toBe(40)
+  })
+  it('o teto é 1000', () => {
+    expect(TETO_DA_PAGINA).toBe(1000)
+  })
+})
+
+describe('cabeNaLeituraLeve', () => {
+  it('sem nada, com situação ou com ordenação por coluna gravada: cabe', () => {
+    expect(cabeNaLeituraLeve({})).toBe(true)
+    expect(cabeNaLeituraLeve({ situacao: 'VIGENTE' })).toBe(true)
+    expect(cabeNaLeituraLeve({ sort: { col: 'titulo', dir: 'asc' } })).toBe(true)
+    expect(cabeNaLeituraLeve({ sort: { col: 'termino', dir: 'desc' } })).toBe(true)
+    expect(cabeNaLeituraLeve({ filters: [{ col: 'titulo', op: 'contains', value: '  ' }] })).toBe(true)
+  })
+  it('busca, filtro, filtro na coluna ou ordenação derivada/personalizada: não cabe', () => {
+    expect(cabeNaLeituraLeve({ search: 'acme' })).toBe(false)
+    expect(cabeNaLeituraLeve({ filters: [{ col: 'titulo', op: 'contains', value: 'x' }] })).toBe(false)
+    expect(cabeNaLeituraLeve({ columnFilters: [{ col: 'titulo', value: 'x' }] })).toBe(false)
+    expect(cabeNaLeituraLeve({ sort: { col: 'valor_total', dir: 'asc' } })).toBe(false)
+    expect(cabeNaLeituraLeve({ sort: { col: 'parte_principal', dir: 'asc' } })).toBe(false)
+    expect(cabeNaLeituraLeve({ sort: { col: 'campo-personalizado', dir: 'asc' } })).toBe(false)
+  })
+})
+
+describe('linhaLeve — mesmas colunas de ordenação e situação que a linha completa', () => {
+  const aditivoTermino = { id: 'ad1', situacao: 'ATIVO', alteraTermino: true, novoTermino: '2030-06-30' }
+  const registro = (over: Record<string, unknown>) => ({
+    id: 'c1', numero: 'CTR-1', titulo: 'T', situacao: 'VIGENTE', inicioVigencia: '2026-01-01',
+    terminoVigencia: '2026-12-31', dataAssinatura: null, moeda: 'BRL', condicaoPagamento: null,
+    aditivos: [], renovacoes: [], ...over,
+  })
+  it('término vem do aditivo ativo', () => {
+    expect(linhaLeve(registro({ aditivos: [aditivoTermino] })).termino).toBe('2030-06-30')
+  })
+  it('término e campos gravados ficam como no registro', () => {
+    const l = linhaLeve(registro({}))
+    expect(l).toMatchObject({ id: 'c1', numero: 'CTR-1', titulo: 'T', inicio: '2026-01-01', termino: '2026-12-31', data_assinatura: '', moeda: 'BRL', condicao_pagamento: '' })
+  })
+  it('a ordem e os indicadores batem com os da linha completa', () => {
+    const regs = [
+      registro({ id: 'a', numero: 'N2', terminoVigencia: '2020-01-01' }),
+      registro({ id: 'b', numero: 'N1', aditivos: [aditivoTermino] }),
+      registro({ id: 'c', numero: 'N2', situacao: 'EM_CADASTRO' }),
+      registro({ id: 'd', numero: 'N3', terminoVigencia: '2099-01-01' }),
+    ]
+    const leves = regs.map(linhaLeve)
+    const completas = regs.map((r) => row({ id: r.id, numero: r.numero, situacao: r.situacao, termino: linhaLeve(r).termino }))
+    for (const sort of [{ col: 'numero', dir: 'asc' as const }, { col: 'termino', dir: 'desc' as const }, { col: 'situacao', dir: 'asc' as const }]) {
+      expect(applyQuery(leves, { ...semCustom, sort }).map((r) => r.id)).toEqual(applyQuery(completas, { ...semCustom, sort }).map((r) => r.id))
+    }
+    expect(computeStats(leves)).toEqual(computeStats(completas))
+    expect(applyQuery(leves, { ...semCustom, situacao: 'VENCIDO' }).map((r) => r.id)).toEqual(['a'])
+  })
+})
