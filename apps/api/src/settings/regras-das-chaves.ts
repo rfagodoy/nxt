@@ -43,7 +43,8 @@ export function regraDaChave(chave: string): RegraDaChave {
   if (PREFIXOS_FECHADOS.some((p) => chave.startsWith(p))) return FECHADA
   if (chave.startsWith(PREFIXO_DA_ORGANIZACAO) && chave.length > PREFIXO_DA_ORGANIZACAO.length)
     return DA_ORGANIZACAO
-  if (PREFIXOS_DE_ADMIN.some((p) => chave.startsWith(p) && chave.length > p.length)) return DA_ORGANIZACAO
+  if (PREFIXOS_DE_ADMIN.some((p) => chave.startsWith(p) && chave.length > p.length))
+    return DA_ORGANIZACAO
   if (PREFIXOS_DE_TODOS.some((p) => chave.startsWith(p) && chave.length > p.length)) return DE_TODOS
   return FECHADA
 }
