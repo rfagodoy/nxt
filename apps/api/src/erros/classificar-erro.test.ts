@@ -1,0 +1,62 @@
+import { describe, expect, it } from 'vitest'
+import {
+  BadRequestException, ForbiddenException, InternalServerErrorException, NotFoundException,
+} from '@nestjs/common'
+import { classificarErro, FRASE_ERRO_INESPERADO } from './classificar-erro'
+
+const prisma = (code: string, message = 'Invalid `prisma.user.create()` invocation: Unique constraint failed on the constraint: `dbo.users`') =>
+  Object.assign(new Error(message), { name: 'PrismaClientKnownRequestError', code, clientVersion: '6.2.1' })
+
+describe('classificarErro', () => {
+  it('erro esperado mantém o status e a frase da regra', () => {
+    const r = classificarErro(new BadRequestException('Informe o nome.'))
+    expect(r.status).toBe(400)
+    expect(r.corpo.message).toBe('Informe o nome.')
+    expect(r.inesperado).toBe(false)
+  })
+
+  it('403 e 404 continuam 4xx', () => {
+    expect(classificarErro(new ForbiddenException()).status).toBe(403)
+    expect(classificarErro(new NotFoundException('Contrato não encontrado.')).corpo.message).toBe('Contrato não encontrado.')
+  })
+
+  it('erro inesperado vira 500 com frase genérica', () => {
+    const r = classificarErro(new TypeError("Cannot read properties of undefined (reading 'id')"))
+    expect(r.status).toBe(500)
+    expect(r.corpo).toEqual({ statusCode: 500, message: FRASE_ERRO_INESPERADO })
+    expect(r.inesperado).toBe(true)
+  })
+
+  it('HttpException 5xx não vaza o texto', () => {
+    const r = classificarErro(new InternalServerErrorException('senha do banco errada'))
+    expect(r.status).toBe(500)
+    expect(r.corpo.message).toBe(FRASE_ERRO_INESPERADO)
+    expect(r.inesperado).toBe(true)
+  })
+
+  it.each([
+    ['P2002', 409],
+    ['P2003', 409],
+    ['P2025', 404],
+  ])('Prisma %s → %i, sem o texto do banco', (code, status) => {
+    const r = classificarErro(prisma(code))
+    expect(r.status).toBe(status)
+    expect(String(r.corpo.message)).not.toMatch(/dbo|prisma|constraint/i)
+    expect(r.inesperado).toBe(false)
+  })
+
+  it('outro código do Prisma é inesperado', () => {
+    const r = classificarErro(prisma('P1001', "Can't reach database server"))
+    expect(r.status).toBe(500)
+    expect(r.inesperado).toBe(true)
+  })
+
+  it.each([['texto'], [null], [undefined], [42]])('valor que não é erro (%s) → 500', (v) => {
+    expect(classificarErro(v).status).toBe(500)
+  })
+
+  it('corpo de objeto do Nest é preservado (lista de validação)', () => {
+    const r = classificarErro(new BadRequestException({ statusCode: 400, message: ['a', 'b'], error: 'Bad Request' }))
+    expect(r.corpo.message).toEqual(['a', 'b'])
+  })
+})
