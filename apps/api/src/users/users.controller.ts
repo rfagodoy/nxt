@@ -4,6 +4,7 @@ import { CreateUserDto } from './dto/create-user.dto'
 import { UpdateUserDto } from './dto/update-user.dto'
 import { ChangePasswordDto } from './dto/change-password.dto'
 import { CurrentOrg } from '../auth/current-org.decorator'
+import { CurrentUser, CurrentUserData } from '../auth/current-user.decorator'
 import { Roles } from '../auth/roles.decorator'
 import { RolesGuard } from '../auth/roles.guard'
 
@@ -33,8 +34,8 @@ export class UsersController {
   }
 
   @Post()
-  create(@CurrentOrg() organizationId: string, @Body() dto: CreateUserDto) {
-    return this.users.create(organizationId, dto)
+  create(@CurrentOrg() organizationId: string, @Body() dto: CreateUserDto, @CurrentUser() autor: CurrentUserData) {
+    return this.users.create(organizationId, dto, autor)
   }
 
   @Patch(':id')
@@ -42,8 +43,9 @@ export class UsersController {
     @CurrentOrg() organizationId: string,
     @Param('id') id: string,
     @Body() dto: UpdateUserDto,
+    @CurrentUser() autor: CurrentUserData,
   ) {
-    return this.users.update(organizationId, id, dto)
+    return this.users.update(organizationId, id, dto, autor)
   }
 
   @Patch(':id/password')
@@ -51,7 +53,8 @@ export class UsersController {
     @CurrentOrg() organizationId: string,
     @Param('id') id: string,
     @Body() dto: ChangePasswordDto,
+    @CurrentUser() autor: CurrentUserData,
   ) {
-    return this.users.changePassword(organizationId, id, dto.password)
+    return this.users.changePassword(organizationId, id, dto.password, autor)
   }
 }
