@@ -60,6 +60,17 @@ BEGIN
     THROW 51060, N''A trilha de auditoria não pode ser alterada nem apagada.'', 1;
 END');
 
+/* Trilha de usuários e papéis (L-08, Etapa 2): a tabela nasce na migração 20261130020000,
+   que roda antes desta. O IF deixa esta migração valer também numa base sem ela. */
+IF OBJECT_ID(N'dbo.user_audit_logs', N'U') IS NOT NULL
+  EXEC(N'CREATE OR ALTER TRIGGER [dbo].[tr_user_audit_logs_somente_inclusao] ON [dbo].[user_audit_logs]
+AFTER UPDATE, DELETE AS
+BEGIN
+  SET NOCOUNT ON;
+  IF EXISTS (SELECT 1 FROM deleted)
+    THROW 51060, N''A trilha de auditoria não pode ser alterada nem apagada.'', 1;
+END');
+
 COMMIT TRAN;
 
 END TRY
