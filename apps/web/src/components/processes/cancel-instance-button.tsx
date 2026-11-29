@@ -107,7 +107,7 @@ export function CancelInstanceButton({ instanceId, processName, onCancelled, com
                   {processName ? `"${processName}" ` : ''}será encerrado e as tarefas pendentes saem das caixas de quem as tinha.
                 </p>
               </div>
-              <button type="button" onClick={() => !submitting && setOpen(false)} className="text-muted-foreground hover:text-foreground transition-colors"><X className="h-4 w-4" /></button>
+              <button aria-label="Fechar" type="button" onClick={() => !submitting && setOpen(false)} className="text-muted-foreground hover:text-foreground transition-colors"><X className="h-4 w-4" /></button>
             </div>
 
             {/* prévia dos efeitos no domínio */}

@@ -91,7 +91,7 @@ export function ScreenFieldEditor({ sections, subjectType, initial, defaultSecti
             <h2 className="text-sm font-semibold">{isEdit ? 'Editar campo' : 'Novo campo personalizado'}</h2>
             <p className="text-[11px] text-muted-foreground">{isEdit ? initial!.label : 'Coleta um dado novo (persistido)'}</p>
           </div>
-          <button type="button" onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors"><X className="h-4 w-4" /></button>
+          <button aria-label="Fechar" type="button" onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors"><X className="h-4 w-4" /></button>
         </div>
 
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
@@ -120,7 +120,7 @@ export function ScreenFieldEditor({ sections, subjectType, initial, defaultSecti
                     <span className="text-[11px] text-muted-foreground w-4 text-center shrink-0">{idx + 1}</span>
                     <input value={opt.value} onChange={e => updOption(idx, 'value', e.target.value)} placeholder="valor" className={cn(inputCls, 'flex-1')} />
                     <input value={opt.label} onChange={e => updOption(idx, 'label', e.target.value)} placeholder="Rótulo" className={cn(inputCls, 'flex-1')} />
-                    <button type="button" onClick={() => removeOption(idx)} className="text-muted-foreground hover:text-destructive shrink-0"><Trash2 className="h-3.5 w-3.5" /></button>
+                    <button aria-label="Remover opção" type="button" onClick={() => removeOption(idx)} className="text-muted-foreground hover:text-destructive shrink-0"><Trash2 className="h-3.5 w-3.5" /></button>
                   </div>
                 ))}
                 {options.length === 0 && <p className="text-[11px] text-muted-foreground text-center py-1">Nenhuma opção.</p>}

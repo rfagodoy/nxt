@@ -88,7 +88,7 @@ export function EntitySearchModal({ origem, empresas, falhaEmpresas, excludeIds,
       <div className="glass rounded-2xl w-full max-w-xl mx-4 overflow-hidden flex flex-col max-h-[80vh]">
         <div className="flex items-center justify-between px-4 py-3 border-b shrink-0">
           <div className="flex items-center gap-2"><Search className="h-4 w-4 text-muted-foreground" /><h2 className="text-sm font-semibold">{title}</h2></div>
-          <button type="button" onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors"><X className="h-4 w-4" /></button>
+          <button aria-label="Fechar" type="button" onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors"><X className="h-4 w-4" /></button>
         </div>
 
         <div className="p-3 border-b shrink-0">

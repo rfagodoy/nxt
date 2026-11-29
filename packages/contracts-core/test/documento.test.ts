@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { isValidCPF, isValidCNPJ, isDocumentoValido } from './doc-validation'
+import { isValidCPF, isValidCNPJ, isDocumentoValido } from '../src/documento'
 
 describe('isValidCPF', () => {
   it('aceita CPF válido (com e sem máscara)', () => {

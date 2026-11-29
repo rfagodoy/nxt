@@ -1,5 +1,5 @@
 import { HttpException, Injectable, NotFoundException } from '@nestjs/common'
-import { isValidCNPJ } from '../partners/doc-validation'
+import { isValidCNPJ } from '@nxt/contracts-core'
 
 export interface CnpjSocio {
   nome: string

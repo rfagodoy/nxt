@@ -62,7 +62,7 @@ export function TransferTasksModal({ fromUserId, fromUserName, onClose, onDone }
             <h2 className="text-sm font-semibold flex items-center gap-1.5"><ArrowRightLeft className="h-4 w-4" />Transferir tarefas</h2>
             <p className="text-[11px] text-muted-foreground mt-0.5">Move as tarefas pendentes de <span className="font-medium text-foreground">{fromUserName}</span> para outra pessoa</p>
           </div>
-          <button type="button" onClick={() => !submitting && onClose()} className="text-muted-foreground hover:text-foreground transition-colors"><X className="h-4 w-4" /></button>
+          <button aria-label="Fechar" type="button" onClick={() => !submitting && onClose()} className="text-muted-foreground hover:text-foreground transition-colors"><X className="h-4 w-4" /></button>
         </div>
 
         <div className="mt-3 rounded-lg border bg-muted/20 max-h-48 overflow-y-auto">

@@ -141,7 +141,8 @@ describe('PartnersService.query — linhas da lista', () => {
   it('sem permissão: ordenar por identificador cai na ordenação padrão', async () => {
     const p = prismaFalso()
     await new PartnersService(p as never).query({ sort: { col: 'identificador', dir: 'asc' } } as never, 'o1', { ocultarDadosPessoais: true })
-    expect(p.chamadas[0]).toMatchObject({ orderBy: { createdAt: 'desc' } })
+    // ordenação padrão + desempate por id (E-01)
+    expect(p.chamadas[0]).toMatchObject({ orderBy: [{ createdAt: 'desc' }, { id: 'asc' }] })
   })
 
   it('com permissão: linhas em claro', async () => {

@@ -92,7 +92,7 @@ export function ReturnTaskButton({ taskId, onReturned, label = 'Devolver', targe
                 <h2 className="text-sm font-semibold flex items-center gap-1.5"><Undo2 className="h-4 w-4" />Devolver processo</h2>
                 <p className="text-[11px] text-muted-foreground">Volta o processo para uma etapa anterior refazer</p>
               </div>
-              <button type="button" onClick={() => !submitting && setOpen(false)} className="text-muted-foreground hover:text-foreground transition-colors"><X className="h-4 w-4" /></button>
+              <button aria-label="Fechar" type="button" onClick={() => !submitting && setOpen(false)} className="text-muted-foreground hover:text-foreground transition-colors"><X className="h-4 w-4" /></button>
             </div>
 
             <div className="flex-1 overflow-y-auto p-4 space-y-4">

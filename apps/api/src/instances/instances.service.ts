@@ -63,6 +63,7 @@ import {
   type ContractSnapshot, type EffectPlanItem, type EffectKind, type EntityType,
 } from './process-effects'
 import { NOTIF_PARAMS_KEY, tarefasParams } from '../notifications/notification-params'
+import { consultaDaListagem, type OpcoesDaListagem } from './consulta-da-listagem'
 
 /** Ids de token únicos para o motor (viram WorkflowTask.tokenId). */
 const runtime: WfRuntime = { genId: () => randomUUID() }
@@ -1002,14 +1003,13 @@ export class InstancesService {
   /** Lista instâncias da org para MONITORAMENTO (visão gerencial — admin). Filtra por
    *  status quando informado (ex.: ERROR, para o painel de instâncias com erro). Deriva
    *  a causa do erro (`__connectorError`/`__engineError`) e a etapa automática parada. */
-  async listInstances(organizationId: string, opts: { status?: string; id?: string } = {}) {
-    const where: Record<string, unknown> = { processDefinition: { organizationId } }
-    if (opts.status) where.status = opts.status
-    // a aba de acompanhamento relê só a SUA linha (mesmo formato da lista)
-    if (opts.id) where.id = opts.id
+  async listInstances(organizationId: string, opts: OpcoesDaListagem = {}) {
+    const { where, orderBy, take } = consultaDaListagem(organizationId, opts)
 
     const instances = await this.prisma.processInstance.findMany({
       where,
+      orderBy,
+      take,
       include: {
         processDefinition: { select: { name: true, kind: true } },
         tasks: { orderBy: { createdAt: 'asc' } },
@@ -1017,7 +1017,6 @@ export class InstancesService {
         events: { where: { event: { in: ['CANCELADO', 'SEM_CAMINHO'] } }, orderBy: { createdAt: 'desc' }, take: 20 },
         _count: { select: { returns: true } },
       },
-      orderBy: { updatedAt: 'desc' },
     })
 
     const cal = await this.calendar.get(organizationId)

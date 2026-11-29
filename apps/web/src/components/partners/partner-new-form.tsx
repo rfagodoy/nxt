@@ -17,9 +17,11 @@ import { useScreens } from '@/hooks/use-screens'
 import { pickDefaultScreen, resolvePartnerSections } from '@/lib/screen-partner-layout'
 import { reconcileNative } from '@/lib/screen-native-structure'
 import type { Screen } from '@/lib/screen-types'
-import { isDocumentoValido } from '@/lib/doc-validation'
+import { isDocumentoValido } from '@nxt/contracts-core'
 import { faltantesParceiro, camposDaSecao, rotuloDeSecao, SECOES_PARCEIRO, type AcaoSalvar } from '@/lib/campos-obrigatorios'
 import { AvisoCamposFaltantes } from '@/components/forms/aviso-campos-faltantes'
+import { CamposComErroContexto } from '@/components/forms/campo'
+import { camposComErro, focarDepoisDeAbrir } from '@/lib/foco-no-erro'
 import { PartnerSectionBody } from './partner-screen-body'
 import {
   usePartnerForm, emptyPartnerForm, newPSoc, CategoryTabs, CustomFieldsGrid,
@@ -94,6 +96,7 @@ export default function PartnerNewForm({ embedded = false, onSaved, onCancel, sc
   const [saving,        setSaving]        = useState<'draft' | 'active' | null>(null)
   const [saveError,     setSaveError]     = useState<string | null>(null)
   const openInit                          = useRef(false)
+  const formRef                           = useRef<HTMLFormElement>(null)
 
   const isPJ = v.category === 'PJ_BR' || v.category === 'PJ_EST'
   const isPJBR = v.category === 'PJ_BR' // CNAE é classificação nacional: só PJ brasileira
@@ -185,7 +188,11 @@ export default function PartnerNewForm({ embedded = false, onSaved, onCancel, sc
     setErrors(err)
     setTentativa(itens.length ? acao : null)
     setSaveError(docInvalido ? 'CPF/CNPJ inválido — confira o número digitado.' : socErr)
-    if (itens.length || err.size) { abrirSecoes([...itens.map(i => i.secao), ...err]); return false }
+    if (itens.length || err.size) {
+      abrirSecoes([...itens.map(i => i.secao), ...err])
+      focarDepoisDeAbrir(() => formRef.current) // F-02: o foco vai ao 1º campo que falta
+      return false
+    }
     return true
   }
 
@@ -323,7 +330,7 @@ export default function PartnerNewForm({ embedded = false, onSaved, onCancel, sc
       {!embedded && (
         <div className="flex items-center gap-3">
           {onCancel ? (
-            <button type="button" onClick={onCancel} className="text-muted-foreground hover:text-foreground transition-colors">
+            <button aria-label="Voltar" type="button" onClick={onCancel} className="text-muted-foreground hover:text-foreground transition-colors">
               <ArrowLeft className="h-4 w-4" />
             </button>
           ) : (
@@ -341,7 +348,8 @@ export default function PartnerNewForm({ embedded = false, onSaved, onCancel, sc
 
       <CategoryTabs value={v.category} onChange={(c: PartnerCategory) => form.setCategory(c)} />
 
-      <form className="space-y-2" onSubmit={handleSubmit}>
+      <form ref={formRef} className="space-y-2" onSubmit={handleSubmit}>
+        <CamposComErroContexto.Provider value={camposComErro(faltantes)}>
 
         {(() => {
           const nodes = screenDriven
@@ -408,6 +416,7 @@ export default function PartnerNewForm({ embedded = false, onSaved, onCancel, sc
           </div>
           )}
         </div>
+        </CamposComErroContexto.Provider>
       </form>
     </div>
   )

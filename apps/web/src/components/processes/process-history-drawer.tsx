@@ -106,7 +106,7 @@ export function ProcessHistoryDrawer({ processId, aberto, onFechar }: { processI
                 <h2 className="text-sm font-semibold flex items-center gap-1.5"><History className="h-4 w-4" />Histórico do workflow</h2>
                 <p className="text-[11px] text-muted-foreground">O desenho de antes, e quem o alterou</p>
               </div>
-              <button type="button" onClick={() => !restaurando && setOpen(false)} className="text-muted-foreground hover:text-foreground transition-colors"><X className="h-4 w-4" /></button>
+              <button aria-label="Fechar" type="button" onClick={() => !restaurando && setOpen(false)} className="text-muted-foreground hover:text-foreground transition-colors"><X className="h-4 w-4" /></button>
             </div>
 
             <div className="flex items-center gap-1 px-3 py-2 border-b shrink-0">

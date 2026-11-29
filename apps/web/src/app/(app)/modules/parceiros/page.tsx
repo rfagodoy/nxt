@@ -23,6 +23,7 @@ import { fieldValueKey } from '@/lib/screen-types'
 import { DENS_CEL, DENS_CAB, DENS_TABELA } from '@/lib/densidade'
 import { Indicadores } from '@/components/list/indicadores'
 import { useFiltroColuna, BotaoFiltroColuna, LinhaFiltroColuna } from '@/components/list/filtro-coluna'
+import { buscarTodasAsPaginas, TETO_DA_PAGINA } from '@/lib/buscar-todas-as-paginas'
 
 
 
@@ -343,23 +344,27 @@ export default function ParceirosPage() {
   }
 
   const handleExport = async () => {
+    /* o recorte inteiro, em páginas do tamanho máximo que a API entrega (E-01) */
     let rows: Row[] = []
     try {
-      const res = await apiFetch(`/api/partners/query`, {
-        method: 'POST',
-        body: JSON.stringify({
-          page: 1,
-          pageSize: 10000,
-          search:  debouncedSearch || undefined,
-          sort:    sort   ?? undefined,
-          filters: filters.filter(f => f.value.trim()).map(({ col, op, value }) => ({ col, op, value })),
-          logic,
-          status: statusFiltro ?? undefined,
-          columnFilters,
-        }),
-      })
-      if (!res.ok) return
-      rows = ((await res.json()) as { rows: Row[] }).rows
+      const todas = await buscarTodasAsPaginas<Row>(async (page, pageSize) => {
+        const res = await apiFetch(`/api/partners/query`, {
+          method: 'POST',
+          body: JSON.stringify({
+            page,
+            pageSize,
+            search:  debouncedSearch || undefined,
+            sort:    sort   ?? undefined,
+            filters: filters.filter(f => f.value.trim()).map(({ col, op, value }) => ({ col, op, value })),
+            logic,
+            status: statusFiltro ?? undefined,
+            columnFilters,
+          }),
+        })
+        return res.ok ? (await res.json()) as { rows: Row[]; total: number } : null
+      }, TETO_DA_PAGINA)
+      if (!todas) return
+      rows = todas
     } catch { return }
     if (!rows.length) return
 

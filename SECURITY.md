@@ -59,3 +59,25 @@ destrutivo (`next`→9, `exceljs`→3).
 ⚠️ `overrides` do npm só entram numa árvore realmente nova — é preciso apagar
 `node_modules` **e** `package-lock.json` juntos. Com um dos dois no lugar, o npm
 reaproveita a resolução antiga **em silêncio**, sem erro nem aviso.
+
+## Riscos residuais (aceitos ou em aberto)
+
+O que o Nxt **não** resolve hoje, sabendo disso. Cada linha diz o risco, o que o reduz e quem aceitou conviver com ele. Linha sem "Quem aceitou" é risco **em aberto**: um item obrigatório pendente impede a publicação em produção até alguém responsável aceitar ou até ser corrigido (`CHECKLIST-DE-QUALIDADE`, "Antes de produção").
+
+Itens com código vêm de `docs/ANALISE-DE-ADERENCIA.md`. Registrados em 29/11/2026; a lista é revista a cada versão MAJOR e sempre que um item mudar.
+
+| # | Risco | Mitigação hoje | Prioridade | Quem aceitou | Data |
+|---|---|---|---|---|---|
+| 1 | **S-08 — Sem segundo fator de autenticação**, nem para administrador. Senha vazada dá acesso à conta | IP do cliente só de proxy local (S-04); bloqueio por conta e por IP no login; resposta igual para conta inexistente; registro de toda entrada em `login_events`; sessão derrubada ao trocar senha ou papel (`sessionVersion`) — os três primeiros entram com as etapas 1 e 2 da aderência | Médio | | |
+| 2 | **S-44b — Teste de invasão por terceiro ainda não feito** | Análise de aderência interna (29/11/2026) e varredura ZAP autenticada interna antes da versão; decisão do PO: pentest de terceiro **antes do GA** | Alto | | |
+| 3 | **Dependências com vulnerabilidade moderada** (`npm audit --omit=dev`, 29/11/2026): `next`, `exceljs`, `archiver`, `minimatch`, `readdir-glob`. Nenhuma alta ou crítica | Portão do CI reprova alta/crítica (`npm run audit:gate`); `exceljs` só gera planilha de exportação a partir de dados do próprio sistema; `archiver`/`minimatch`/`readdir-glob` vêm do `exceljs`; `next` acompanha as versões de correção. A revisão de 27/07/2026 (abaixo) dava `archiver` e `minimatch` como eliminados: voltaram como moderados em advisories novos | Médio | | |
+| 4 | **L-15 — Sem métricas nem alerta automático** de indisponibilidade ou de ataque ao login | `GET /api/health` aberto para monitoramento externo do cliente; serviços com teto de 5 reinícios (parado aparece, em laço não); `login_events` consultável; procedimento em `docs/incidentes.md` | Baixo | | |
+| 5 | **E-01 (parte) — Lista de contratos com busca ou filtro deriva todas as linhas em memória.** Com muitos milhares de contratos, a busca fica lenta | Lista ao abrir, indicadores e ordenação por coluna gravada leem só o necessário do banco; página no máximo 1.000 linhas; colunas derivadas (valor e término vigentes, partes) não existem no banco ([decisão 002](docs/decisoes/002-sql-server-json-em-texto.md)) | Baixo | | |
+| 6 | **Lista de processos traz as 1.000 instâncias mais recentes** (E-01). Instâncias mais antigas não aparecem na tela de Processos | A instância continua acessível pelo contrato e pela caixa de tarefas; o painel conta todas | Baixo | | |
+| 7 | **E-06 — Relatórios gerados na hora**, no mesmo pedido. Relatório grande ocupa a API enquanto roda | Volume atual pequeno; limite global de requisições; tempo limite do nginx | Baixo | | |
+| 8 | **F-09 (parte) — Verde da marca no tema Nxt-Claro com texto branco tem contraste 3,48:1**, abaixo do AA para texto normal (4,5:1) | Passa para texto grande e componentes (3:1); os outros 7 temas passam no AA; o teste `contraste.test.ts` trava a exceção em ≥ 3:1. Trocar o tom é decisão de identidade visual | Baixo | | |
+| 9 | **F-09 (parte) — Cores fixas do Tailwind** usadas direto nas telas (ex.: `text-red-500`, `text-amber-700`), fora dos tokens do tema, não são conferidas pelo teste de contraste | Os tokens de texto e fundo de todos os temas são conferidos; as cores fixas aparecem em avisos com ícone e texto, não só cor | Baixo | | |
+| 10 | **F-07 — Estados de carregamento e de lista vazia sem padrão único** (`empty-state.tsx` em poucas telas) | Listas mostram "Nenhum resultado" ou o indicador de carregamento próprio de cada tela | Baixo | | |
+| 11 | **A-01 — `apps/web/src/lib` sem pastas por assunto** (cerca de 50 arquivos). Não é falha de segurança; aumenta o risco de regra duplicada ou esquecida | Convenção escrita (`docs/convencoes.md`): regra compartilhada vai para os `*-core`; reorganização gradual | Médio | | |
+
+Relatórios de avaliação de segurança, com a situação de cada achado: [docs/seguranca/](docs/seguranca/README.md). Resposta a incidentes: [docs/incidentes.md](docs/incidentes.md).

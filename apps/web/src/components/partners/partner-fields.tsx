@@ -3,9 +3,10 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
 import { Plus, Trash2, Loader2, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useCampoLigado } from '@/components/forms/campo'
 import { apiJson, apiFetch } from '@/lib/http'
 import { FloatingMenu } from '@/components/ui/floating-menu'
-import { isValidCPF, isValidCNPJ } from '@/lib/doc-validation'
+import { isValidCPF, isValidCNPJ } from '@nxt/contracts-core'
 import { useLookupTable } from '@/hooks/use-lookup-table'
 import { useNaturezaJuridica, useCatalogInactive, CNAE_INATIVOS_KEY, type CatalogEntry } from '@/hooks/use-catalogs'
 import { PAISES, PAISES_SEED, PAISES_STORAGE_KEY } from '@/lib/paises'
@@ -215,9 +216,10 @@ const inputCls = 'flex h-[var(--campo-altura)] w-full rounded-md border border-i
 const readCls  = 'flex min-h-[var(--leitura-altura)] w-full items-center bg-transparent px-0 text-[length:var(--leitura-fonte)] font-medium text-foreground'
 
 export function Field({ label, required, span2, hint, children }: { label: string; required?: boolean; span2?: boolean; hint?: string; children: React.ReactNode }) {
+  const { ref, campoId, rotuloId, invalido } = useCampoLigado(label)
   return (
-    <div className={cn('space-y-0.5', span2 && 'col-span-2')}>
-      <label className="block text-[length:var(--rotulo-fonte)] font-normal text-muted-foreground">{label}{required && <span className="text-red-500 ml-1">*</span>}</label>
+    <div ref={ref} data-invalido={invalido ? 'true' : undefined} className={cn('space-y-0.5', span2 && 'col-span-2')}>
+      <label id={rotuloId} htmlFor={campoId} className="block text-[length:var(--rotulo-fonte)] font-normal text-muted-foreground">{label}{required && <span className="text-red-500 ml-1">*</span>}</label>
       {children}
       {hint && <p className="text-[10px] text-muted-foreground normal-case">{hint}</p>}
     </div>
@@ -723,7 +725,7 @@ export function SociosFields({ form, ro, isVisible = always, isLocked = never, c
               {isVisible('soc_participacao') && <div className="col-span-2"><input value={s.participacao} onChange={e => form.updSoc(s.id, 'participacao', e.target.value)} disabled={lk('soc_participacao')} placeholder="0,00 %" className={inputCls} /></div>}
               {isVisible('soc_cargo')        && <div className="col-span-2"><input value={s.cargo} onChange={e => form.updSoc(s.id, 'cargo', e.target.value)} disabled={lk('soc_cargo')} placeholder="Ex: Sócio-Diretor" className={inputCls} /></div>}
               <div className="col-span-1 flex justify-center">
-                {!(ro || travada || presa(s)) && <button type="button" onClick={() => form.remSoc(s.id)} className="text-muted-foreground hover:text-destructive transition-colors"><Trash2 className="h-3.5 w-3.5" /></button>}
+                {!(ro || travada || presa(s)) && <button aria-label="Remover sócio" type="button" onClick={() => form.remSoc(s.id)} className="text-muted-foreground hover:text-destructive transition-colors"><Trash2 className="h-3.5 w-3.5" /></button>}
               </div>
             </div>
           ))}
@@ -826,7 +828,7 @@ export function CnaeFields({ form, ro, isVisible = always, isLocked = never }: {
     <div className="flex items-center gap-2 rounded-md border bg-muted/20 px-2.5 min-h-[var(--campo-altura)] text-[length:var(--leitura-fonte)]">
       <span className="font-mono tabular-nums text-primary">{code}</span>
       <span className="min-w-0 flex-1 truncate">{label(code)}</span>
-      {onRemove && <button type="button" onClick={onRemove} className="text-muted-foreground hover:text-destructive"><X className="h-3.5 w-3.5" /></button>}
+      {onRemove && <button aria-label={`Remover ${code}`} type="button" onClick={onRemove} className="text-muted-foreground hover:text-destructive"><X className="h-3.5 w-3.5" /></button>}
     </div>
   )
 

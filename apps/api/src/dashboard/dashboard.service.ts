@@ -86,7 +86,7 @@ export class DashboardService {
       this.prisma.processInstance.count({ where: { status: 'RUNNING', processDefinition: { organizationId } } }),
       /* Instâncias JÁ DERIVADAS (situação efetiva + atraso do processo) — mesma fonte
          que a tela de Processos usa, para os números baterem entre as duas telas. */
-      this.instances.listInstances(organizationId),
+      this.instances.listInstances(organizationId, { limite: null }), // o painel conta todas
       this.prisma.processInstance.findMany({
         where:   { status: 'RUNNING', processDefinition: { organizationId }, updatedAt: { lt: stuckThreshold } },
         include: { processDefinition: { select: { name: true } } },

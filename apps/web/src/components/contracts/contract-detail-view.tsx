@@ -6,6 +6,8 @@ import { cn } from '@/lib/utils'
 import { apiFetch, motivoDoErro, cabecalhosDaTarefa, type OrigemDaTarefa } from '@/lib/http'
 import { faltantesContrato, nativosFaltantes, personalizadosFaltantes, camposDaSecao, rotuloDeSecao, SECOES_CONTRATO, type AcaoSalvar, type CampoFaltante } from '@/lib/campos-obrigatorios'
 import { AvisoCamposFaltantes } from '@/components/forms/aviso-campos-faltantes'
+import { CamposComErroContexto } from '@/components/forms/campo'
+import { camposComErro, focarDepoisDeAbrir } from '@/lib/foco-no-erro'
 import { CONTRACTS_CHANGED_EVENT } from '@/lib/contract-events'
 import { useScreens, getScreenValues } from '@/hooks/use-screens'
 import { pickDefaultScreen, resolveContractSections } from '@/lib/screen-contract-layout'
@@ -279,7 +281,11 @@ export function ContractDetailView({ row, onSaved, onDirtyChange, screen, readOn
     const acaoObrig: AcaoSalvar | null = isAditivoOp ? null : isActivation ? 'ativar' : (isPlainSave && !locked) ? 'rascunho' : null
     if (acaoObrig) {
       const itens = calcFaltantes(acaoObrig)
-      if (itens.length > 0) { setTentativa(acaoObrig); setSaveError(null); setTab(itens[0].secao); return false }
+      if (itens.length > 0) {
+        setTentativa(acaoObrig); setSaveError(null); setTab(itens[0].secao)
+        focarDepoisDeAbrir(() => formRef.current) // F-02: o foco vai ao 1º campo que falta
+        return false
+      }
     }
     setTentativa(null)
     /* Lançamentos exigem Data/Valor/Forma sempre que persistem — inclusive no save do
@@ -377,6 +383,10 @@ export function ContractDetailView({ row, onSaved, onDirtyChange, screen, readOn
     el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [foco, row.id])
   const revelar = naTarefa?.revelar ?? 0
+  /* F-02: campos marcados com erro — os do último salvar e, na tarefa, os que faltam depois
+     que o Concluir esbarrou neles (a tarefa leva o foco ao primeiro). */
+  const comErro = camposComErro(revelar ? [...faltantes, ...faltantesDaTela] : faltantes)
+  const formRef = useRef<HTMLFormElement>(null)
   useEffect(() => {
     if (!revelar) return
     const pendentes = (JSON.parse(chaveFaltantes) as CampoFaltante[]).map(f => f.secao)
@@ -473,7 +483,8 @@ export function ContractDetailView({ row, onSaved, onDirtyChange, screen, readOn
           {saveError}
         </div>
       )}
-      <form className="space-y-2" onSubmit={e => e.preventDefault()}>
+      <form ref={formRef} className="space-y-2" onSubmit={e => e.preventDefault()}>
+        <CamposComErroContexto.Provider value={comErro}>
         {screenSections.map(s => {
           const aberta = secoesAbertas?.has(s.key) ?? false
           const falta = camposDaSecao(faltantesDaTela, s.key)
@@ -505,6 +516,7 @@ export function ContractDetailView({ row, onSaved, onDirtyChange, screen, readOn
             </div>
           )
         })}
+        </CamposComErroContexto.Provider>
       </form>
       {modais}
     </div>
@@ -664,7 +676,8 @@ export function ContractDetailView({ row, onSaved, onDirtyChange, screen, readOn
 
       </div>{/* fim do cabeçalho fixo */}
 
-      <form className="flex-1 min-h-0 overflow-y-auto space-y-2 pt-3" onSubmit={e => e.preventDefault()}>
+      <form ref={formRef} className="flex-1 min-h-0 overflow-y-auto space-y-2 pt-3" onSubmit={e => e.preventDefault()}>
+        <CamposComErroContexto.Provider value={comErro}>
         {tabs.map(t => {
           const aberta = secoesAbertas?.has(t.id) ?? false
           const falta = camposDaSecao(faltantes, t.id).length
@@ -699,6 +712,7 @@ export function ContractDetailView({ row, onSaved, onDirtyChange, screen, readOn
             </div>
           )
         })}
+        </CamposComErroContexto.Provider>
       </form>
 
 

@@ -10,6 +10,7 @@ import {
   comp, currentComp, todayISO, type CoreLancamento, type CoreReajusteRealizado, type LancField,
 } from '@nxt/contracts-core'
 import { cn } from '@/lib/utils'
+import { useCampoLigado } from '@/components/forms/campo'
 import { DENS_LINHA, DENS_CAB_LINHA } from '@/lib/densidade'
 import { apiFetch, apiJson, falhaDaResposta } from '@/lib/http'
 import { FalhaDaApi, mensagemDeFalha } from '@/lib/mensagem-de-erro'
@@ -101,9 +102,10 @@ const readCls   = 'flex min-h-[var(--leitura-altura)] w-full items-center bg-tra
 const readArea  = 'block w-full bg-transparent px-0 py-0 text-[length:var(--leitura-fonte)] font-medium text-foreground whitespace-pre-wrap'
 
 export function Field({ label, required, span2, children }: { label: string; required?: boolean; span2?: boolean; children: React.ReactNode }) {
+  const { ref, campoId, rotuloId, invalido } = useCampoLigado(label)
   return (
-    <div className={cn('space-y-0.5', span2 && 'col-span-2')}>
-      <label className="block text-[length:var(--rotulo-fonte)] font-normal text-muted-foreground">{label}{required && <span className="text-red-500 ml-1">*</span>}</label>
+    <div ref={ref} data-invalido={invalido ? 'true' : undefined} className={cn('space-y-0.5', span2 && 'col-span-2')}>
+      <label id={rotuloId} htmlFor={campoId} className="block text-[length:var(--rotulo-fonte)] font-normal text-muted-foreground">{label}{required && <span className="text-red-500 ml-1">*</span>}</label>
       {children}
     </div>
   )
@@ -349,7 +351,7 @@ export function IdentificacaoFields({ form, ro, autoNumero = false, numeroPrevie
               {v.objeto.map((id, i) => (
                 <div key={id} className="flex items-center justify-between rounded-md border bg-muted/20 px-3 min-h-[var(--campo-altura)]">
                   <div className="flex items-center gap-2"><span className="text-[10px] font-medium text-muted-foreground w-4 shrink-0 text-right">{i + 1}.</span><span className="text-[length:var(--leitura-fonte)]">{labelOf(objetos.entries, id)}</span></div>
-                  <button type="button" onClick={() => form.set('objeto', v.objeto.filter(x => x !== id))} className="text-muted-foreground hover:text-destructive transition-colors ml-2"><Trash2 className="h-3 w-3" /></button>
+                  <button aria-label="Remover objeto" type="button" onClick={() => form.set('objeto', v.objeto.filter(x => x !== id))} className="text-muted-foreground hover:text-destructive transition-colors ml-2"><Trash2 className="h-3 w-3" /></button>
                 </div>
               ))}
               <select value="" onChange={e => addObjeto(e.target.value)} className={cn(inputCls)}>
@@ -2581,7 +2583,7 @@ function AditivoCard({ a, idx, form, open, onToggle, ro, onOpenCessaoSearch, onA
                     {a.novoObjeto.map((id, i) => (
                       <div key={id} className="flex items-center justify-between rounded-md border bg-background px-3 py-1.5">
                         <span className="text-xs">{i + 1}. {labelOf(objetos.entries, id)}</span>
-                        {!lock && <button type="button" onClick={() => form.patchAditivo(a.id, { novoObjeto: a.novoObjeto.filter(x => x !== id) })} className="text-muted-foreground hover:text-destructive"><Trash2 className="h-3 w-3" /></button>}
+                        {!lock && <button aria-label="Remover objeto" type="button" onClick={() => form.patchAditivo(a.id, { novoObjeto: a.novoObjeto.filter(x => x !== id) })} className="text-muted-foreground hover:text-destructive"><Trash2 className="h-3 w-3" /></button>}
                       </div>
                     ))}
                     {!lock && (
@@ -2614,13 +2616,13 @@ function AditivoCard({ a, idx, form, open, onToggle, ro, onOpenCessaoSearch, onA
                             <option value="">Parte que será cedida...</option>
                             {v.partes.map(p => <option key={p.id} value={p.id}>{labelOf(papeis.entries, p.papel)} — {p.nome || '(sem nome)'}</option>)}
                           </select>
-                          <button type="button" onClick={() => form.remCessao(a.id, c.id)} className="text-muted-foreground hover:text-destructive"><Trash2 className="h-3.5 w-3.5" /></button>
+                          <button aria-label="Remover cessão" type="button" onClick={() => form.remCessao(a.id, c.id)} className="text-muted-foreground hover:text-destructive"><Trash2 className="h-3.5 w-3.5" /></button>
                         </div>
                         <div className="flex gap-2">
                           <input readOnly value={c.nome} onClick={() => { if (c.parteId) onOpenCessaoSearch(a.id, c.id, origem) }}
                             placeholder={c.parteId ? 'Selecionar nova entidade (cessionária)' : 'Escolha a parte primeiro'}
                             className={cn(inputCls, 'flex-1', c.parteId ? 'cursor-pointer' : 'opacity-60 cursor-not-allowed')} />
-                          <button type="button" disabled={!c.parteId} onClick={() => onOpenCessaoSearch(a.id, c.id, origem)} className="flex h-[var(--campo-altura)] w-[var(--campo-altura)] shrink-0 items-center justify-center rounded-md border hover:bg-muted disabled:opacity-50"><Search className="h-3 w-3 text-muted-foreground" /></button>
+                          <button aria-label="Buscar a entidade cessionária" type="button" disabled={!c.parteId} onClick={() => onOpenCessaoSearch(a.id, c.id, origem)} className="flex h-[var(--campo-altura)] w-[var(--campo-altura)] shrink-0 items-center justify-center rounded-md border hover:bg-muted disabled:opacity-50"><Search className="h-3 w-3 text-muted-foreground" /></button>
                         </div>
                       </div>
                     )
