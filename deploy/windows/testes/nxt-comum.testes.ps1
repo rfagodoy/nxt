@@ -105,6 +105,28 @@ Deve 'WinSW confiáveis: as duas builds da 2.12.0, só hashes de 64 hex' {
   $WINSW_CONFIAVEIS.Count -eq 2 -and @($WINSW_CONFIAVEIS.Keys | Where-Object { $_ -notmatch '^[0-9a-f]{64}$' }).Count -eq 0
 }
 
+Write-Host 'Montar-XmlDoServico'
+$modeloWeb = Get-Content -Raw -Encoding UTF8 (Join-Path $PSScriptRoot '..\nxt-web.xml')
+$modeloApi = Get-Content -Raw -Encoding UTF8 (Join-Path $PSScriptRoot '..\nxt-api.xml')
+Deve 'web: raiz trocada, só 127.0.0.1, variáveis com escape de XML' {
+  $x = Montar-XmlDoServico $modeloWeb 'D:\apps\nxt' @{ NXT_API_URL = 'http://127.0.0.1:3001'; X = 'a&b' }
+  $x.Contains('D:\apps\nxt\apps\web') -and $x.Contains('-H 127.0.0.1') -and $x.Contains('value="a&amp;b"') -and
+    $x.Contains('<env name="NXT_API_URL" value="http://127.0.0.1:3001" />') -and -not $x.Contains('@RAIZ@') -and -not $x.Contains('@ENV@')
+}
+Deve 'web: XML montado é XML válido' {
+  $x = Montar-XmlDoServico $modeloWeb 'C:\nxt' @{ PORT = '3000' }
+  ([xml]$x).service.id -eq 'nxt-web'
+}
+Deve 'api: lê o api.env com --env-file, sem segredo no XML' {
+  $x = Montar-XmlDoServico $modeloApi 'C:\nxt' @{}
+  $x.Contains('--env-file="C:\nxt\config\api.env"') -and -not ($x -match 'DATABASE_URL|AUTH_JWT_SECRET') -and ([xml]$x).service.id -eq 'nxt-api'
+}
+Deve 'os dois guardam 90 dias de log (padrão 4.1)' {
+  ([xml](Montar-XmlDoServico $modeloApi 'C:\nxt' @{})).service.log.keepFiles -eq '90' -and
+    ([xml](Montar-XmlDoServico $modeloWeb 'C:\nxt' @{})).service.log.keepFiles -eq '90'
+}
+Deve 'conta virtual de cada serviço' { $CONTA_DO_SERVICO['nxt-api'] -eq 'NT SERVICE\nxt-api' -and $CONTA_DO_SERVICO['nxt-web'] -eq 'NT SERVICE\nxt-web' }
+
 Write-Host ''
 if ($script:falhas -gt 0) {
   Write-Host "REPROVADO: $($script:falhas) de $($script:total) teste(s)" -ForegroundColor Red

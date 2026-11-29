@@ -121,3 +121,28 @@ function Conferir-Sha256([string]$arquivo, [hashtable]$permitidos) {
   if ($permitidos.ContainsKey($hash)) { return $permitidos[$hash] }
   return $null
 }
+
+# ── Serviços ───────────────────────────────────────────────────────────────────
+
+# Conta virtual de cada serviço (D-07). Não tem senha, não loga interativamente e só
+# tem o que se conceder a ela — o oposto do LocalSystem, que pode tudo na máquina.
+$CONTA_DO_SERVICO = @{
+  'nxt-api' = 'NT SERVICE\nxt-api'
+  'nxt-web' = 'NT SERVICE\nxt-web'
+}
+
+# Monta o XML do WinSW a partir do modelo: troca @RAIZ@ pela pasta da instalação e
+# põe um <env> por variável no lugar do marcador <!-- @ENV@ -->.
+function Montar-XmlDoServico([string]$modelo, [string]$raiz, [hashtable]$variaveis) {
+  $raiz = $raiz.TrimEnd('\')
+  $linhas = @()
+  if ($variaveis) {
+    foreach ($par in ($variaveis.GetEnumerator() | Sort-Object Name)) {
+      $nome = [Security.SecurityElement]::Escape([string]$par.Name)
+      $valor = [Security.SecurityElement]::Escape([string]$par.Value)
+      $linhas += "<env name=`"$nome`" value=`"$valor`" />"
+    }
+  }
+  $xml = $modelo.Replace('@RAIZ@', $raiz)
+  return $xml.Replace('<!-- @ENV@ -->', ($linhas -join "`r`n  "))
+}

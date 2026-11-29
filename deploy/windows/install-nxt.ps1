@@ -97,7 +97,9 @@ Passo 'Pré-requisitos'
 $node = (Get-Command node -ErrorAction SilentlyContinue)
 if (-not $node) { throw 'Node.js não encontrado no PATH. Instale a versão 20 ou superior antes de continuar.' }
 $versao = (& node -v).TrimStart('v')
-if ([int]($versao.Split('.')[0]) -lt 20) { throw "Node.js $versao é antigo demais; o Nxt exige 20 ou superior." }
+# 20.6: o serviço da API lê o api.env com `node --env-file` (o WinSW 2.x não lê arquivo
+# de ambiente), e a opção só existe a partir dessa versão.
+if ((Comparar-Versao $versao '20.6.0') -lt 0) { throw "Node.js $versao é antigo demais; o Nxt exige 20.6 ou superior." }
 Ok "Node.js $versao"
 
 if (-not (Test-Path (Join-Path $Origem 'apps\api\dist'))) {

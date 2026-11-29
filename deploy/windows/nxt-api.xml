@@ -1,44 +1,56 @@
 <!--
-  Serviço do Windows para a API do Nxt, via WinSW (github.com/winsw/winsw, MIT).
+  MODELO do serviço do Windows para a API do Nxt, via WinSW 2.12.0
+  (github.com/winsw/winsw, MIT). O install-services.ps1 troca o marcador de raiz pela
+  pasta da instalação e grava o resultado em <raiz>\services\nxt-api.xml — não copie
+  este arquivo à mão.
 
   Por que existe: o Node encerra o processo em falhas fatais (fast-fail) e, sem
   supervisor, a API cai e NÃO volta — fica fora do ar até alguém perceber. O Windows
   não sabe reiniciar um processo comum; um SERVIÇO ele sabe.
 
-  Instalação: veja deploy/README.md (ou rode deploy/windows/install-services.ps1).
-  Ajuste os caminhos abaixo se a instalação não estiver em C:\nxt.
+  Conta: o serviço roda como a conta virtual NT SERVICE\nxt-api (o install-services
+  troca com `sc.exe config`), não como LocalSystem. Se a API for comprometida, quem
+  entra ganha só o que essa conta pode: ler a aplicação e gravar em logs e storage.
 -->
 <service>
   <id>nxt-api</id>
   <name>Nxt — API</name>
   <description>API do Nxt (processos, contratos e parceiros).</description>
 
+  <!--
+    A configuração vem do api.env pelo próprio Node (opção env-file, Node 20.6+). O
+    WinSW 2.x NÃO tem <envfile>: a tag ficava aqui, era ignorada em silêncio e a API
+    subia sem banco e sem segredo. O arquivo fica fora da pasta da aplicação, legível
+    só por Administradores, SYSTEM e esta conta.
+  -->
   <executable>node</executable>
-  <arguments>dist\apps\api\src\main</arguments>
-  <workingdirectory>C:\nxt\apps\api</workingdirectory>
-
-  <!-- O .env fica fora do repositório e com permissão restrita: contém segredos. -->
-  <envfile>C:\nxt\config\api.env</envfile>
+  <arguments>--env-file="@RAIZ@\config\api.env" dist\apps\api\src\main</arguments>
+  <workingdirectory>@RAIZ@\apps\api</workingdirectory>
   <env name="NODE_ENV" value="production" />
 
   <!--
-    Reinício automático com espera crescente. O teto de 5 tentativas evita o laço
-    infinito quando a causa é permanente (banco fora, migração pendente): melhor o
-    serviço parar e aparecer no monitoramento do que reiniciar para sempre em
-    silêncio.
+    Reinício automático com espera crescente. O teto de 3 tentativas por hora (ver o
+    "none" abaixo) evita o laço infinito quando a causa é permanente (banco fora,
+    migração pendente): melhor o serviço parar e aparecer no monitoramento do que
+    reiniciar para sempre em silêncio.
   -->
   <onfailure action="restart" delay="5 sec" />
   <onfailure action="restart" delay="15 sec" />
   <onfailure action="restart" delay="60 sec" />
+  <!-- O Windows repete a ÚLTIMA ação para as falhas seguintes: sem este "none", o
+       serviço reiniciaria a cada 60 s para sempre. Com ele, a 4ª falha na mesma hora
+       deixa o serviço parado (e visível). -->
+  <onfailure action="none" />
   <resetfailure>1 hour</resetfailure>
 
+  <!-- Gira a cada 10 MB ou à meia-noite; guarda 90 arquivos (padrão 4.1: 90 dias). -->
   <log mode="roll-by-size-time">
     <sizeThreshold>10240</sizeThreshold>
     <pattern>yyyyMMdd</pattern>
     <autoRollAtTime>00:00:00</autoRollAtTime>
-    <keepFiles>14</keepFiles>
+    <keepFiles>90</keepFiles>
   </log>
-  <logpath>C:\nxt\logs</logpath>
+  <logpath>@RAIZ@\logs</logpath>
 
   <startmode>Automatic</startmode>
   <!-- Sobe depois da rede; se o SQL Server for local, acrescente MSSQLSERVER. -->
