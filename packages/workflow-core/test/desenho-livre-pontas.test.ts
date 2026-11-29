@@ -7,18 +7,36 @@ import { inserirItem, type FluxoBlocos } from '../src/blocos'
 /* Pontas livres das setas (PO, 03/11/2026): só visuais. Ficam gravadas, sobrevivem à volta dos
    blocos e não mexem no que o motor executa. */
 
-const F = (id: string, tipo: FormaDesenho['tipo'] = 'userTask', extra: Partial<FormaDesenho> = {}): FormaDesenho => ({ id, tipo, ...extra })
-const S = (de: string, para: string, extra: Partial<SetaDesenho> = {}): SetaDesenho => ({ id: `s_${de}_${para}`, de, para, ...extra })
+const F = (
+  id: string,
+  tipo: FormaDesenho['tipo'] = 'userTask',
+  extra: Partial<FormaDesenho> = {},
+): FormaDesenho => ({ id, tipo, ...extra })
+const S = (de: string, para: string, extra: Partial<SetaDesenho> = {}): SetaDesenho => ({
+  id: `s_${de}_${para}`,
+  de,
+  para,
+  ...extra,
+})
 
 const base: DesenhoV2 = {
   versao: 2,
   formas: [F('start', 'start'), F('T0'), F('T1'), F('end', 'end')],
-  setas: [S('start', 'T0'), S('T0', 'T1', { saida: { lado: 'baixo', t: 0.25 }, entrada: { lado: 'cima', t: 0.75 } }), S('T1', 'end')],
-  posicoes: {}, raias: [],
+  setas: [
+    S('start', 'T0'),
+    S('T0', 'T1', { saida: { lado: 'baixo', t: 0.25 }, entrada: { lado: 'cima', t: 0.75 } }),
+    S('T1', 'end'),
+  ],
+  posicoes: {},
+  raias: [],
   layout: {
-    orientacao: 'horizontal', fases: [],
-    piscinasExternas: [{ id: 'px1', nome: 'Contratada', altura: 160, quem: 'contratada', canal: 'portal' }],
-    fluxosMensagem: [{ id: 'm1', de: 'T0', para: 'px1', saida: { lado: 'direita', t: 0.5 } }], tamanhos: {},
+    orientacao: 'horizontal',
+    fases: [],
+    piscinasExternas: [
+      { id: 'px1', nome: 'Contratada', altura: 160, quem: 'contratada', canal: 'portal' },
+    ],
+    fluxosMensagem: [{ id: 'm1', de: 'T0', para: 'px1', saida: { lado: 'direita', t: 0.5 } }],
+    tamanhos: {},
   },
 }
 
@@ -39,7 +57,11 @@ describe('lerDesenhoV2 e as pontas', () => {
     bruto.layout.fluxosMensagem[0].entrada = { lado: 'baixo', t: 0 }
     const d = lerDesenhoV2(bruto)!
     expect(d).not.toBeNull()
-    expect(d.setas.map((s) => [s.saida, s.entrada])).toEqual([[undefined, undefined], [undefined, undefined], [undefined, undefined]])
+    expect(d.setas.map((s) => [s.saida, s.entrada])).toEqual([
+      [undefined, undefined],
+      [undefined, undefined],
+      [undefined, undefined],
+    ])
     expect('saida' in d.setas[1]).toBe(false)
     expect(d.layout?.fluxosMensagem[0].saida).toBeUndefined()
     expect(d.layout?.fluxosMensagem[0].entrada).toEqual({ lado: 'baixo', t: 0 })
@@ -49,7 +71,11 @@ describe('lerDesenhoV2 e as pontas', () => {
 describe('blocosParaDesenho guarda as pontas', () => {
   const c = desenhoParaBlocos(base)
   if (!c.ok) throw new Error(c.problemas[0].mensagem)
-  const comT2: FluxoBlocos = inserirItem(c.fluxo, 'raiz', 2, { kind: 'atividade', id: 'T2', tipo: 'userTask' })
+  const comT2: FluxoBlocos = inserirItem(c.fluxo, 'raiz', 2, {
+    kind: 'atividade',
+    id: 'T2',
+    tipo: 'userTask',
+  })
   it('na seta que continua ligando as mesmas formas', () => {
     const r = blocosParaDesenho(comT2, base)
     const s = r.setas.find((x) => x.de === 'T0' && x.para === 'T1')
@@ -60,15 +86,32 @@ describe('blocosParaDesenho guarda as pontas', () => {
   it('na seta que sai de um losango (caminho da escolha)', () => {
     const d: DesenhoV2 = {
       versao: 2,
-      formas: [F('start', 'start'), F('L', 'exclusiveGateway'), F('A'), F('B'), F('J', 'exclusiveGateway'), F('end', 'end')],
-      setas: [S('start', 'L'), { id: 'c1', de: 'L', para: 'A', condition: 'x', saida: { lado: 'cima', t: 0.5 } }, { id: 'c2', de: 'L', para: 'B' },
-        S('A', 'J', { entrada: { lado: 'esquerda', t: 0.1 } }), S('B', 'J'), S('J', 'end')],
-      posicoes: {}, raias: [],
+      formas: [
+        F('start', 'start'),
+        F('L', 'exclusiveGateway'),
+        F('A'),
+        F('B'),
+        F('J', 'exclusiveGateway'),
+        F('end', 'end'),
+      ],
+      setas: [
+        S('start', 'L'),
+        { id: 'c1', de: 'L', para: 'A', condition: 'x', saida: { lado: 'cima', t: 0.5 } },
+        { id: 'c2', de: 'L', para: 'B' },
+        S('A', 'J', { entrada: { lado: 'esquerda', t: 0.1 } }),
+        S('B', 'J'),
+        S('J', 'end'),
+      ],
+      posicoes: {},
+      raias: [],
     }
     const cc = desenhoParaBlocos(d)
     if (!cc.ok) throw new Error(cc.problemas[0].mensagem)
     const r = blocosParaDesenho(cc.fluxo, d)
-    expect(r.setas.find((x) => x.de === 'L' && x.para === 'A')?.saida).toEqual({ lado: 'cima', t: 0.5 })
+    expect(r.setas.find((x) => x.de === 'L' && x.para === 'A')?.saida).toEqual({
+      lado: 'cima',
+      t: 0.5,
+    })
     expect(r.setas.find((x) => x.de === 'A')?.entrada).toEqual({ lado: 'esquerda', t: 0.1 })
   })
   it('seta que mudou de ponta perde as pontas', () => {
@@ -79,8 +122,15 @@ describe('blocosParaDesenho guarda as pontas', () => {
 })
 
 describe('assinaturaDoQueExecuta ignora as pontas', () => {
-  const steps = [{ stepId: 'T0', stepName: 'A', stepType: 'userTask', fields: [] }, { stepId: 'T1', stepName: 'B', stepType: 'userTask', fields: [] }]
-  const semPontas: DesenhoV2 = { ...base, setas: base.setas.map(({ saida: _s, entrada: _e, ...x }) => x), layout: { ...base.layout!, fluxosMensagem: [{ id: 'm1', de: 'T0', para: 'px1' }] } }
+  const steps = [
+    { stepId: 'T0', stepName: 'A', stepType: 'userTask', fields: [] },
+    { stepId: 'T1', stepName: 'B', stepType: 'userTask', fields: [] },
+  ]
+  const semPontas: DesenhoV2 = {
+    ...base,
+    setas: base.setas.map(({ saida: _s, entrada: _e, ...x }) => x),
+    layout: { ...base.layout!, fluxosMensagem: [{ id: 'm1', de: 'T0', para: 'px1' }] },
+  }
   it('mudar só as pontas não muda o que o motor executa', () => {
     const a = assinaturaDoQueExecuta({ steps, desenho: semPontas })
     expect(a).not.toBeNull()

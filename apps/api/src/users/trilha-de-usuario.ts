@@ -8,7 +8,8 @@ export interface MudancaDoUsuario {
   antes: string
   depois: string
 }
-export type EventoDoUsuario = 'CRIADO' | 'PAPEL_ALTERADO' | 'STATUS_ALTERADO' | 'ALTERADO' | 'SENHA_REDEFINIDA'
+export type EventoDoUsuario =
+  'CRIADO' | 'PAPEL_ALTERADO' | 'STATUS_ALTERADO' | 'ALTERADO' | 'SENHA_REDEFINIDA'
 
 interface DadosDoUsuario {
   name: string
@@ -17,7 +18,10 @@ interface DadosDoUsuario {
 }
 
 /** Só os campos que o pedido traz E que mudaram de fato. */
-export function mudancasDoUsuario(antes: DadosDoUsuario, pedido: Partial<DadosDoUsuario>): MudancaDoUsuario[] {
+export function mudancasDoUsuario(
+  antes: DadosDoUsuario,
+  pedido: Partial<DadosDoUsuario>,
+): MudancaDoUsuario[] {
   const mudancas: MudancaDoUsuario[] = []
   for (const campo of ['name', 'role', 'status'] as const) {
     const novo = campo === 'name' ? pedido.name?.trim() : pedido[campo]

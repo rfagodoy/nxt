@@ -1,24 +1,47 @@
 import { describe, it, expect } from 'vitest'
 import {
-  blocosParaGrafo, grafoParaMotor, moverCaminho, lerFluxoBlocos, pendenciasDosBlocos, resumoDeInicio, listarEscolhas,
-  startProcess, completeToken, makeCounterRuntime,
+  blocosParaGrafo,
+  grafoParaMotor,
+  moverCaminho,
+  lerFluxoBlocos,
+  pendenciasDosBlocos,
+  resumoDeInicio,
+  listarEscolhas,
+  startProcess,
+  completeToken,
+  makeCounterRuntime,
   type FluxoBlocos,
 } from '../index'
 
 const fluxo = (): FluxoBlocos => ({
-  versao: 1, inicioId: 'start', fimId: 'end',
+  versao: 1,
+  inicioId: 'start',
+  fimId: 'end',
   itens: [
     { kind: 'atividade', id: 'cad', tipo: 'userTask', nome: 'Cadastrar' },
     {
-      kind: 'escolha', id: 'valor', pergunta: 'Valor alto?',
+      kind: 'escolha',
+      id: 'valor',
+      pergunta: 'Valor alto?',
       caminhos: [
-        { id: 'c1', condition: 'valor > 100', itens: [{ kind: 'atividade', id: 'dir', tipo: 'userTask' }], fim: { tipo: 'segue' } },
+        {
+          id: 'c1',
+          condition: 'valor > 100',
+          itens: [{ kind: 'atividade', id: 'dir', tipo: 'userTask' }],
+          fim: { tipo: 'segue' },
+        },
         { id: 'c2', condition: 'valor > 50', itens: [], fim: { tipo: 'segue' } },
       ],
-      casoContrario: { id: 'cc', itens: [{ kind: 'atividade', id: 'ger', tipo: 'userTask' }], fim: { tipo: 'segue' } },
+      casoContrario: {
+        id: 'cc',
+        itens: [{ kind: 'atividade', id: 'ger', tipo: 'userTask' }],
+        fim: { tipo: 'segue' },
+      },
     },
     {
-      kind: 'paralelo', id: 'par', nome: 'Pareceres',
+      kind: 'paralelo',
+      id: 'par',
+      nome: 'Pareceres',
       caminhos: [
         { id: 'p1', itens: [{ kind: 'atividade', id: 'jur', tipo: 'userTask' }] },
         { id: 'p2', itens: [{ kind: 'atividade', id: 'fin', tipo: 'serviceTask' }] },
@@ -56,22 +79,29 @@ describe('lerFluxoBlocos', () => {
     expect(lerFluxoBlocos(json())).not.toBeNull()
   })
   it('recusa id repetido (geraria dois nós com o mesmo id)', () => {
-    const f = json(); f.itens[2].caminhos[0].itens[0].id = 'cad'
+    const f = json()
+    f.itens[2].caminhos[0].itens[0].id = 'cad'
     expect(lerFluxoBlocos(f)).toBeNull()
   })
   it('recusa id com o sufixo reservado do reencontro', () => {
-    const f = json(); f.itens[0].id = 'valor__fim'
+    const f = json()
+    f.itens[0].id = 'valor__fim'
     expect(lerFluxoBlocos(f)).toBeNull()
   })
   it('recusa id que não serve de elemento BPMN', () => {
-    const f = json(); f.itens[0].id = 'a b<c>'
+    const f = json()
+    f.itens[0].id = 'a b<c>'
     expect(lerFluxoBlocos(f)).toBeNull()
   })
   it('recusa tipo desconhecido, volta sem destino e versão diferente', () => {
-    const a = json(); a.itens[0].kind = 'losango'
-    const b = json(); b.itens[1].caminhos[0].fim = { tipo: 'volta' }
-    const c = json(); c.versao = 2
-    const d = json(); d.itens[1].casoContrario = undefined
+    const a = json()
+    a.itens[0].kind = 'losango'
+    const b = json()
+    b.itens[1].caminhos[0].fim = { tipo: 'volta' }
+    const c = json()
+    c.versao = 2
+    const d = json()
+    d.itens[1].casoContrario = undefined
     expect(lerFluxoBlocos(a)).toBeNull()
     expect(lerFluxoBlocos(b)).toBeNull()
     expect(lerFluxoBlocos(c)).toBeNull()
@@ -104,7 +134,12 @@ describe('listarEscolhas', () => {
   it('acha as escolhas, inclusive dentro de caminhos', () => {
     const f = fluxo()
     const par = f.itens[2] as { caminhos: Array<{ itens: unknown[] }> }
-    par.caminhos[0].itens.push({ kind: 'escolha', id: 'aninhada', caminhos: [], casoContrario: { id: 'cc2', itens: [], fim: { tipo: 'segue' } } })
+    par.caminhos[0].itens.push({
+      kind: 'escolha',
+      id: 'aninhada',
+      caminhos: [],
+      casoContrario: { id: 'cc2', itens: [], fim: { tipo: 'segue' } },
+    })
     expect(listarEscolhas(f).map((e) => e.id)).toEqual(['valor', 'aninhada'])
   })
 })
@@ -113,10 +148,18 @@ describe('pendenciasDosBlocos', () => {
   it('traduz os problemas do bloco para pendências de ativação apontando o bloco', () => {
     const f = fluxo()
     ;(f.itens[1] as { caminhos: Array<{ condition?: string }> }).caminhos[1].condition = ''
-    ;(f.itens[1] as { casoContrario: unknown }).casoContrario = { id: 'cc', itens: [], fim: { tipo: 'segue' } } // sem Senão antigo
+    ;(f.itens[1] as { casoContrario: unknown }).casoContrario = {
+      id: 'cc',
+      itens: [],
+      fim: { tipo: 'segue' },
+    } // sem Senão antigo
     const ps = pendenciasDosBlocos(f)
     expect(ps).toHaveLength(1)
-    expect(ps[0]).toMatchObject({ tipo: 'caminho-sem-condicao', severidade: 'erro', nodeId: 'valor' })
+    expect(ps[0]).toMatchObject({
+      tipo: 'caminho-sem-condicao',
+      severidade: 'erro',
+      nodeId: 'valor',
+    })
   })
 })
 
@@ -126,6 +169,11 @@ describe('prévia de início com fluxo em blocos', () => {
     expect(r.totais).toEqual({ atividades: 5, decisoes: 1 })
     expect(r.primeira?.id).toBe('cad')
     // o caminho vazio leva direto ao paralelo, então a prévia alcança as quatro
-    expect([...r.proximas, ...r.frentes].map((e) => e.id).sort()).toEqual(['dir', 'fin', 'ger', 'jur'])
+    expect([...r.proximas, ...r.frentes].map((e) => e.id).sort()).toEqual([
+      'dir',
+      'fin',
+      'ger',
+      'jur',
+    ])
   })
 })

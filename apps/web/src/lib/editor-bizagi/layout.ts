@@ -50,16 +50,26 @@ export function mudarOrientacao(d: DesenhoV2, o: Orientacao): DesenhoV2 {
  *  da raia menos a coluna do rótulo) e a "Nova fase" depois dela — só os 320 da nova alargam a
  *  piscina. `larguraAtual` = a largura da raia mostrada agora (com a coluna do rótulo); com
  *  ela, a `larguraPiscina` fica presa nesse valor. Sem ela, vale a gravada (ou a padrão). */
-export function adicionarFase(d: DesenhoV2, opcoes: { larguraAtual?: number; gerarId?: () => string } = {}): DesenhoV2 {
+export function adicionarFase(
+  d: DesenhoV2,
+  opcoes: { larguraAtual?: number; gerarId?: () => string } = {},
+): DesenhoV2 {
   const { larguraAtual, gerarId = idFase } = opcoes
   const l = layoutDe(d)
   const usados = new Set(l.fases.map((f) => f.id))
   const novas: FaseDesenho[] = []
   let larguraPiscina = l.larguraPiscina
   if (l.fases.length === 0) {
-    const raia = larguraAtual !== undefined && Number.isFinite(larguraAtual) ? naGrade(larguraAtual) : l.larguraPiscina ?? PISCINA_LARGURA_PADRAO
+    const raia =
+      larguraAtual !== undefined && Number.isFinite(larguraAtual)
+        ? naGrade(larguraAtual)
+        : (l.larguraPiscina ?? PISCINA_LARGURA_PADRAO)
     if (larguraAtual !== undefined) larguraPiscina = raia
-    novas.push({ id: idLivre(usados, gerarId), nome: 'Fase 1', largura: Math.max(FASE_LARGURA_MINIMA, raia - RAIA_ROTULO_W) })
+    novas.push({
+      id: idLivre(usados, gerarId),
+      nome: 'Fase 1',
+      largura: Math.max(FASE_LARGURA_MINIMA, raia - RAIA_ROTULO_W),
+    })
     usados.add(novas[0].id)
   }
   novas.push({ id: idLivre(usados, gerarId), nome: 'Nova fase', largura: FASE_LARGURA_PADRAO })
@@ -74,7 +84,12 @@ function trocarFase(d: DesenhoV2, id: string, muda: (f: FaseDesenho) => FaseDese
   if (i === -1) return d
   const antiga = l.fases[i]
   const nova = muda(antiga)
-  if (nova.nome === antiga.nome && nova.largura === antiga.largura && nova.prazoDiasUteis === antiga.prazoDiasUteis) return d
+  if (
+    nova.nome === antiga.nome &&
+    nova.largura === antiga.largura &&
+    nova.prazoDiasUteis === antiga.prazoDiasUteis
+  )
+    return d
   return comLayout(d, { ...l, fases: l.fases.map((f, j) => (j === i ? nova : f)) })
 }
 
@@ -99,7 +114,8 @@ export function removerFase(d: DesenhoV2, id: string): DesenhoV2 {
 
 /** Prazo da fase em dias úteis; sem `dias` (ou inválido) remove o prazo. */
 export function prazoDaFase(d: DesenhoV2, id: string, dias?: number): DesenhoV2 {
-  const valido = dias !== undefined && Number.isFinite(dias) && dias > 0 ? Math.round(dias) : undefined
+  const valido =
+    dias !== undefined && Number.isFinite(dias) && dias > 0 ? Math.round(dias) : undefined
   return trocarFase(d, id, (f) => {
     const { prazoDiasUteis: _, ...resto } = f
     return valido === undefined ? resto : { ...resto, prazoDiasUteis: valido }
@@ -108,21 +124,38 @@ export function prazoDaFase(d: DesenhoV2, id: string, dias?: number): DesenhoV2 
 
 /* ── piscinas externas ── */
 
-export function adicionarPiscinaExterna(d: DesenhoV2, gerarId: () => string = idPiscina): DesenhoV2 {
+export function adicionarPiscinaExterna(
+  d: DesenhoV2,
+  gerarId: () => string = idPiscina,
+): DesenhoV2 {
   const l = layoutDe(d)
   const id = idLivre(new Set(l.piscinasExternas.map((p) => p.id)), gerarId)
-  const nova: PiscinaExterna = { id, nome: 'Participante externo', altura: 96, quem: 'contratada', canal: 'portal' }
+  const nova: PiscinaExterna = {
+    id,
+    nome: 'Participante externo',
+    altura: 96,
+    quem: 'contratada',
+    canal: 'portal',
+  }
   return comLayout(d, { ...l, piscinasExternas: [...l.piscinasExternas, nova] })
 }
 
-export function atualizarPiscinaExterna(d: DesenhoV2, id: string, patch: Partial<Omit<PiscinaExterna, 'id'>>): DesenhoV2 {
+export function atualizarPiscinaExterna(
+  d: DesenhoV2,
+  id: string,
+  patch: Partial<Omit<PiscinaExterna, 'id'>>,
+): DesenhoV2 {
   const l = layoutDe(d)
   const i = l.piscinasExternas.findIndex((p) => p.id === id)
   if (i === -1) return d
   const atual = l.piscinasExternas[i]
   const nova: PiscinaExterna = { ...atual, ...patch, id }
-  if ((Object.keys(nova) as Array<keyof PiscinaExterna>).every((k) => nova[k] === atual[k])) return d
-  return comLayout(d, { ...l, piscinasExternas: l.piscinasExternas.map((p, j) => (j === i ? nova : p)) })
+  if ((Object.keys(nova) as Array<keyof PiscinaExterna>).every((k) => nova[k] === atual[k]))
+    return d
+  return comLayout(d, {
+    ...l,
+    piscinasExternas: l.piscinasExternas.map((p, j) => (j === i ? nova : p)),
+  })
 }
 
 export function removerPiscinaExterna(d: DesenhoV2, id: string): DesenhoV2 {
@@ -137,18 +170,25 @@ export function removerPiscinaExterna(d: DesenhoV2, id: string): DesenhoV2 {
 
 /* ── fluxos de mensagem ── */
 
-const SO_ENTRE_PISCINAS = 'Fluxo de mensagem liga piscinas diferentes. Dentro da mesma piscina, use Sequência.'
+const SO_ENTRE_PISCINAS =
+  'Fluxo de mensagem liga piscinas diferentes. Dentro da mesma piscina, use Sequência.'
 
 export function podeLigarMensagem(d: DesenhoV2, de: string, para: string): string | null {
   const l = layoutDe(d)
   if (de === para) return SO_ENTRE_PISCINAS
   const externa = (id: string) => l.piscinasExternas.some((p) => p.id === id)
   if (!externa(de) && !externa(para)) return SO_ENTRE_PISCINAS
-  if (l.fluxosMensagem.some((m) => m.de === de && m.para === para)) return 'Já existe um fluxo de mensagem entre esses dois.'
+  if (l.fluxosMensagem.some((m) => m.de === de && m.para === para))
+    return 'Já existe um fluxo de mensagem entre esses dois.'
   return null
 }
 
-export function ligarMensagem(d: DesenhoV2, de: string, para: string, gerarId: () => string = idMensagem): DesenhoV2 {
+export function ligarMensagem(
+  d: DesenhoV2,
+  de: string,
+  para: string,
+  gerarId: () => string = idMensagem,
+): DesenhoV2 {
   if (podeLigarMensagem(d, de, para)) return d
   const l = layoutDe(d)
   const id = idLivre(new Set(l.fluxosMensagem.map((m) => m.id)), gerarId)
@@ -164,7 +204,10 @@ export function rotularMensagem(d: DesenhoV2, id: string, rotulo: string): Desen
   if ((m.rotulo ?? '') === limpo) return d
   const { rotulo: _, ...resto } = m
   const nova = limpo ? { ...resto, rotulo: limpo } : resto
-  return comLayout(d, { ...l, fluxosMensagem: l.fluxosMensagem.map((x) => (x.id === id ? nova : x)) })
+  return comLayout(d, {
+    ...l,
+    fluxosMensagem: l.fluxosMensagem.map((x) => (x.id === id ? nova : x)),
+  })
 }
 
 export function apagarMensagem(d: DesenhoV2, id: string): DesenhoV2 {
@@ -179,28 +222,52 @@ export function pontasDaMensagem(d: DesenhoV2, id: string, patch: PatchDasPontas
   const m = l.fluxosMensagem.find((x) => x.id === id)
   const nova = m && aplicarPontas(m, patch)
   if (!nova) return d
-  return comLayout(d, { ...l, fluxosMensagem: l.fluxosMensagem.map((x) => (x.id === id ? nova : x)) })
+  return comLayout(d, {
+    ...l,
+    fluxosMensagem: l.fluxosMensagem.map((x) => (x.id === id ? nova : x)),
+  })
 }
 
 /** Uma ponta (`de` ou `para`) do fluxo de mensagem arrastada para outra forma ou piscina. A
  *  ponta livre daquele lado é a de onde foi solta (sem ela, volta ao automático). Recusado
  *  (`podeLigarMensagem`, sem contar ele mesmo) devolve o mesmo d. */
-export function religarMensagem(d: DesenhoV2, id: string, qual: 'de' | 'para', alvo: string, ponta?: PontaDaSeta): DesenhoV2 {
+export function religarMensagem(
+  d: DesenhoV2,
+  id: string,
+  qual: 'de' | 'para',
+  alvo: string,
+  ponta?: PontaDaSeta,
+): DesenhoV2 {
   const l = layoutDe(d)
   const m = l.fluxosMensagem.find((x) => x.id === id)
   if (!m || m[qual] === alvo) return d
-  const de = qual === 'de' ? alvo : m.de, para = qual === 'para' ? alvo : m.para
-  if (podeLigarMensagem(comLayout(d, { ...l, fluxosMensagem: l.fluxosMensagem.filter((x) => x.id !== id) }), de, para)) return d
+  const de = qual === 'de' ? alvo : m.de,
+    para = qual === 'para' ? alvo : m.para
+  if (
+    podeLigarMensagem(
+      comLayout(d, { ...l, fluxosMensagem: l.fluxosMensagem.filter((x) => x.id !== id) }),
+      de,
+      para,
+    )
+  )
+    return d
   const k = qual === 'de' ? 'saida' : 'entrada'
   const nova = { ...m, de, para }
   if (ponta) nova[k] = ponta
   else delete nova[k]
-  return comLayout(d, { ...l, fluxosMensagem: l.fluxosMensagem.map((x) => (x.id === id ? nova : x)) })
+  return comLayout(d, {
+    ...l,
+    fluxosMensagem: l.fluxosMensagem.map((x) => (x.id === id ? nova : x)),
+  })
 }
 
 /* ── tamanhos ── */
 
-export function redimensionarForma(d: DesenhoV2, id: string, tam: { largura: number; altura: number }): DesenhoV2 {
+export function redimensionarForma(
+  d: DesenhoV2,
+  id: string,
+  tam: { largura: number; altura: number },
+): DesenhoV2 {
   const f = d.formas.find((x) => x.id === id)
   if (!f || !ehRedimensionavel(f.tipo)) return d
   if (!Number.isFinite(tam.largura) || !Number.isFinite(tam.altura)) return d

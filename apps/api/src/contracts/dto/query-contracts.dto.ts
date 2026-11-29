@@ -1,4 +1,12 @@
-import { IsOptional, IsString, IsNumber, IsArray, ValidateNested, IsIn, IsBoolean } from 'class-validator'
+import {
+  IsOptional,
+  IsString,
+  IsNumber,
+  IsArray,
+  ValidateNested,
+  IsIn,
+  IsBoolean,
+} from 'class-validator'
 import { Type } from 'class-transformer'
 
 /* Mesmo shape do QueryPartnersDto — o front usa a MESMA ListToolbar nas duas telas. */

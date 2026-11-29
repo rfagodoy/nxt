@@ -12,8 +12,10 @@ describe('estaOculto', () => {
 })
 
 describe('situacaoDaPermissao', () => {
-  it('admin vê sempre', () => expect(situacaoDaPermissao({ role: 'admin', podeVerDadosPessoais: false })).toBe('sempre'))
-  it('usuário com a marca', () => expect(situacaoDaPermissao({ role: 'user', podeVerDadosPessoais: true })).toBe('sim'))
+  it('admin vê sempre', () =>
+    expect(situacaoDaPermissao({ role: 'admin', podeVerDadosPessoais: false })).toBe('sempre'))
+  it('usuário com a marca', () =>
+    expect(situacaoDaPermissao({ role: 'user', podeVerDadosPessoais: true })).toBe('sim'))
   it('usuário sem a marca (ou API antiga sem o campo)', () => {
     expect(situacaoDaPermissao({ role: 'user', podeVerDadosPessoais: false })).toBe('nao')
     expect(situacaoDaPermissao({ role: 'user' })).toBe('nao')

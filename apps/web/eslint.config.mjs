@@ -23,7 +23,10 @@ const config = [
     plugins: { '@typescript-eslint': tsPlugin },
     rules: {
       // Q-07: sobra de código esconde bug (valor calculado e esquecido).
-      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', ignoreRestSiblings: true }],
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { argsIgnorePattern: '^_', varsIgnorePattern: '^_', ignoreRestSiblings: true },
+      ],
       '@typescript-eslint/no-explicit-any': 'off',
       'react/no-unescaped-entities': 'off',
       'react-hooks/exhaustive-deps': 'warn',
@@ -37,19 +40,31 @@ const config = [
       'max-lines': ['warn', { max: 800, skipBlankLines: true, skipComments: true }],
 
       // A-09: o web nunca fala com o banco. Tudo passa pela API, via BFF.
-      'no-restricted-imports': ['error', {
-        paths: [
-          { name: '@nxt/database', message: SEM_BANCO },
-          { name: 'prisma', message: SEM_BANCO },
-        ],
-        patterns: [{ group: ['@prisma/*', '.prisma/*'], message: SEM_BANCO }],
-      }],
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            { name: '@nxt/database', message: SEM_BANCO },
+            { name: 'prisma', message: SEM_BANCO },
+          ],
+          patterns: [{ group: ['@prisma/*', '.prisma/*'], message: SEM_BANCO }],
+        },
+      ],
 
       // Q-06: o BFF tem uma porta de entrada só (apiFetch em lib/http.ts), que trata o
       // 401 e o redirecionamento ao login. fetch('/bff…') espalhado pula esse tratamento.
-      'no-restricted-syntax': ['error',
-        { selector: "CallExpression[callee.name='fetch'] > Literal.arguments:first-child[value=/^\\/bff/]", message: USE_APIFETCH },
-        { selector: "CallExpression[callee.name='fetch'] > TemplateLiteral.arguments:first-child > TemplateElement:first-child[value.raw=/^\\/bff/]", message: USE_APIFETCH },
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "CallExpression[callee.name='fetch'] > Literal.arguments:first-child[value=/^\\/bff/]",
+          message: USE_APIFETCH,
+        },
+        {
+          selector:
+            "CallExpression[callee.name='fetch'] > TemplateLiteral.arguments:first-child > TemplateElement:first-child[value.raw=/^\\/bff/]",
+          message: USE_APIFETCH,
+        },
       ],
     },
   },

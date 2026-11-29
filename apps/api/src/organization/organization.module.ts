@@ -7,7 +7,7 @@ import { OrgUnitsController } from './org-units.controller'
 
 @Module({
   controllers: [GroupCompaniesController, OrgUnitsController],
-  providers:   [GroupCompaniesService, OrgUnitsService, PrismaService],
-  exports:     [GroupCompaniesService, OrgUnitsService],
+  providers: [GroupCompaniesService, OrgUnitsService, PrismaService],
+  exports: [GroupCompaniesService, OrgUnitsService],
 })
 export class OrganizationModule {}

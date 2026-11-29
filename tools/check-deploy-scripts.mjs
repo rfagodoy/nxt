@@ -45,12 +45,16 @@ for (const caminho of arquivos(ALVO)) {
     const temBom = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf
     const temAcento = /[^\x00-\x7f]/.test(bytes.toString('utf8'))
     if (!temBom && temAcento) {
-      problemas.push(`${rel}: .ps1 com caractere acentuado e SEM BOM UTF-8 — o PowerShell 5.1 do Windows Server não vai conseguir nem interpretar o arquivo.`)
+      problemas.push(
+        `${rel}: .ps1 com caractere acentuado e SEM BOM UTF-8 — o PowerShell 5.1 do Windows Server não vai conseguir nem interpretar o arquivo.`,
+      )
     }
   }
 
   if (ext === '.sh' && bytes.includes('\r\n')) {
-    problemas.push(`${rel}: .sh com fim de linha CRLF — no Linux isso vira "bad interpreter: /bin/bash^M".`)
+    problemas.push(
+      `${rel}: .sh com fim de linha CRLF — no Linux isso vira "bad interpreter: /bin/bash^M".`,
+    )
   }
 }
 
@@ -58,20 +62,28 @@ for (const caminho of arquivos(ALVO)) {
 const NGINX = join(ALVO, 'nginx', 'nxt.conf')
 const nginx = readFileSync(NGINX, 'utf8').replace(/#.*$/gm, '')
 if (/location\s+\/api\/?\s*\{/.test(nginx) || /location\s+\^~\s+\/api/.test(nginx)) {
-  problemas.push('deploy/nginx/nxt.conf: `location /api/` publica a API inteira — o navegador deve falar só com o web.')
+  problemas.push(
+    'deploy/nginx/nxt.conf: `location /api/` publica a API inteira — o navegador deve falar só com o web.',
+  )
 }
 for (const bloco of nginx.matchAll(/location\s+([^{]*)\{([^}]*)\}/g)) {
   const alvo = bloco[1].trim()
   if (/proxy_pass\s+http:\/\/nxt_api/.test(bloco[2]) && alvo !== '= /api/health') {
-    problemas.push(`deploy/nginx/nxt.conf: \`location ${alvo}\` manda para a API — só \`location = /api/health\` pode.`)
+    problemas.push(
+      `deploy/nginx/nxt.conf: \`location ${alvo}\` manda para a API — só \`location = /api/health\` pode.`,
+    )
   }
 }
 if (!/^\s*server_tokens\s+off\s*;/m.test(nginx)) {
-  problemas.push('deploy/nginx/nxt.conf: falta `server_tokens off;` — o nginx divulga a própria versão.')
+  problemas.push(
+    'deploy/nginx/nxt.conf: falta `server_tokens off;` — o nginx divulga a própria versão.',
+  )
 }
 const xff = [...nginx.matchAll(/proxy_set_header\s+X-Forwarded-For\s+(\S+)\s*;/gi)].map((m) => m[1])
 if (xff.length === 0 || xff.some((v) => v !== '$remote_addr')) {
-  problemas.push('deploy/nginx/nxt.conf: X-Forwarded-For tem de ser `$remote_addr` (sobrescrito), senão o cliente escolhe o próprio IP.')
+  problemas.push(
+    'deploy/nginx/nxt.conf: X-Forwarded-For tem de ser `$remote_addr` (sobrescrito), senão o cliente escolhe o próprio IP.',
+  )
 }
 
 // 4. Nada de NEXT_PUBLIC_API_URL na implantação. Vale toda linha que não seja
@@ -82,11 +94,15 @@ const REMOCAO = /\.Remove\(|grep\s+-v|\/d['"]|\bunset\s/
 for (const caminho of arquivos(ALVO)) {
   if (extname(caminho).toLowerCase() === '.md') continue
   const rel = relative(RAIZ, caminho).replace(/\\/g, '/')
-  readFileSync(caminho, 'utf8').split(/\r?\n/).forEach((linha, i) => {
-    if (!linha.includes('NEXT_PUBLIC_API_URL')) return
-    if (/^\s*(#|\/\/|<!--)/.test(linha) || REMOCAO.test(linha)) return
-    problemas.push(`${rel}:${i + 1}: usa NEXT_PUBLIC_API_URL — o web lê NXT_API_URL no servidor (http://127.0.0.1:3001).`)
-  })
+  readFileSync(caminho, 'utf8')
+    .split(/\r?\n/)
+    .forEach((linha, i) => {
+      if (!linha.includes('NEXT_PUBLIC_API_URL')) return
+      if (/^\s*(#|\/\/|<!--)/.test(linha) || REMOCAO.test(linha)) return
+      problemas.push(
+        `${rel}:${i + 1}: usa NEXT_PUBLIC_API_URL — o web lê NXT_API_URL no servidor (http://127.0.0.1:3001).`,
+      )
+    })
 }
 
 console.log(`Scripts de implantação conferidos: ${conferidos}`)

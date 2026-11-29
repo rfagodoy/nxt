@@ -11,18 +11,32 @@ import type { ProblemaBloco } from './blocos'
 
 export interface ProblemaAtivacao {
   tipo:
-    | 'inicio-desligado' | 'fim-inalcancavel'
-    | 'sem-saida' | 'nao-alcanca-fim' | 'gateway-sem-saida' | 'solto' | 'sem-chegada'
-    | 'inalcancavel-do-inicio' | 'juncao-travada'
+    | 'inicio-desligado'
+    | 'fim-inalcancavel'
+    | 'sem-saida'
+    | 'nao-alcanca-fim'
+    | 'gateway-sem-saida'
+    | 'solto'
+    | 'sem-chegada'
+    | 'inalcancavel-do-inicio'
+    | 'juncao-travada'
     /** aviso: atividade sem sucessora dentro de um "ao mesmo tempo" (fim de linha paralela) */
     | 'linha-paralela'
-    | 'decisao-sem-padrao' | 'decisao-multipadrao'
-    | 'atividade-incompleta' | 'tela-so-consulta' | 'registro-sem-origem'
+    | 'decisao-sem-padrao'
+    | 'decisao-multipadrao'
+    | 'atividade-incompleta'
+    | 'tela-so-consulta'
+    | 'registro-sem-origem'
     /** campo testado no filtro de uma escolha que nenhuma atividade antes dela exige */
     | 'filtro-sem-obrigatorio'
-    | 'executor-sem-stakeholder' | 'executor-incompativel' | 'executor-sem-contrato'
-    | 'executor-sem-entidade' | 'executor-vago'
-    | 'quem-inicia-vazio' | 'quem-inicia-invalido' | 'iniciador-sem-regra'
+    | 'executor-sem-stakeholder'
+    | 'executor-incompativel'
+    | 'executor-sem-contrato'
+    | 'executor-sem-entidade'
+    | 'executor-vago'
+    | 'quem-inicia-vazio'
+    | 'quem-inicia-invalido'
+    | 'iniciador-sem-regra'
     /** forma que o motor ainda não executa (desenho livre: só rascunho) */
     | 'ainda-nao-executa'
     | ProblemaBloco['tipo']
@@ -46,16 +60,29 @@ export const bloqueantes = (ps: ProblemaAtivacao[]): ProblemaAtivacao[] =>
 export const avisos = (ps: ProblemaAtivacao[]): ProblemaAtivacao[] =>
   ps.filter((p) => p.severidade === 'aviso')
 
-interface NodeLike { id: string; type: string; name?: string }
-interface EdgeLike { from: string; to?: string; condition?: string; isDefault?: boolean }
+interface NodeLike {
+  id: string
+  type: string
+  name?: string
+}
+interface EdgeLike {
+  from: string
+  to?: string
+  condition?: string
+  isDefault?: boolean
+}
 
 /** Sujeito da frase, com artigo e tipo na língua do Storyboard. */
 function rotuloLongo(n: NodeLike): string {
   const nome = n.name?.trim()
-  const tipo = n.type === 'serviceTask' ? 'A ação automática'
-    : n.type === 'exclusiveGateway' || n.type === 'inclusiveGateway' ? 'A decisão'
-    : n.type === 'parallelGateway' ? 'A divisão em paralelo'
-    : 'A atividade'
+  const tipo =
+    n.type === 'serviceTask'
+      ? 'A ação automática'
+      : n.type === 'exclusiveGateway' || n.type === 'inclusiveGateway'
+        ? 'A decisão'
+        : n.type === 'parallelGateway'
+          ? 'A divisão em paralelo'
+          : 'A atividade'
   return nome ? `${tipo} "${nome}"` : `${tipo.replace('A ', 'Uma ')} sem nome`
 }
 
@@ -98,9 +125,16 @@ export function validarDesenho(nodes: NodeLike[], edges: EdgeLike[]): ProblemaAt
   // "alcançável" é desconhecido — tratamos tudo como alcançável em vez de acusar o
   // desenho inteiro de inalcançável.
   const doInicio = starts.length
-    ? alcancaveis(starts.map((n) => n.id), edges)
+    ? alcancaveis(
+        starts.map((n) => n.id),
+        edges,
+      )
     : new Set(nodes.map((n) => n.id))
-  const chegamAoFim = alcancaveis(ends.map((n) => n.id), edges, true)
+  const chegamAoFim = alcancaveis(
+    ends.map((n) => n.id),
+    edges,
+    true,
+  )
   /** Nós já culpados por conexão — não repetimos o mesmo nó com outra frase. */
   const jaCulpado = new Set<string>()
 
@@ -110,27 +144,58 @@ export function validarDesenho(nodes: NodeLike[], edges: EdgeLike[]): ProblemaAt
       chegada: edges.some((e) => e.to === n.id),
     }
     if (n.type === 'start') {
-      if (!tem.saida) problemas.push({ tipo: 'inicio-desligado', nodeId: n.id, mensagem: 'O evento de início não está ligado a nada. Arraste uma seta dele até a primeira atividade.' })
+      if (!tem.saida)
+        problemas.push({
+          tipo: 'inicio-desligado',
+          nodeId: n.id,
+          mensagem:
+            'O evento de início não está ligado a nada. Arraste uma seta dele até a primeira atividade.',
+        })
       continue
     }
     if (n.type === 'end') continue // o fim é avaliado por CAMINHO, logo abaixo
     if (!tem.saida && !tem.chegada) {
       jaCulpado.add(n.id)
-      problemas.push({ tipo: 'solto', nodeId: n.id, rotulo: nomeCurto(n), mensagem: `${rotuloLongo(n)} está solta no desenho — nenhuma seta chega ou sai dela. Ligue-a ao fluxo ou exclua-a.` })
+      problemas.push({
+        tipo: 'solto',
+        nodeId: n.id,
+        rotulo: nomeCurto(n),
+        mensagem: `${rotuloLongo(n)} está solta no desenho — nenhuma seta chega ou sai dela. Ligue-a ao fluxo ou exclua-a.`,
+      })
       continue
     }
     if (!tem.chegada) {
       jaCulpado.add(n.id)
-      problemas.push({ tipo: 'sem-chegada', nodeId: n.id, rotulo: nomeCurto(n), mensagem: `${rotuloLongo(n)} está desconectada do fluxo — nenhuma seta chega até ela. Ligue uma etapa anterior a ela ou exclua-a.` })
+      problemas.push({
+        tipo: 'sem-chegada',
+        nodeId: n.id,
+        rotulo: nomeCurto(n),
+        mensagem: `${rotuloLongo(n)} está desconectada do fluxo — nenhuma seta chega até ela. Ligue uma etapa anterior a ela ou exclua-a.`,
+      })
     } else if (!doInicio.has(n.id)) {
       // Tem seta chegando, mas vinda de outro pedaço que o início também não alcança:
       // um bloco inteiro desenhado longe do fluxo. Nunca executa.
       jaCulpado.add(n.id)
-      problemas.push({ tipo: 'inalcancavel-do-inicio', nodeId: n.id, rotulo: nomeCurto(n), mensagem: `${rotuloLongo(n)} nunca será executada: não existe caminho do início até ela. Ligue-a ao fluxo que sai do início ou exclua-a.` })
+      problemas.push({
+        tipo: 'inalcancavel-do-inicio',
+        nodeId: n.id,
+        rotulo: nomeCurto(n),
+        mensagem: `${rotuloLongo(n)} nunca será executada: não existe caminho do início até ela. Ligue-a ao fluxo que sai do início ou exclua-a.`,
+      })
     }
-    if (!tem.saida && (n.type === 'exclusiveGateway' || n.type === 'parallelGateway' || n.type === 'inclusiveGateway')) {
+    if (
+      !tem.saida &&
+      (n.type === 'exclusiveGateway' ||
+        n.type === 'parallelGateway' ||
+        n.type === 'inclusiveGateway')
+    ) {
       jaCulpado.add(n.id)
-      problemas.push({ tipo: 'gateway-sem-saida', nodeId: n.id, rotulo: nomeCurto(n), mensagem: `${rotuloLongo(n)} não tem nenhuma saída. Ligue-a aos caminhos que ela deve abrir.` })
+      problemas.push({
+        tipo: 'gateway-sem-saida',
+        nodeId: n.id,
+        rotulo: nomeCurto(n),
+        mensagem: `${rotuloLongo(n)} não tem nenhuma saída. Ligue-a aos caminhos que ela deve abrir.`,
+      })
     }
   }
 
@@ -138,19 +203,46 @@ export function validarDesenho(nodes: NodeLike[], edges: EdgeLike[]): ProblemaAt
   // no desenho, uma etapa que não leva ao Fim costuma ser uma seta esquecida). Exceção (PO,
   // 08/11/2026): depois de um "ao mesmo tempo" que chega ao Fim, é uma linha paralela. Fica
   // como aviso, para a seta esquecida continuar visível.
-  const aberturas = nodes.filter((n) => n.type === 'parallelGateway' && chegamAoFim.has(n.id) && edges.filter((e) => e.from === n.id).length >= 2)
-  const depoisDeAbertura = alcancaveis(aberturas.map((n) => n.id), edges)
+  const aberturas = nodes.filter(
+    (n) =>
+      n.type === 'parallelGateway' &&
+      chegamAoFim.has(n.id) &&
+      edges.filter((e) => e.from === n.id).length >= 2,
+  )
+  const depoisDeAbertura = alcancaveis(
+    aberturas.map((n) => n.id),
+    edges,
+  )
   for (const n of nodes) {
     if (n.type === 'start' || n.type === 'end') continue
     if (jaCulpado.has(n.id) || !doInicio.has(n.id) || chegamAoFim.has(n.id)) continue
     const semSaida = !edges.some((e) => e.from === n.id)
     if (depoisDeAbertura.has(n.id)) {
-      if (semSaida) problemas.push({ tipo: 'linha-paralela', severidade: 'aviso', nodeId: n.id, rotulo: nomeCurto(n), mensagem: `${rotuloLongo(n)} é o fim de uma linha paralela: quando ela terminar, só essa linha acaba, e o processo espera por ela antes de encerrar. Se faltou uma seta, ligue-a ao próximo passo.` })
+      if (semSaida)
+        problemas.push({
+          tipo: 'linha-paralela',
+          severidade: 'aviso',
+          nodeId: n.id,
+          rotulo: nomeCurto(n),
+          mensagem: `${rotuloLongo(n)} é o fim de uma linha paralela: quando ela terminar, só essa linha acaba, e o processo espera por ela antes de encerrar. Se faltou uma seta, ligue-a ao próximo passo.`,
+        })
       continue
     }
-    problemas.push(semSaida
-      ? { tipo: 'sem-saida', nodeId: n.id, rotulo: nomeCurto(n), mensagem: `${rotuloLongo(n)} será executada, mas o processo não termina por ela: ela não leva a lugar nenhum. Se ela deve encerrar o processo, ligue-a ao evento de fim.` }
-      : { tipo: 'nao-alcanca-fim', nodeId: n.id, rotulo: nomeCurto(n), mensagem: `${rotuloLongo(n)} será executada, mas nenhum caminho a partir dela chega ao evento de fim — o processo não termina por esse lado.` })
+    problemas.push(
+      semSaida
+        ? {
+            tipo: 'sem-saida',
+            nodeId: n.id,
+            rotulo: nomeCurto(n),
+            mensagem: `${rotuloLongo(n)} será executada, mas o processo não termina por ela: ela não leva a lugar nenhum. Se ela deve encerrar o processo, ligue-a ao evento de fim.`,
+          }
+        : {
+            tipo: 'nao-alcanca-fim',
+            nodeId: n.id,
+            rotulo: nomeCurto(n),
+            mensagem: `${rotuloLongo(n)} será executada, mas nenhum caminho a partir dela chega ao evento de fim — o processo não termina por esse lado.`,
+          },
+    )
   }
 
   // ── junção paralela que nunca sincroniza ────────────────────────────────────
@@ -163,7 +255,12 @@ export function validarDesenho(nodes: NodeLike[], edges: EdgeLike[]): ProblemaAt
     if (entradas.length < 2 || !doInicio.has(n.id)) continue
     const mortos = entradas.filter((e) => !doInicio.has(e.from))
     if (!mortos.length) continue
-    problemas.push({ tipo: 'juncao-travada', nodeId: n.id, rotulo: nomeCurto(n), mensagem: `${rotuloLongo(n)} espera ${entradas.length} caminhos, mas ${mortos.length === 1 ? 'um deles vem' : `${mortos.length} deles vêm`} de um trecho que o início nunca alcança — o processo travaria aí para sempre. Ligue esse trecho ao fluxo ou remova a seta que entra na junção.` })
+    problemas.push({
+      tipo: 'juncao-travada',
+      nodeId: n.id,
+      rotulo: nomeCurto(n),
+      mensagem: `${rotuloLongo(n)} espera ${entradas.length} caminhos, mas ${mortos.length === 1 ? 'um deles vem' : `${mortos.length} deles vêm`} de um trecho que o início nunca alcança — o processo travaria aí para sempre. Ligue esse trecho ao fluxo ou remova a seta que entra na junção.`,
+    })
   }
 
   // ── caminho até o fim ───────────────────────────────────────────────────────
@@ -173,9 +270,10 @@ export function validarDesenho(nodes: NodeLike[], edges: EdgeLike[]): ProblemaAt
     problemas.push({
       tipo: 'fim-inalcancavel',
       nodeId: ends[0]?.id,
-      mensagem: ends.length === 0
-        ? 'O desenho não tem evento de fim — o processo nunca terminaria. Adicione um fim e ligue a última atividade a ele.'
-        : 'Nenhum caminho do início chega ao evento de fim — o processo nunca terminaria. Ligue ao fim pelo menos um dos caminhos que saem do início.',
+      mensagem:
+        ends.length === 0
+          ? 'O desenho não tem evento de fim — o processo nunca terminaria. Adicione um fim e ligue a última atividade a ele.'
+          : 'Nenhum caminho do início chega ao evento de fim — o processo nunca terminaria. Ligue ao fim pelo menos um dos caminhos que saem do início.',
     })
   }
 
@@ -200,11 +298,21 @@ export function validarDecisoes(nodes: NodeLike[], edges: EdgeLike[]): ProblemaA
     // marca) com uma frase que mandava fazer o que já estava feito.
     const semFiltro = saidas.filter((s) => !s.condition?.trim())
     if (semFiltro.length === 0) {
-      problemas.push({ tipo: 'decisao-sem-padrao', nodeId: n.id, rotulo: nomeCurto(n), mensagem: `A decisão ${nome} não tem o caminho "caso contrário": deixe exatamente uma saída sem filtros — é por ela que o processo segue quando nenhum filtro casa.` })
+      problemas.push({
+        tipo: 'decisao-sem-padrao',
+        nodeId: n.id,
+        rotulo: nomeCurto(n),
+        mensagem: `A decisão ${nome} não tem o caminho "caso contrário": deixe exatamente uma saída sem filtros — é por ela que o processo segue quando nenhum filtro casa.`,
+      })
       continue
     }
     if (semFiltro.length > 1) {
-      problemas.push({ tipo: 'decisao-multipadrao', nodeId: n.id, rotulo: nomeCurto(n), mensagem: `A decisão ${nome} tem ${semFiltro.length} caminhos sem filtros — o processo não saberia por qual seguir. Monte os filtros de todos menos um: o que ficar sem filtros é o "caso contrário".` })
+      problemas.push({
+        tipo: 'decisao-multipadrao',
+        nodeId: n.id,
+        rotulo: nomeCurto(n),
+        mensagem: `A decisão ${nome} tem ${semFiltro.length} caminhos sem filtros — o processo não saberia por qual seguir. Monte os filtros de todos menos um: o que ficar sem filtros é o "caso contrário".`,
+      })
     }
   }
   return problemas
@@ -220,7 +328,13 @@ export function validarDecisoes(nodes: NodeLike[], edges: EdgeLike[]): ProblemaA
  * é o uso normal do recurso. Só o "tudo travado" impede o trabalho.
  */
 export function validarTelasDasAtividades(
-  steps: Array<{ stepId?: string; stepName?: string; screenRef?: string; entityMode?: string; extraScreens?: Array<{ screenRef: string; mode?: string }> }>,
+  steps: Array<{
+    stepId?: string
+    stepName?: string
+    screenRef?: string
+    entityMode?: string
+    extraScreens?: Array<{ screenRef: string; mode?: string }>
+  }>,
   telas: Array<{ id: string; name?: string; readOnly?: boolean }>,
 ): ProblemaAtivacao[] {
   const porId = new Map(telas.map((t) => [t.id, t]))
@@ -273,7 +387,12 @@ export function validarTelasDasAtividades(
 export function validarOrigemDoRegistro(
   edges: EdgeLike[],
   steps: Array<{
-    stepId?: string; stepName?: string; screenRef?: string; screenSubject?: string; entityMode?: string; produz?: string[]
+    stepId?: string
+    stepName?: string
+    screenRef?: string
+    screenSubject?: string
+    entityMode?: string
+    produz?: string[]
     /** 'escolha': uma decisão que testa campos do registro (id = id do bloco/losango) */
     tipoItem?: 'atividade' | 'escolha'
   }>,
@@ -301,7 +420,8 @@ export function validarOrigemDoRegistro(
   const porId = new Map(steps.filter((s) => s.stepId).map((s) => [s.stepId as string, s]))
   const produz = (s: (typeof steps)[number]): Set<string> => {
     const out = new Set(s.produz ?? [])
-    if (s.screenRef && (s.entityMode ?? 'CREATE') === 'CREATE') out.add(varDoAssunto(s.screenSubject))
+    if (s.screenRef && (s.entityMode ?? 'CREATE') === 'CREATE')
+      out.add(varDoAssunto(s.screenSubject))
     return out
   }
 
@@ -313,7 +433,10 @@ export function validarOrigemDoRegistro(
     if (modo === 'CREATE') continue
     const alvo = varDoAssunto(s.screenSubject)
     if (iniciais.includes(alvo)) continue
-    const temOrigem = [...antesDe(s.stepId)].some((id) => { const p = porId.get(id); return !!p && produz(p).has(alvo) })
+    const temOrigem = [...antesDe(s.stepId)].some((id) => {
+      const p = porId.get(id)
+      return !!p && produz(p).has(alvo)
+    })
     if (temOrigem) continue
     const ent = s.screenSubject === 'CONTRATO' ? 'contrato' : 'parceiro'
     const nome = s.stepName?.trim()
@@ -335,7 +458,13 @@ export function validarOrigemDoRegistro(
 }
 
 /** Papel do catálogo, no formato que a guarda do executor precisa. */
-export interface PapelDoCatalogo { id: string; label: string; origem?: string; referencia?: string; active?: boolean }
+export interface PapelDoCatalogo {
+  id: string
+  label: string
+  origem?: string
+  referencia?: string
+  active?: boolean
+}
 
 /** Sentinela do executor "Da variável" = o próprio contrato do processo (espelha @nxt/types). */
 const CONTRATO_DO_PROCESSO = '@contrato'
@@ -343,7 +472,11 @@ const CONTRATO_DO_PROCESSO = '@contrato'
 /** O stakeholder (papel de ENTIDADE das partes do contrato) serve ao papel de PESSOA do
  *  executor? Unidade com Unidade; Empresa (e Parceiro) com "Empresas do grupo + Parceiros";
  *  Contrato só com o próprio contrato do processo. */
-export function stakeholderCombina(entityType: string, stakeholder: string, papeis: readonly PapelDoCatalogo[]): boolean {
+export function stakeholderCombina(
+  entityType: string,
+  stakeholder: string,
+  papeis: readonly PapelDoCatalogo[],
+): boolean {
   if (stakeholder === CONTRATO_DO_PROCESSO) return entityType === 'CONTRATO'
   const st = papeis.find((p) => p.id === stakeholder)
   if (!st || (st.referencia ?? 'ENTIDADE') !== 'ENTIDADE') return false
@@ -364,9 +497,19 @@ export function stakeholderCombina(entityType: string, stakeholder: string, pape
 export function validarExecutores(
   edges: EdgeLike[],
   steps: Array<{
-    stepId?: string; stepName?: string
-    executor?: { papelId?: string; entityType?: string; mode?: string; entityVar?: string; stakeholder?: string } | null
-    screenRef?: string; screenSubject?: string; entityMode?: string; produz?: string[]
+    stepId?: string
+    stepName?: string
+    executor?: {
+      papelId?: string
+      entityType?: string
+      mode?: string
+      entityVar?: string
+      stakeholder?: string
+    } | null
+    screenRef?: string
+    screenSubject?: string
+    entityMode?: string
+    produz?: string[]
   }>,
   papeis: readonly PapelDoCatalogo[],
   iniciais: readonly string[] = [],
@@ -393,29 +536,52 @@ export function validarExecutores(
   const problemas: ProblemaAtivacao[] = []
   for (const s of steps) {
     const ex = s.executor
-    if (!s.stepId || !ex?.papelId || ex.mode !== 'VARIAVEL' || ex.entityType === 'ORG' || ex.entityVar) continue
+    if (
+      !s.stepId ||
+      !ex?.papelId ||
+      ex.mode !== 'VARIAVEL' ||
+      ex.entityType === 'ORG' ||
+      ex.entityVar
+    )
+      continue
     const nome = s.stepName?.trim()
     const quem = nome ? `A atividade "${nome}"` : 'Uma atividade'
     const rotulo = nome ? `"${nome}"` : '(sem nome)'
     const papel = papeis.find((p) => p.id === ex.papelId)?.label ?? 'o papel'
     if (!ex.stakeholder) {
-      problemas.push({ tipo: 'executor-sem-stakeholder', nodeId: s.stepId, rotulo,
-        mensagem: `${quem} busca o executor "da variável", mas não diz de qual parte do contrato. Escolha o stakeholder em Quem executa.` })
+      problemas.push({
+        tipo: 'executor-sem-stakeholder',
+        nodeId: s.stepId,
+        rotulo,
+        mensagem: `${quem} busca o executor "da variável", mas não diz de qual parte do contrato. Escolha o stakeholder em Quem executa.`,
+      })
       continue
     }
     if (!stakeholderCombina(ex.entityType ?? '', ex.stakeholder, papeis)) {
       const st = papeis.find((p) => p.id === ex.stakeholder)?.label
-      problemas.push({ tipo: 'executor-incompativel', nodeId: s.stepId, rotulo,
+      problemas.push({
+        tipo: 'executor-incompativel',
+        nodeId: s.stepId,
+        rotulo,
         mensagem: st
           ? `${quem} procura "${papel}" na parte "${st}" do contrato, mas os dois não combinam — nunca acharia ninguém. Escolha outro stakeholder em Quem executa.`
-          : `${quem} aponta para um stakeholder que não existe mais no catálogo de papéis. Escolha outro em Quem executa.` })
+          : `${quem} aponta para um stakeholder que não existe mais no catálogo de papéis. Escolha outro em Quem executa.`,
+      })
       continue
     }
-    const temContrato = iniciais.includes('contratoId') ||
-      [...antesDe(s.stepId)].some((id) => { const p = porId.get(id); return !!p && criaContrato(p) })
+    const temContrato =
+      iniciais.includes('contratoId') ||
+      [...antesDe(s.stepId)].some((id) => {
+        const p = porId.get(id)
+        return !!p && criaContrato(p)
+      })
     if (!temContrato)
-      problemas.push({ tipo: 'executor-sem-contrato', nodeId: s.stepId, rotulo,
-        mensagem: `${quem} procura o executor no contrato do processo, mas nesse ponto o processo ainda não tem contrato: nenhuma atividade antes dela o cria. Coloque antes uma atividade que crie o contrato — ou use um workflow de Aditivo ou Encerramento, que nasce de um contrato.` })
+      problemas.push({
+        tipo: 'executor-sem-contrato',
+        nodeId: s.stepId,
+        rotulo,
+        mensagem: `${quem} procura o executor no contrato do processo, mas nesse ponto o processo ainda não tem contrato: nenhuma atividade antes dela o cria. Coloque antes uma atividade que crie o contrato — ou use um workflow de Aditivo ou Encerramento, que nasce de um contrato.`,
+      })
   }
   return problemas
 }
@@ -430,34 +596,74 @@ const QUEM_INICIOU = '@iniciador'
  * usuário pode iniciar — aí qualquer um a executaria.
  */
 export function validarQuemInicia(
-  cfg: { modo: 'TODOS' | 'PAPEIS'; regras: Array<{ papelId: string; entityType: string; entityId?: string; stakeholder?: string }> } | null | undefined,
+  cfg:
+    | {
+        modo: 'TODOS' | 'PAPEIS'
+        regras: Array<{
+          papelId: string
+          entityType: string
+          entityId?: string
+          stakeholder?: string
+        }>
+      }
+    | null
+    | undefined,
   papeis: readonly PapelDoCatalogo[],
-  opts: { kind?: string | null; primeiraAtividade?: { stepId?: string; stepName?: string; executor?: { papelId?: string } | null } | null } = {},
+  opts: {
+    kind?: string | null
+    primeiraAtividade?: {
+      stepId?: string
+      stepName?: string
+      executor?: { papelId?: string } | null
+    } | null
+  } = {},
 ): ProblemaAtivacao[] {
   const problemas: ProblemaAtivacao[] = []
   const restrito = cfg?.modo === 'PAPEIS'
   if (restrito && !cfg!.regras.length) {
-    problemas.push({ tipo: 'quem-inicia-vazio', mensagem: '“Quem inicia” está restrito a papéis, mas nenhum papel foi escolhido — ninguém conseguiria iniciar. Escolha ao menos um papel ou volte para “qualquer usuário”.' })
+    problemas.push({
+      tipo: 'quem-inicia-vazio',
+      mensagem:
+        '“Quem inicia” está restrito a papéis, mas nenhum papel foi escolhido — ninguém conseguiria iniciar. Escolha ao menos um papel ou volte para “qualquer usuário”.',
+    })
   }
   const comContrato = ['CONTRATO', 'ADITIVO', 'DISTRATO'].includes(opts.kind ?? '')
-  if (restrito) for (const r of cfg!.regras) {
-    const p = papeis.find((x) => x.id === r.papelId)
-    const nome = p?.label ? `“${p.label}”` : 'Uma regra'
-    if (!p || (p.referencia ?? 'ENTIDADE') !== 'PESSOA') {
-      problemas.push({ tipo: 'quem-inicia-invalido', mensagem: `${nome} em “Quem inicia” não é um papel de pessoa (ou foi removido do catálogo). Escolha outro.` })
-    } else if (r.stakeholder && !comContrato) {
-      problemas.push({ tipo: 'quem-inicia-invalido', mensagem: `${nome} em “Quem inicia” depende de uma parte do contrato, mas este workflow não trabalha com contrato. Use “em qualquer” ou uma entidade fixa.` })
-    } else if (r.stakeholder === CONTRATO_DO_PROCESSO && opts.kind === 'CONTRATO') {
-      problemas.push({ tipo: 'quem-inicia-invalido', mensagem: `${nome} “do contrato” em “Quem inicia” só serve a Aditivo e Encerramento: num contrato novo ninguém ocupa esse papel ainda. Use “em qualquer” ou uma entidade fixa.` })
-    } else if (r.stakeholder && !stakeholderCombina(r.entityType, r.stakeholder, papeis)) {
-      problemas.push({ tipo: 'quem-inicia-invalido', mensagem: `${nome} em “Quem inicia” aponta para uma parte do contrato que não combina com o papel — ninguém conseguiria iniciar.` })
+  if (restrito)
+    for (const r of cfg!.regras) {
+      const p = papeis.find((x) => x.id === r.papelId)
+      const nome = p?.label ? `“${p.label}”` : 'Uma regra'
+      if (!p || (p.referencia ?? 'ENTIDADE') !== 'PESSOA') {
+        problemas.push({
+          tipo: 'quem-inicia-invalido',
+          mensagem: `${nome} em “Quem inicia” não é um papel de pessoa (ou foi removido do catálogo). Escolha outro.`,
+        })
+      } else if (r.stakeholder && !comContrato) {
+        problemas.push({
+          tipo: 'quem-inicia-invalido',
+          mensagem: `${nome} em “Quem inicia” depende de uma parte do contrato, mas este workflow não trabalha com contrato. Use “em qualquer” ou uma entidade fixa.`,
+        })
+      } else if (r.stakeholder === CONTRATO_DO_PROCESSO && opts.kind === 'CONTRATO') {
+        problemas.push({
+          tipo: 'quem-inicia-invalido',
+          mensagem: `${nome} “do contrato” em “Quem inicia” só serve a Aditivo e Encerramento: num contrato novo ninguém ocupa esse papel ainda. Use “em qualquer” ou uma entidade fixa.`,
+        })
+      } else if (r.stakeholder && !stakeholderCombina(r.entityType, r.stakeholder, papeis)) {
+        problemas.push({
+          tipo: 'quem-inicia-invalido',
+          mensagem: `${nome} em “Quem inicia” aponta para uma parte do contrato que não combina com o papel — ninguém conseguiria iniciar.`,
+        })
+      }
     }
-  }
   const pa = opts.primeiraAtividade
   if (pa?.executor?.papelId === QUEM_INICIOU && !restrito) {
     const nome = pa.stepName?.trim()
-    problemas.push({ tipo: 'iniciador-sem-regra', severidade: 'aviso', nodeId: pa.stepId, rotulo: nome ? `"${nome}"` : '(sem nome)',
-      mensagem: `${nome ? `A atividade "${nome}"` : 'A primeira atividade'} é de “Quem iniciou o processo”, e qualquer usuário pode iniciar este workflow — então qualquer um a executaria. Se não é isso, restrinja “Quem inicia”.` })
+    problemas.push({
+      tipo: 'iniciador-sem-regra',
+      severidade: 'aviso',
+      nodeId: pa.stepId,
+      rotulo: nome ? `"${nome}"` : '(sem nome)',
+      mensagem: `${nome ? `A atividade "${nome}"` : 'A primeira atividade'} é de “Quem iniciou o processo”, e qualquer usuário pode iniciar este workflow — então qualquer um a executaria. Se não é isso, restrinja “Quem inicia”.`,
+    })
   }
   return problemas
 }
@@ -467,14 +673,21 @@ export function validarQuemInicia(
  * nome, executor (papel) e prazo. Um problema POR atividade, dizendo o que falta.
  */
 export type FaltaDaAtividade = 'nome' | 'quem faz' | 'prazo'
-type PassoComFaltas = { stepName?: string; executor?: { papelId?: string } | null; slaBusinessDays?: number; slaBusinessHours?: number; slaBusinessMinutes?: number }
+type PassoComFaltas = {
+  stepName?: string
+  executor?: { papelId?: string } | null
+  slaBusinessDays?: number
+  slaBusinessHours?: number
+  slaBusinessMinutes?: number
+}
 
 /** O que falta a uma tarefa do usuário para ativar (fonte única: a ativação e o Roteiro). */
 export function faltasDaAtividade(s: PassoComFaltas): FaltaDaAtividade[] {
   const faltas: FaltaDaAtividade[] = []
   if (!s.stepName?.trim()) faltas.push('nome')
   if (!s.executor?.papelId) faltas.push('quem faz')
-  const temPrazo = (s.slaBusinessDays ?? 0) > 0 || (s.slaBusinessHours ?? 0) > 0 || (s.slaBusinessMinutes ?? 0) > 0
+  const temPrazo =
+    (s.slaBusinessDays ?? 0) > 0 || (s.slaBusinessHours ?? 0) > 0 || (s.slaBusinessMinutes ?? 0) > 0
   if (!temPrazo) faltas.push('prazo')
   return faltas
 }
@@ -486,7 +699,10 @@ export function validarAtividades(
   for (const s of steps) {
     const faltas = faltasDaAtividade(s).map((f) => (f === 'quem faz' ? 'executor (papel)' : f))
     if (!faltas.length) continue
-    const lista = faltas.length === 1 ? faltas[0] : `${faltas.slice(0, -1).join(', ')} e ${faltas[faltas.length - 1]}`
+    const lista =
+      faltas.length === 1
+        ? faltas[0]
+        : `${faltas.slice(0, -1).join(', ')} e ${faltas[faltas.length - 1]}`
     const quem = s.stepName?.trim() ? `A atividade "${s.stepName.trim()}"` : 'Uma atividade'
     problemas.push({
       tipo: 'atividade-incompleta',
@@ -505,19 +721,58 @@ export function validarAtividades(
 const AGREGADO: Record<ProblemaAtivacao['tipo'], { plural: string; instrucao: string } | null> = {
   'inicio-desligado': null,
   'fim-inalcancavel': null,
-  'sem-saida': { plural: 'atividades serão executadas sem terminar o processo', instrucao: 'Elas não levam a lugar nenhum — ligue-as ao evento de fim se devem encerrar o processo.' },
-  'gateway-sem-saida': { plural: 'decisões não têm nenhuma saída', instrucao: 'Ligue cada uma aos caminhos que ela deve abrir.' },
-  'solto': { plural: 'atividades estão soltas no desenho', instrucao: 'Ligue-as ao fluxo ou exclua-as.' },
-  'sem-chegada': { plural: 'atividades estão desconectadas do fluxo (nenhuma seta chega até elas)', instrucao: 'Ligue uma etapa anterior a cada uma ou exclua-as.' },
-  'decisao-sem-padrao': { plural: 'decisões estão sem o caminho "caso contrário"', instrucao: 'Em cada uma, deixe exatamente uma saída sem filtros — é por ela que o processo segue quando nenhum filtro casa.' },
-  'decisao-multipadrao': { plural: 'decisões têm mais de um caminho sem filtros', instrucao: 'Em cada uma, monte os filtros de todos menos um — o que ficar sem filtros é o "caso contrário".' },
-  'atividade-incompleta': { plural: 'atividades com configuração incompleta', instrucao: 'Clique em cada uma e complete.' },
-  'tela-so-consulta': { plural: 'atividades preenchem uma tela que é somente consulta', instrucao: 'Em cada uma, escolha outra tela — ou tire o "somente consulta" da tela, em Personalização de Telas.' },
-  'nao-alcanca-fim': { plural: 'atividades serão executadas sem terminar o processo', instrucao: 'Nenhum caminho a partir delas chega ao evento de fim — ligue-as ao fim se elas devem encerrar o processo.' },
-  'inalcancavel-do-inicio': { plural: 'atividades nunca serão executadas (o início não chega até elas)', instrucao: 'Ligue-as ao fluxo que sai do início ou exclua-as.' },
+  'sem-saida': {
+    plural: 'atividades serão executadas sem terminar o processo',
+    instrucao:
+      'Elas não levam a lugar nenhum — ligue-as ao evento de fim se devem encerrar o processo.',
+  },
+  'gateway-sem-saida': {
+    plural: 'decisões não têm nenhuma saída',
+    instrucao: 'Ligue cada uma aos caminhos que ela deve abrir.',
+  },
+  solto: {
+    plural: 'atividades estão soltas no desenho',
+    instrucao: 'Ligue-as ao fluxo ou exclua-as.',
+  },
+  'sem-chegada': {
+    plural: 'atividades estão desconectadas do fluxo (nenhuma seta chega até elas)',
+    instrucao: 'Ligue uma etapa anterior a cada uma ou exclua-as.',
+  },
+  'decisao-sem-padrao': {
+    plural: 'decisões estão sem o caminho "caso contrário"',
+    instrucao:
+      'Em cada uma, deixe exatamente uma saída sem filtros — é por ela que o processo segue quando nenhum filtro casa.',
+  },
+  'decisao-multipadrao': {
+    plural: 'decisões têm mais de um caminho sem filtros',
+    instrucao:
+      'Em cada uma, monte os filtros de todos menos um — o que ficar sem filtros é o "caso contrário".',
+  },
+  'atividade-incompleta': {
+    plural: 'atividades com configuração incompleta',
+    instrucao: 'Clique em cada uma e complete.',
+  },
+  'tela-so-consulta': {
+    plural: 'atividades preenchem uma tela que é somente consulta',
+    instrucao:
+      'Em cada uma, escolha outra tela — ou tire o "somente consulta" da tela, em Personalização de Telas.',
+  },
+  'nao-alcanca-fim': {
+    plural: 'atividades serão executadas sem terminar o processo',
+    instrucao:
+      'Nenhum caminho a partir delas chega ao evento de fim — ligue-as ao fim se elas devem encerrar o processo.',
+  },
+  'inalcancavel-do-inicio': {
+    plural: 'atividades nunca serão executadas (o início não chega até elas)',
+    instrucao: 'Ligue-as ao fluxo que sai do início ou exclua-as.',
+  },
   // aviso: nunca entra na mensagem de recusa
   'linha-paralela': null,
-  'juncao-travada': { plural: 'junções esperam por caminhos que o início nunca alcança', instrucao: 'O processo travaria nelas: ligue esses trechos ao fluxo ou remova as setas que entram na junção.' },
+  'juncao-travada': {
+    plural: 'junções esperam por caminhos que o início nunca alcança',
+    instrucao:
+      'O processo travaria nelas: ligue esses trechos ao fluxo ou remova as setas que entram na junção.',
+  },
   // blocos: cada frase já nomeia o bloco e o caminho — agrupar apagaria o "qual"
   'escolha-sem-caminho': null,
   'todos-com-saida': null,
@@ -527,10 +782,23 @@ const AGREGADO: Record<ProblemaAtivacao['tipo'], { plural: string; instrucao: st
   'saida-dentro-de-paralelo': null,
   'volta-invalida': null,
   'trecho-inalcancavel': null,
-  'executor-sem-stakeholder': { plural: 'atividades buscam o executor "da variável" sem dizer o stakeholder', instrucao: 'Em cada uma, escolha a parte do contrato em Quem executa.' },
-  'executor-incompativel': { plural: 'atividades combinam papel e stakeholder que nunca achariam ninguém', instrucao: 'Em cada uma, escolha outro stakeholder em Quem executa.' },
-  'executor-sem-contrato': { plural: 'atividades procuram o executor num contrato que o processo ainda não tem', instrucao: 'Coloque antes delas uma atividade que crie o contrato — ou use um workflow de Aditivo ou Encerramento.' },
-  'executor-sem-entidade': { plural: 'atividades têm papel de unidade/empresa sem dizer qual', instrucao: 'Em cada uma, escolha a unidade (ou empresa) em Quem executa.' },
+  'executor-sem-stakeholder': {
+    plural: 'atividades buscam o executor "da variável" sem dizer o stakeholder',
+    instrucao: 'Em cada uma, escolha a parte do contrato em Quem executa.',
+  },
+  'executor-incompativel': {
+    plural: 'atividades combinam papel e stakeholder que nunca achariam ninguém',
+    instrucao: 'Em cada uma, escolha outro stakeholder em Quem executa.',
+  },
+  'executor-sem-contrato': {
+    plural: 'atividades procuram o executor num contrato que o processo ainda não tem',
+    instrucao:
+      'Coloque antes delas uma atividade que crie o contrato — ou use um workflow de Aditivo ou Encerramento.',
+  },
+  'executor-sem-entidade': {
+    plural: 'atividades têm papel de unidade/empresa sem dizer qual',
+    instrucao: 'Em cada uma, escolha a unidade (ou empresa) em Quem executa.',
+  },
   // cada frase diz papel E lugar — agrupar apagaria onde atribuir
   'executor-vago': null,
   'quem-inicia-vazio': null,
@@ -549,7 +817,9 @@ function listarNomes(rotulos: string[]): string {
   const contagem = new Map<string, number>()
   for (const r of rotulos) contagem.set(r, (contagem.get(r) ?? 0) + 1)
   const itens = [...contagem.entries()].map(([r, n]) => (n > 1 ? `${r} (${n})` : r))
-  return itens.length === 1 ? itens[0] : `${itens.slice(0, -1).join(', ')} e ${itens[itens.length - 1]}`
+  return itens.length === 1
+    ? itens[0]
+    : `${itens.slice(0, -1).join(', ')} e ${itens[itens.length - 1]}`
 }
 
 /**
@@ -570,7 +840,9 @@ export function formatarProblemas(entrada: ProblemaAtivacao[]): string {
       blocos.push(...grupo.map((p) => p.mensagem))
       continue
     }
-    blocos.push(`${grupo.length} ${agg.plural}: ${listarNomes(grupo.map((p) => p.rotulo ?? '(sem nome)'))}. ${agg.instrucao}`)
+    blocos.push(
+      `${grupo.length} ${agg.plural}: ${listarNomes(grupo.map((p) => p.rotulo ?? '(sem nome)'))}. ${agg.instrucao}`,
+    )
   }
   return `O workflow ainda não pode ser ativado. Ajuste os pontos abaixo e tente de novo:\n${blocos.map((b) => `• ${b}`).join('\n')}`
 }
@@ -584,7 +856,11 @@ export function formatarProblemas(entrada: ProblemaAtivacao[]): string {
  * primeiros têm regra própria, e o último é conferido pela mesma `ocupacao` com `onde`.
  */
 export function validarExecutoresFixos(
-  steps: Array<{ stepId?: string; stepName?: string; executor?: { papelId?: string; entityType?: string; mode?: string; entityId?: string } | null }>,
+  steps: Array<{
+    stepId?: string
+    stepName?: string
+    executor?: { papelId?: string; entityType?: string; mode?: string; entityId?: string } | null
+  }>,
   papeis: readonly PapelDoCatalogo[],
   ocupacao: ReadonlyMap<string, { pessoas: number; onde: string }>,
 ): ProblemaAtivacao[] {
@@ -597,17 +873,30 @@ export function validarExecutoresFixos(
     const rotulo = nome ? `"${nome}"` : '(sem nome)'
     const papel = papeis.find((p) => p.id === ex.papelId)?.label ?? 'o papel escolhido'
     if (ex.entityType !== 'ORG' && !ex.entityId) {
-      problemas.push({ tipo: 'executor-sem-entidade', nodeId: s.stepId, rotulo,
-        mensagem: `${quem} é de ${papel}, mas não diz em qual ${ENTIDADE_PT[ex.entityType ?? ''] ?? 'entidade'}. Escolha em Quem executa.` })
+      problemas.push({
+        tipo: 'executor-sem-entidade',
+        nodeId: s.stepId,
+        rotulo,
+        mensagem: `${quem} é de ${papel}, mas não diz em qual ${ENTIDADE_PT[ex.entityType ?? ''] ?? 'entidade'}. Escolha em Quem executa.`,
+      })
       continue
     }
     const o = ocupacao.get(s.stepId)
     if (o && o.pessoas === 0) {
-      problemas.push({ tipo: 'executor-vago', nodeId: s.stepId, rotulo,
-        mensagem: `${quem} é de ${papel} em ${o.onde}, mas ninguém ocupa esse papel lá. Atribua alguém em Estrutura organizacional (ou no cadastro) antes de ativar.` })
+      problemas.push({
+        tipo: 'executor-vago',
+        nodeId: s.stepId,
+        rotulo,
+        mensagem: `${quem} é de ${papel} em ${o.onde}, mas ninguém ocupa esse papel lá. Atribua alguém em Estrutura organizacional (ou no cadastro) antes de ativar.`,
+      })
     }
   }
   return problemas
 }
 
-const ENTIDADE_PT: Record<string, string> = { UNIDADE: 'unidade', EMPRESA: 'empresa do grupo', PARCEIRO: 'parceiro', CONTRATO: 'contrato' }
+const ENTIDADE_PT: Record<string, string> = {
+  UNIDADE: 'unidade',
+  EMPRESA: 'empresa do grupo',
+  PARCEIRO: 'parceiro',
+  CONTRATO: 'contrato',
+}

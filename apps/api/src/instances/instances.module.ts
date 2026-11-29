@@ -13,7 +13,14 @@ import { NotificationsModule } from '../notifications/notifications.module'
 import { SettingsModule } from '../settings/settings.module'
 
 @Module({
-  imports: [WorkflowRolesModule, ContractsModule, PartnersModule, RoleAssignmentsModule, NotificationsModule, SettingsModule],
+  imports: [
+    WorkflowRolesModule,
+    ContractsModule,
+    PartnersModule,
+    RoleAssignmentsModule,
+    NotificationsModule,
+    SettingsModule,
+  ],
   controllers: [InstancesController, WorkflowCalendarController],
   providers: [InstancesService, WorkflowSchedulerService, WorkflowCalendarService, PrismaService],
   exports: [InstancesService, WorkflowCalendarService],

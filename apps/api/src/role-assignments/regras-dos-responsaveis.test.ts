@@ -20,24 +20,35 @@ describe('exigeAdmin', () => {
   })
 })
 
-const PAPEIS = JSON.stringify([{ id: 'gestor', label: 'Gestor' }, { id: 'fiscal', label: 'Fiscal' }])
+const PAPEIS = JSON.stringify([
+  { id: 'gestor', label: 'Gestor' },
+  { id: 'fiscal', label: 'Fiscal' },
+])
 
 /** Prisma falso: a organização 'org' tem o contrato c1 e os usuários u1 e u2. */
 function prismaFalso(opcoes: { catalogo?: string | null } = {}) {
-  const daOrg = (ids: string[]) => async ({ where }: { where: { id: string; organizationId: string } }) =>
-    where.organizationId === 'org' && ids.includes(where.id) ? 1 : 0
+  const daOrg =
+    (ids: string[]) =>
+    async ({ where }: { where: { id: string; organizationId: string } }) =>
+      where.organizationId === 'org' && ids.includes(where.id) ? 1 : 0
   const prisma = {
     contract: { count: vi.fn(daOrg(['c1'])) },
     partner: { count: vi.fn(daOrg(['p1'])) },
     groupCompany: { count: vi.fn(daOrg(['e1'])) },
     orgUnit: { count: vi.fn(daOrg(['un1'])) },
     user: {
-      count: vi.fn(async ({ where }: { where: { id: { in: string[] }; organizationId: string } }) =>
-        where.organizationId === 'org' ? where.id.in.filter((id) => ['u1', 'u2'].includes(id)).length : 0),
+      count: vi.fn(
+        async ({ where }: { where: { id: { in: string[] }; organizationId: string } }) =>
+          where.organizationId === 'org'
+            ? where.id.in.filter((id) => ['u1', 'u2'].includes(id)).length
+            : 0,
+      ),
       findMany: vi.fn(async () => [{ id: 'u1', name: 'Ana', email: 'ana@x' }]),
     },
     appSetting: {
-      findUnique: vi.fn(async () => (opcoes.catalogo === null ? null : { value: opcoes.catalogo ?? PAPEIS })),
+      findUnique: vi.fn(async () =>
+        opcoes.catalogo === null ? null : { value: opcoes.catalogo ?? PAPEIS },
+      ),
     },
     roleAssignment: {
       findMany: vi.fn(async () => []),
@@ -58,22 +69,31 @@ function servico(prisma: ReturnType<typeof prismaFalso>) {
 describe('setForEntity confere o alvo antes de gravar', () => {
   it('contrato de outra organização: recusa sem gravar', async () => {
     const prisma = prismaFalso()
-    await expect(servico(prisma).setForEntity('org', 'CONTRATO', 'c-de-fora', [{ papelId: 'gestor', userId: 'u1' }]))
-      .rejects.toBeInstanceOf(NotFoundException)
+    await expect(
+      servico(prisma).setForEntity('org', 'CONTRATO', 'c-de-fora', [
+        { papelId: 'gestor', userId: 'u1' },
+      ]),
+    ).rejects.toBeInstanceOf(NotFoundException)
     expect(prisma.$transaction).not.toHaveBeenCalled()
   })
 
   it('responsável de outra organização: recusa sem gravar', async () => {
     const prisma = prismaFalso()
-    await expect(servico(prisma).setForEntity('org', 'CONTRATO', 'c1', [{ papelId: 'gestor', userId: 'u-de-fora' }]))
-      .rejects.toBeInstanceOf(BadRequestException)
+    await expect(
+      servico(prisma).setForEntity('org', 'CONTRATO', 'c1', [
+        { papelId: 'gestor', userId: 'u-de-fora' },
+      ]),
+    ).rejects.toBeInstanceOf(BadRequestException)
     expect(prisma.$transaction).not.toHaveBeenCalled()
   })
 
   it('papel fora do catálogo: recusa sem gravar', async () => {
     const prisma = prismaFalso()
-    await expect(servico(prisma).setForEntity('org', 'CONTRATO', 'c1', [{ papelId: 'inventado', userId: 'u1' }]))
-      .rejects.toBeInstanceOf(BadRequestException)
+    await expect(
+      servico(prisma).setForEntity('org', 'CONTRATO', 'c1', [
+        { papelId: 'inventado', userId: 'u1' },
+      ]),
+    ).rejects.toBeInstanceOf(BadRequestException)
     expect(prisma.$transaction).not.toHaveBeenCalled()
   })
 
@@ -94,13 +114,17 @@ describe('setForEntity confere o alvo antes de gravar', () => {
 
   it('global (ORG, sem id) não procura cadastro', async () => {
     const prisma = prismaFalso()
-    await servico(prisma).setForEntity('org', 'ORG', undefined, [{ papelId: 'gestor', userId: 'u2' }])
+    await servico(prisma).setForEntity('org', 'ORG', undefined, [
+      { papelId: 'gestor', userId: 'u2' },
+    ])
     expect(prisma.$transaction).toHaveBeenCalledTimes(1)
   })
 
   it('catálogo ainda não gravado: não barra o papel (o padrão vive só na tela)', async () => {
     const prisma = prismaFalso({ catalogo: null })
-    await servico(prisma).setForEntity('org', 'PARCEIRO', 'p1', [{ papelId: 'gestor', userId: 'u1' }])
+    await servico(prisma).setForEntity('org', 'PARCEIRO', 'p1', [
+      { papelId: 'gestor', userId: 'u1' },
+    ])
     expect(prisma.$transaction).toHaveBeenCalledTimes(1)
   })
 })
@@ -116,14 +140,20 @@ describe('PUT /role-assignments', () => {
 
   it('usuário comum não troca os Responsáveis globais', () => {
     const { svc, ctrl } = controlador()
-    expect(() => ctrl.set('org', { entityType: 'ORG', items: [] }, comum)).toThrow(ForbiddenException)
+    expect(() => ctrl.set('org', { entityType: 'ORG', items: [] }, comum)).toThrow(
+      ForbiddenException,
+    )
     expect(svc.setForEntity).not.toHaveBeenCalled()
   })
 
   it('usuário comum não troca os Responsáveis de empresa ou unidade', () => {
     const { ctrl } = controlador()
-    expect(() => ctrl.set('org', { entityType: 'EMPRESA', entityId: 'e1', items: [] }, comum)).toThrow(ForbiddenException)
-    expect(() => ctrl.set('org', { entityType: 'UNIDADE', entityId: 'un1', items: [] }, comum)).toThrow(ForbiddenException)
+    expect(() =>
+      ctrl.set('org', { entityType: 'EMPRESA', entityId: 'e1', items: [] }, comum),
+    ).toThrow(ForbiddenException)
+    expect(() =>
+      ctrl.set('org', { entityType: 'UNIDADE', entityId: 'un1', items: [] }, comum),
+    ).toThrow(ForbiddenException)
   })
 
   it('usuário comum troca os Responsáveis do contrato', async () => {

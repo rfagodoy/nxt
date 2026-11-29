@@ -30,7 +30,11 @@ export class RoleAssignmentsController {
 
   @Put()
   @ApiOperation({ summary: 'Substitui em bloco os responsáveis de uma entidade' })
-  set(@CurrentOrg() organizationId: string, @Body() dto: SetAssignmentsDto, @CurrentUser() actor: CurrentUserData) {
+  set(
+    @CurrentOrg() organizationId: string,
+    @Body() dto: SetAssignmentsDto,
+    @CurrentUser() actor: CurrentUserData,
+  ) {
     if (exigeAdmin(dto.entityType, dto.entityId) && !actor.roles.includes('admin')) {
       throw new ForbiddenException('Responsáveis desta área são definidos por administradores.')
     }

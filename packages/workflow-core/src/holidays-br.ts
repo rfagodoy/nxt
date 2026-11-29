@@ -20,7 +20,7 @@ export function easterSunday(year: number): Date {
   const k = c % 4
   const l = (32 + 2 * e + 2 * i - h - k) % 7
   const m = Math.floor((a + 11 * h + 22 * l) / 451)
-  const mes = Math.floor((h + l - 7 * m + 114) / 31)      // 3=março, 4=abril
+  const mes = Math.floor((h + l - 7 * m + 114) / 31) // 3=março, 4=abril
   const dia = ((h + l - 7 * m + 114) % 31) + 1
   return new Date(Date.UTC(year, mes - 1, dia))
 }
@@ -61,7 +61,11 @@ export function nationalHolidaysBR(year: number): Holiday[] {
   ]
 
   const lista: Holiday[] = [
-    ...fixos.map(([mes, dia, name]) => ({ date: iso(new Date(Date.UTC(year, mes - 1, dia))), name, movel: false })),
+    ...fixos.map(([mes, dia, name]) => ({
+      date: iso(new Date(Date.UTC(year, mes - 1, dia))),
+      name,
+      movel: false,
+    })),
     ...moveis.map(([offset, name]) => ({ date: iso(plus(pascoa, offset)), name, movel: true })),
   ]
 

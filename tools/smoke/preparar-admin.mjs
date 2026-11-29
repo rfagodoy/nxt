@@ -22,7 +22,8 @@ if (!FINAL) {
 
 async function entrar(senha) {
   const r = await fetch(`${API}/auth/login`, {
-    method: 'POST', headers: { 'content-type': 'application/json' },
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ email: EMAIL, password: senha }),
   })
   if (!r.ok) return null
@@ -31,7 +32,9 @@ async function entrar(senha) {
 
 /* entrou E consegue ler: com troca pendente o login passa, mas a leitura dá 403 */
 async function liberado(token) {
-  const r = await fetch(`${API}/contracts?take=1`, { headers: { authorization: `Bearer ${token}` } })
+  const r = await fetch(`${API}/contracts?take=1`, {
+    headers: { authorization: `Bearer ${token}` },
+  })
   return r.ok
 }
 
@@ -41,7 +44,8 @@ async function main() {
     console.log(`Admin ${EMAIL} já entra com SMOKE_PASS — nada a fazer.`)
     return
   }
-  if (!INICIAL) throw new Error('O admin não entra com SMOKE_PASS; defina SENHA_INICIAL para fazer a troca.')
+  if (!INICIAL)
+    throw new Error('O admin não entra com SMOKE_PASS; defina SENHA_INICIAL para fazer a troca.')
   const provisorio = jaPronto ?? (await entrar(INICIAL))
   if (!provisorio) throw new Error(`login de ${EMAIL} recusado com SENHA_INICIAL e com SMOKE_PASS.`)
   const atual = jaPronto ? FINAL : INICIAL
@@ -55,8 +59,12 @@ async function main() {
     if (!r.ok) throw new Error(`troca de senha recusada: ${r.status} ${await r.text()}`)
   }
   const token = await entrar(FINAL)
-  if (!token || !(await liberado(token))) throw new Error('depois da troca, o admin ainda não lê dados com SMOKE_PASS.')
+  if (!token || !(await liberado(token)))
+    throw new Error('depois da troca, o admin ainda não lê dados com SMOKE_PASS.')
   console.log(`Admin ${EMAIL} pronto: senha trocada e leitura liberada.`)
 }
 
-main().catch((e) => { console.error(`Preparo do admin falhou: ${e.message}`); process.exit(1) })
+main().catch((e) => {
+  console.error(`Preparo do admin falhou: ${e.message}`)
+  process.exit(1)
+})

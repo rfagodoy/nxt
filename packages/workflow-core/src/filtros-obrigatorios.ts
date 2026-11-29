@@ -15,8 +15,16 @@
  * (`contrato.maoDeObra`), e quais campos podem ser exigidos (@nxt/screens-core). */
 import type { ProblemaAtivacao } from './activation-guard'
 
-interface No { id: string; type: string; name?: string }
-interface Seta { from: string; to?: string; conditionSpec?: { rules?: Array<{ campo?: string }> } }
+interface No {
+  id: string
+  type: string
+  name?: string
+}
+interface Seta {
+  from: string
+  to?: string
+  conditionSpec?: { rules?: Array<{ campo?: string }> }
+}
 
 export interface EntradaFiltrosObrigatorios {
   nodes: readonly No[]
@@ -31,11 +39,19 @@ export interface EntradaFiltrosObrigatorios {
 
 /** O que o processo alcança a partir do início sem passar pelos `bloqueados`. Junção de
  *  "ao mesmo tempo" (2+ chegadas) só é alcançada com TODAS as chegadas alcançadas. */
-function alcancaDoInicio(nodes: readonly No[], edges: readonly Seta[], bloqueados: ReadonlySet<string>): Set<string> {
+function alcancaDoInicio(
+  nodes: readonly No[],
+  edges: readonly Seta[],
+  bloqueados: ReadonlySet<string>,
+): Set<string> {
   const chegadas = new Map<string, string[]>()
   for (const e of edges) if (e.to) chegadas.set(e.to, [...(chegadas.get(e.to) ?? []), e.from])
-  const juncao = (id: string) => nodes.find((n) => n.id === id)?.type === 'parallelGateway' && (chegadas.get(id)?.length ?? 0) >= 2
-  const vistos = new Set(nodes.filter((n) => n.type === 'start' && !bloqueados.has(n.id)).map((n) => n.id))
+  const juncao = (id: string) =>
+    nodes.find((n) => n.id === id)?.type === 'parallelGateway' &&
+    (chegadas.get(id)?.length ?? 0) >= 2
+  const vistos = new Set(
+    nodes.filter((n) => n.type === 'start' && !bloqueados.has(n.id)).map((n) => n.id),
+  )
   for (let mudou = true; mudou;) {
     mudou = false
     for (const e of edges) {
@@ -48,7 +64,8 @@ function alcancaDoInicio(nodes: readonly No[], edges: readonly Seta[], bloqueado
   return vistos
 }
 
-const listar = (nomes: string[]) => (nomes.length === 1 ? nomes[0] : `${nomes.slice(0, -1).join(', ')} e ${nomes[nomes.length - 1]}`)
+const listar = (nomes: string[]) =>
+  nomes.length === 1 ? nomes[0] : `${nomes.slice(0, -1).join(', ')} e ${nomes[nomes.length - 1]}`
 
 export function validarCamposDosFiltros(e: EntradaFiltrosObrigatorios): ProblemaAtivacao[] {
   const problemas: ProblemaAtivacao[] = []
@@ -76,7 +93,8 @@ export function validarCamposDosFiltros(e: EntradaFiltrosObrigatorios): Problema
 
       const nome = `"${e.rotuloDoCampo?.(campo) ?? campo}"`
       const exigemAntes = exigem.filter((id) => antes.has(id))
-      const nomes = (ids: string[]) => listar(ids.map((id) => (nomeDe(id) ? `"${nomeDe(id)}"` : 'uma atividade sem nome')))
+      const nomes = (ids: string[]) =>
+        listar(ids.map((id) => (nomeDe(id) ? `"${nomeDe(id)}"` : 'uma atividade sem nome')))
       const mensagem = exigemAntes.length
         ? `${aEscolha} testa ${nome}, que só é obrigatório em ${nomes(exigemAntes)}, mas há caminho até a escolha que não passa por lá: por ele o campo pode chegar em branco, e o processo seguiria pelo caso contrário. Marque ${nome} como obrigatório também na tela das atividades desse caminho.`
         : exigem.length

@@ -30,7 +30,10 @@ describe('TrocaDeSenhaGuard', () => {
       expect.unreachable()
     } catch (e) {
       expect(e).toBeInstanceOf(ForbiddenException)
-      expect((e as ForbiddenException).getResponse()).toMatchObject({ statusCode: 403, codigo: CODIGO_TROCA_DE_SENHA })
+      expect((e as ForbiddenException).getResponse()).toMatchObject({
+        statusCode: 403,
+        codigo: CODIGO_TROCA_DE_SENHA,
+      })
     }
   })
 

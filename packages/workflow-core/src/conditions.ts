@@ -15,14 +15,7 @@
 
 // ── Tokens ────────────────────────────────────────────────────────────────────
 
-type TokType =
-  | 'num'
-  | 'str'
-  | 'ident'
-  | 'op'
-  | 'lparen'
-  | 'rparen'
-  | 'eof'
+type TokType = 'num' | 'str' | 'ident' | 'op' | 'lparen' | 'rparen' | 'eof'
 
 interface Tok {
   type: TokType
@@ -136,7 +129,10 @@ const BIN_PREC: Record<string, number> = {
 
 class Parser {
   private pos = 0
-  constructor(private readonly toks: Tok[], private readonly src: string) {}
+  constructor(
+    private readonly toks: Tok[],
+    private readonly src: string,
+  ) {}
 
   parse(): Node {
     const e = this.parseExpr(0)

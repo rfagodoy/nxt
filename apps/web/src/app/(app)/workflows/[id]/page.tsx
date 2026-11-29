@@ -59,9 +59,15 @@ export default function ProcessRunPage() {
      sozinho, ou travou), o desfecho vira aviso — nunca silêncio. */
   const iniciar = async (contratoId?: string) => {
     if (!proc) return
-    if (nasceDeContrato(proc.kind) && !contratoId) { setPedeContrato(true); return }
+    if (nasceDeContrato(proc.kind) && !contratoId) {
+      setPedeContrato(true)
+      return
+    }
     setIniciandoAgora(true)
-    const desfecho = await iniciarProcesso({ id: proc.id, name: proc.name, kind: proc.kind }, contratoId ? { contratoId } : undefined)
+    const desfecho = await iniciarProcesso(
+      { id: proc.id, name: proc.name, kind: proc.kind },
+      contratoId ? { contratoId } : undefined,
+    )
     setIniciandoAgora(false)
     setPedeContrato(false)
     if (desfecho) setAviso(desfecho.msg)
@@ -91,7 +97,10 @@ export default function ProcessRunPage() {
   if (proc === null) {
     return (
       <div className="space-y-3">
-        <Link href="/workflows" className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
+        <Link
+          href="/workflows"
+          className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+        >
           <ArrowLeft className="h-3.5 w-3.5" /> Workflows
         </Link>
         <p className="text-sm">Workflow não encontrado.</p>
@@ -101,7 +110,10 @@ export default function ProcessRunPage() {
 
   return (
     <div className="space-y-4 max-w-3xl">
-      <Link href="/workflows" className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
+      <Link
+        href="/workflows"
+        className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+      >
         <ArrowLeft className="h-3.5 w-3.5" /> Workflows
       </Link>
 
@@ -109,12 +121,21 @@ export default function ProcessRunPage() {
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <h1 className="text-base font-semibold tracking-tight truncate">{proc.name}</h1>
-            <Badge variant={proc.status === 'ACTIVE' ? 'default' : 'secondary'} className="text-[11px]">
-              {proc.status === 'ACTIVE' ? 'Ativo' : proc.status === 'DRAFT' ? 'Rascunho' : 'Arquivado'}
+            <Badge
+              variant={proc.status === 'ACTIVE' ? 'default' : 'secondary'}
+              className="text-[11px]"
+            >
+              {proc.status === 'ACTIVE'
+                ? 'Ativo'
+                : proc.status === 'DRAFT'
+                  ? 'Rascunho'
+                  : 'Arquivado'}
             </Badge>
             <span className="text-[11px] text-muted-foreground">v{proc.version}</span>
           </div>
-          {proc.description && <p className="text-xs text-muted-foreground mt-1">{proc.description}</p>}
+          {proc.description && (
+            <p className="text-xs text-muted-foreground mt-1">{proc.description}</p>
+          )}
         </div>
         <div className="flex items-center gap-2 shrink-0">
           {proc.status === 'DRAFT' && (
@@ -123,17 +144,21 @@ export default function ProcessRunPage() {
               Ativar
             </Button>
           )}
-          {(
+          {
             <Link
               href={`/workflows/${id}/edit`}
               className="inline-flex items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs hover:bg-muted transition-colors"
             >
               <Pencil className="h-3.5 w-3.5" /> Editar
             </Link>
-          )}
+          }
           {proc.status === 'ACTIVE' && (
             <Button size="sm" onClick={() => void iniciar()} disabled={iniciandoAgora}>
-              {iniciandoAgora ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
+              {iniciandoAgora ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Play className="h-4 w-4" />
+              )}
               Iniciar
             </Button>
           )}
@@ -141,31 +166,46 @@ export default function ProcessRunPage() {
       </div>
 
       <div className="rounded-xl border bg-card shadow-sm px-6 py-10 text-center">
-          {proc.status === 'ACTIVE' ? (
-            <>
-              <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-primary/10">
-                <Play className="h-5 w-5 text-primary" />
-              </div>
-              <p className="text-sm font-semibold">Pronto para executar</p>
-              <p className="text-xs text-muted-foreground mt-1">Clique em “Iniciar” para rodar uma nova instância deste workflow.</p>
-            </>
-          ) : (
-            <>
-              <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-muted">
-                <Zap className="h-5 w-5 text-muted-foreground" />
-              </div>
-              <p className="text-sm font-semibold">Workflow em rascunho</p>
-              <p className="text-xs text-muted-foreground mt-1">Ative o workflow para poder executá-lo, ou abra o editor para ajustá-lo.</p>
-            </>
-          )}
+        {proc.status === 'ACTIVE' ? (
+          <>
+            <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-primary/10">
+              <Play className="h-5 w-5 text-primary" />
+            </div>
+            <p className="text-sm font-semibold">Pronto para executar</p>
+            <p className="text-xs text-muted-foreground mt-1">
+              Clique em “Iniciar” para rodar uma nova instância deste workflow.
+            </p>
+          </>
+        ) : (
+          <>
+            <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-muted">
+              <Zap className="h-5 w-5 text-muted-foreground" />
+            </div>
+            <p className="text-sm font-semibold">Workflow em rascunho</p>
+            <p className="text-xs text-muted-foreground mt-1">
+              Ative o workflow para poder executá-lo, ou abra o editor para ajustá-lo.
+            </p>
+          </>
+        )}
       </div>
 
       <NoticeDialog open={!!aviso} message={aviso} onClose={() => setAviso(null)} />
       {pedeContrato && proc && (
-        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 p-4" onClick={() => setPedeContrato(false)}>
-          <div className="glass w-full max-w-md rounded-2xl text-foreground overflow-hidden" onClick={(e) => e.stopPropagation()}>
-            <EscolherContrato processoId={proc.id} processo={proc.name} onVoltar={() => setPedeContrato(false)}
-              iniciando={iniciandoAgora ? '…' : null} onEscolher={(c) => void iniciar(c.id)} />
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 p-4"
+          onClick={() => setPedeContrato(false)}
+        >
+          <div
+            className="glass w-full max-w-md rounded-2xl text-foreground overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <EscolherContrato
+              processoId={proc.id}
+              processo={proc.name}
+              onVoltar={() => setPedeContrato(false)}
+              iniciando={iniciandoAgora ? '…' : null}
+              onEscolher={(c) => void iniciar(c.id)}
+            />
           </div>
         </div>
       )}

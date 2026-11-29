@@ -10,16 +10,32 @@
 
 import { describe, it, expect } from 'vitest'
 import {
-  consumo, lancDesvio, lancPago, lancPrevisto, lancRealizado,
-  somaDesvios, somaLancamentos, somaLancamentosPagos, valorVigente,
+  consumo,
+  lancDesvio,
+  lancPago,
+  lancPrevisto,
+  lancRealizado,
+  somaDesvios,
+  somaLancamentos,
+  somaLancamentosPagos,
+  valorVigente,
 } from '../src/derive'
 import { aplicarReajuste, pagasAlcancadas } from '../src/reajuste'
 import { totaisAVencer } from '../src/parcelas'
 import { cct20260001 } from './fixtures'
 
-const prevista = (id: string, venc: string, previsto: number) => ({ id, vencimento: venc, valorPrevisto: previsto })
-const paga = (id: string, venc: string, previsto: number, pago: number) =>
-  ({ id, vencimento: venc, valorPrevisto: previsto, valorPago: pago, data: venc })
+const prevista = (id: string, venc: string, previsto: number) => ({
+  id,
+  vencimento: venc,
+  valorPrevisto: previsto,
+})
+const paga = (id: string, venc: string, previsto: number, pago: number) => ({
+  id,
+  vencimento: venc,
+  valorPrevisto: previsto,
+  valorPago: pago,
+  data: venc,
+})
 
 describe('a parcela tem dois valores, e "pago" é derivado do segundo', () => {
   it('sem valorPago, a parcela é prevista', () => {
@@ -49,8 +65,14 @@ describe('a parcela tem dois valores, e "pago" é derivado do segundo', () => {
 })
 
 describe('LEGADO — dado gravado antes da separação', () => {
-  const legadoPrevisto  = { id: 'a', vencimento: '2026-01-10', valor: 1000, status: 'previsto' }
-  const legadoPago      = { id: 'b', vencimento: '2026-01-10', valor: 1000, status: 'pago', data: '2026-01-10' }
+  const legadoPrevisto = { id: 'a', vencimento: '2026-01-10', valor: 1000, status: 'previsto' }
+  const legadoPago = {
+    id: 'b',
+    vencimento: '2026-01-10',
+    valor: 1000,
+    status: 'pago',
+    data: '2026-01-10',
+  }
   /* na origem a seção se chamava "Pagamentos realizados": ausência de status = PAGO */
   const legadoSemStatus = { id: 'c', vencimento: '2026-01-10', valor: 1000 }
 
@@ -82,11 +104,18 @@ describe('LEGADO — dado gravado antes da separação', () => {
 
 describe('invariantes das somas', () => {
   const c: any = {
-    natureza: 'DESPESA', valorTotal: 3000, valorParcela: 1000, qtdParcelas: 3,
-    aditivos: [], renovacoes: [], reajustesRealizados: [], reajustes: [], recebimentos: [],
+    natureza: 'DESPESA',
+    valorTotal: 3000,
+    valorParcela: 1000,
+    qtdParcelas: 3,
+    aditivos: [],
+    renovacoes: [],
+    reajustesRealizados: [],
+    reajustes: [],
+    recebimentos: [],
     pagamentos: [
       paga('p1', '2026-01-10', 1000, 1050), // +50 de juros
-      paga('p2', '2026-02-10', 1000, 980),  // -20 de desconto
+      paga('p2', '2026-02-10', 1000, 980), // -20 de desconto
       prevista('p3', '2026-03-10', 1000),
     ],
   }
@@ -117,8 +146,14 @@ describe('invariantes das somas', () => {
 
 describe('o reajuste mexe no PREVISTO e nunca no valorPago', () => {
   const c: any = {
-    natureza: 'DESPESA', valorTotal: 3000, valorParcela: 1000, qtdParcelas: 3,
-    aditivos: [], renovacoes: [], reajustesRealizados: [], recebimentos: [],
+    natureza: 'DESPESA',
+    valorTotal: 3000,
+    valorParcela: 1000,
+    qtdParcelas: 3,
+    aditivos: [],
+    renovacoes: [],
+    reajustesRealizados: [],
+    recebimentos: [],
     reajustes: [{ id: 'r1', indice: '1', data: '2026-01-01', periodicidade: 'Anual' }],
     pagamentos: [
       paga('p1', '2026-01-10', 1000, 1050),
@@ -128,9 +163,15 @@ describe('o reajuste mexe no PREVISTO e nunca no valorPago', () => {
   }
 
   it('reprecifica o previsto das a vencer; a paga fica intacta nos DOIS valores', () => {
-    const r = aplicarReajuste(c, { id: 'x', reajusteId: 'r1', competencia: '2026-01', percentual: 10, base: 'parcela' })
-    const p = new Map(r.pagamentos.map(l => [l.id, l]))
-    expect(lancPrevisto(p.get('p1')!)).toBe(1000)  // paga: previsto intacto
+    const r = aplicarReajuste(c, {
+      id: 'x',
+      reajusteId: 'r1',
+      competencia: '2026-01',
+      percentual: 10,
+      base: 'parcela',
+    })
+    const p = new Map(r.pagamentos.map((l) => [l.id, l]))
+    expect(lancPrevisto(p.get('p1')!)).toBe(1000) // paga: previsto intacto
     expect(lancRealizado(p.get('p1')!)).toBe(1050) // e o realizado também
     expect(lancPrevisto(p.get('p2')!)).toBe(1100)
     expect(lancPrevisto(p.get('p3')!)).toBe(1100)
@@ -139,7 +180,13 @@ describe('o reajuste mexe no PREVISTO e nunca no valorPago', () => {
   it('o delta do contrato fecha com a variação da soma dos previstos — e o consumo não muda', () => {
     const consumoAntes = consumo(c)
     const previstoAntes = somaLancamentos(c.pagamentos)
-    const r = aplicarReajuste(c, { id: 'x', reajusteId: 'r1', competencia: '2026-01', percentual: 10, base: 'parcela' })
+    const r = aplicarReajuste(c, {
+      id: 'x',
+      reajusteId: 'r1',
+      competencia: '2026-01',
+      percentual: 10,
+      base: 'parcela',
+    })
     const c2 = { ...c, pagamentos: r.pagamentos, reajustesRealizados: [r.reajuste] }
 
     const delta = Number(r.reajuste.valorNovo) - Number(r.reajuste.valorAnterior)
@@ -156,10 +203,17 @@ describe('a baixa NÃO pode desmarcar `reajustavel`', () => {
      Se a baixa apagasse a intenção, `pagasAlcancadas` devolveria zero para toda parcela
      paga e o alerta de diferença não cobrada sumiria sem ninguém perceber. */
   const contrato = (over: Partial<any> = {}): any => ({
-    natureza: 'DESPESA', valorTotal: 2000, valorParcela: 1000, qtdParcelas: 2,
-    aditivos: [], renovacoes: [], reajustesRealizados: [], reajustes: [], recebimentos: [],
+    natureza: 'DESPESA',
+    valorTotal: 2000,
+    valorParcela: 1000,
+    qtdParcelas: 2,
+    aditivos: [],
+    renovacoes: [],
+    reajustesRealizados: [],
+    reajustes: [],
+    recebimentos: [],
     pagamentos: [
-      { ...paga('p1', '2026-03-10', 1000, 1000) },   // paga, reajustável (default)
+      { ...paga('p1', '2026-03-10', 1000, 1000) }, // paga, reajustável (default)
       { ...paga('p2', '2026-03-10', 1000, 1000), reajustavel: false }, // paga, jamais reajustável
     ],
     ...over,
@@ -182,9 +236,17 @@ describe('a baixa NÃO pode desmarcar `reajustavel`', () => {
   })
 
   it('o reajuste já ignora a parcela paga sem precisar do flag', () => {
-    const c = contrato({ pagamentos: [paga('p1', '2026-03-10', 1000, 1000), prevista('p2', '2026-04-10', 1000)] })
-    const r = aplicarReajuste(c, { id: 'x', reajusteId: 'r1', competencia: '2026-03', percentual: 10, base: 'parcela' })
-    const p = new Map(r.pagamentos.map(l => [l.id, l]))
+    const c = contrato({
+      pagamentos: [paga('p1', '2026-03-10', 1000, 1000), prevista('p2', '2026-04-10', 1000)],
+    })
+    const r = aplicarReajuste(c, {
+      id: 'x',
+      reajusteId: 'r1',
+      competencia: '2026-03',
+      percentual: 10,
+      base: 'parcela',
+    })
+    const p = new Map(r.pagamentos.map((l) => [l.id, l]))
     expect(lancPrevisto(p.get('p1')!)).toBe(1000) // paga: intacta, e ela SEGUE reajustável
     expect(p.get('p1')!.reajustavel).toBeUndefined()
     expect(lancPrevisto(p.get('p2')!)).toBe(1100)
@@ -198,11 +260,17 @@ describe('a diferença não cobrada é DERIVÁVEL — pode ser recalculada a qua
      válido se `pagasAlcancadas` for ESTÁVEL: a parcela paga não é reprecificada, logo seu
      previsto não muda, logo a conta dá o mesmo número hoje, amanhã e daqui a um ano. */
   const contrato = (): any => ({
-    natureza: 'DESPESA', valorTotal: 3000, valorParcela: 1000, qtdParcelas: 3,
-    aditivos: [], renovacoes: [], reajustesRealizados: [], recebimentos: [],
+    natureza: 'DESPESA',
+    valorTotal: 3000,
+    valorParcela: 1000,
+    qtdParcelas: 3,
+    aditivos: [],
+    renovacoes: [],
+    reajustesRealizados: [],
+    recebimentos: [],
     reajustes: [{ id: 'r1', indice: '1', data: '2026-01-01', periodicidade: 'Anual' }],
     pagamentos: [
-      paga('p1', '2026-02-10', 1000, 1000),   // paga e reajustável: entra na diferença
+      paga('p1', '2026-02-10', 1000, 1000), // paga e reajustável: entra na diferença
       prevista('p2', '2026-03-10', 1000),
       prevista('p3', '2026-04-10', 1000),
     ],
@@ -213,7 +281,13 @@ describe('a diferença não cobrada é DERIVÁVEL — pode ser recalculada a qua
     const antes = pagasAlcancadas(c, '2026-02', 10)
     expect(antes).toEqual({ quantidade: 1, diferenca: 100 })
 
-    const r = aplicarReajuste(c, { id: 'x', reajusteId: 'r1', competencia: '2026-02', percentual: 10, base: 'parcela' })
+    const r = aplicarReajuste(c, {
+      id: 'x',
+      reajusteId: 'r1',
+      competencia: '2026-02',
+      percentual: 10,
+      base: 'parcela',
+    })
     const depois = { ...c, pagamentos: r.pagamentos, reajustesRealizados: [r.reajuste] }
 
     /* recalcular sobre o contrato JÁ reajustado devolve o mesmo — é isto que permite ao
@@ -224,7 +298,10 @@ describe('a diferença não cobrada é DERIVÁVEL — pode ser recalculada a qua
 
   it('estornar a parcela zera a diferença: o alerta some sozinho', () => {
     const c = contrato()
-    const estornada = { ...c, pagamentos: [prevista('p1', '2026-02-10', 1000), ...c.pagamentos.slice(1)] }
+    const estornada = {
+      ...c,
+      pagamentos: [prevista('p1', '2026-02-10', 1000), ...c.pagamentos.slice(1)],
+    }
     expect(pagasAlcancadas(estornada, '2026-02', 10)).toEqual({ quantidade: 0, diferenca: 0 })
   })
 })
@@ -233,17 +310,34 @@ describe('o comprovante é metadado: nenhuma regra o lê, nenhuma regra o perde'
   /* `comPrevisto` reconstrói o lançamento ao reprecificar (tira o `valor` legado). Se ele
      enumerasse campos em vez de espalhar o resto, o anexo sumiria no primeiro reajuste —
      e o usuário perderia o comprovante sem nenhum evento que explicasse. */
-  const comAnexo = { ...prevista('p1', '2026-04-10', 1000), comprovante_key: 'org__abc__nota.pdf', comprovante_nome: 'nota.pdf' }
+  const comAnexo = {
+    ...prevista('p1', '2026-04-10', 1000),
+    comprovante_key: 'org__abc__nota.pdf',
+    comprovante_nome: 'nota.pdf',
+  }
   const c: any = {
-    natureza: 'DESPESA', valorTotal: 1000, valorParcela: 1000, qtdParcelas: 1,
-    aditivos: [], renovacoes: [], reajustesRealizados: [], reajustes: [], recebimentos: [],
+    natureza: 'DESPESA',
+    valorTotal: 1000,
+    valorParcela: 1000,
+    qtdParcelas: 1,
+    aditivos: [],
+    renovacoes: [],
+    reajustesRealizados: [],
+    reajustes: [],
+    recebimentos: [],
     pagamentos: [comAnexo],
   }
 
   it('sobrevive à reprecificação do reajuste', () => {
-    const r = aplicarReajuste(c, { id: 'x', reajusteId: 'r1', competencia: '2026-03', percentual: 10, base: 'parcela' })
+    const r = aplicarReajuste(c, {
+      id: 'x',
+      reajusteId: 'r1',
+      competencia: '2026-03',
+      percentual: 10,
+      base: 'parcela',
+    })
     const p = r.pagamentos[0]
-    expect(lancPrevisto(p)).toBe(1100)              // o valor mudou
+    expect(lancPrevisto(p)).toBe(1100) // o valor mudou
     expect(p.comprovante_key).toBe('org__abc__nota.pdf') // o anexo não
     expect(p.comprovante_nome).toBe('nota.pdf')
   })

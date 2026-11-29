@@ -82,7 +82,9 @@ export class RegistroDeErrosService implements GuardaDeErros {
       await this.expurgarSePreciso()
     } catch (falha) {
       // Só o log: o erro original já foi registrado nele pelo filtro.
-      this.logger.warn(`não foi possível guardar o erro ${e.referencia}: ${falha instanceof Error ? falha.message : String(falha)}`)
+      this.logger.warn(
+        `não foi possível guardar o erro ${e.referencia}: ${falha instanceof Error ? falha.message : String(falha)}`,
+      )
     }
   }
 
@@ -95,7 +97,10 @@ export class RegistroDeErrosService implements GuardaDeErros {
   }
 
   /** Erros da organização do admin, mais novos primeiro. `referencia` filtra pelo código. */
-  async listar(organizationId: string, opcoes: { referencia?: string; pagina?: number; porPagina?: number } = {}) {
+  async listar(
+    organizationId: string,
+    opcoes: { referencia?: string; pagina?: number; porPagina?: number } = {},
+  ) {
     const porPagina = Math.min(Math.max(Number(opcoes.porPagina) || 50, 1), 200)
     const pagina = Math.max(Number(opcoes.pagina) || 1, 1)
     const referencia = (opcoes.referencia ?? '').trim().slice(0, 64)

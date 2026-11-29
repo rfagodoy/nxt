@@ -8,7 +8,8 @@
 
 /** Campo marcado com erro: o controle, ou o bloco do campo quando o controle é composto. */
 export const SELETOR_DE_ERRO = '[aria-invalid="true"], [data-invalido="true"]'
-const CONTROLE = 'input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+const CONTROLE =
+  'input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
 interface AlvoDeFoco {
   scrollIntoView(opcoes?: ScrollIntoViewOptions): void
@@ -18,7 +19,9 @@ interface AlvoDeFoco {
 }
 
 /** Rola até o primeiro campo com erro dentro de `raiz` e põe o foco nele. Devolve se achou. */
-export function focarPrimeiroErro(raiz: { querySelector(seletor: string): AlvoDeFoco | null } | null | undefined): boolean {
+export function focarPrimeiroErro(
+  raiz: { querySelector(seletor: string): AlvoDeFoco | null } | null | undefined,
+): boolean {
   const achado = raiz?.querySelector(SELETOR_DE_ERRO)
   if (!achado) return false
   const bloco = achado.getAttribute?.('data-invalido') === 'true'
@@ -41,7 +44,10 @@ interface ControleDoCampo {
 
 /** Liga o controle ao rótulo do `Field` (F-04) e marca o erro (F-02). Controle sem id
  *  recebe o id que o `<label htmlFor>` aponta; com id próprio, ganha `aria-labelledby`. */
-export function ligarCampo(controle: ControleDoCampo, { campoId, rotuloId, invalido }: { campoId: string; rotuloId: string; invalido: boolean }) {
+export function ligarCampo(
+  controle: ControleDoCampo,
+  { campoId, rotuloId, invalido }: { campoId: string; rotuloId: string; invalido: boolean },
+) {
   if (!controle.id) controle.id = campoId
   else if (controle.id !== campoId) controle.setAttribute('aria-labelledby', rotuloId)
   if (invalido) controle.setAttribute('aria-invalid', 'true')
@@ -52,5 +58,9 @@ export function ligarCampo(controle: ControleDoCampo, { campoId, rotuloId, inval
  *  primeiro a seção ainda está fechada (o estado mudou, o DOM não). */
 export function focarDepoisDeAbrir(raiz: () => Parameters<typeof focarPrimeiroErro>[0]): void {
   if (typeof requestAnimationFrame !== 'function') return
-  requestAnimationFrame(() => requestAnimationFrame(() => { focarPrimeiroErro(raiz()) }))
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      focarPrimeiroErro(raiz())
+    }),
+  )
 }

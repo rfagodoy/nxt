@@ -7,7 +7,14 @@ function token(claims: Record<string, unknown>): string {
 }
 
 describe('decodeToken — senha provisória (S-05)', () => {
-  const base = { sub: 'u1', org_id: 'org_a', email: 'ana@empresa.com.br', name: 'Ana', role: 'user', exp: 9999999999 }
+  const base = {
+    sub: 'u1',
+    org_id: 'org_a',
+    email: 'ana@empresa.com.br',
+    name: 'Ana',
+    role: 'user',
+    exp: 9999999999,
+  }
 
   it('com trocar_senha → a sessão pede a troca', () => {
     expect(decodeToken(token({ ...base, trocar_senha: true }))?.user.trocarSenha).toBe(true)

@@ -39,13 +39,16 @@ export function campoDoFiltroExigivel(chave: string): boolean {
  * contratos, então não garante valor. `telas` já vêm reconciliadas.
  */
 export function camposCobradosAoConcluir(
-  step: Pick<StepFormSchema, 'screenRef' | 'screenSubject' | 'entityMode' | 'extraScreens' | 'lockedFields'>,
+  step: Pick<
+    StepFormSchema,
+    'screenRef' | 'screenSubject' | 'entityMode' | 'extraScreens' | 'lockedFields'
+  >,
   telas: readonly Screen[],
 ): Set<string> {
   const out = new Set<string>()
   if (!step.screenRef || step.screenSubject !== 'CONTRATO' || step.entityMode === 'VIEW') return out
   for (const aba of abasDaAtividade(step)) {
-    const tela = telas.find(t => t.id === aba.screenRef)
+    const tela = telas.find((t) => t.id === aba.screenRef)
     const lock = travasDaEtapa(step, aba.screenRef)
     if (!aba.editavel || !tela || !lock || tela.subjectType !== 'CONTRATO') continue
     for (const s of resolveContractSections(tela, '', 'detail', lock)) {
@@ -53,7 +56,8 @@ export function camposCobradosAoConcluir(
         const chave = chaveDoNativo(n.key)
         if (chave) out.add(chave)
       }
-      for (const cf of s.customFields) if (cf.required && !cf.locked) out.add(PREFIXO + fieldValueKey(cf))
+      for (const cf of s.customFields)
+        if (cf.required && !cf.locked) out.add(PREFIXO + fieldValueKey(cf))
     }
   }
   return out
@@ -69,7 +73,9 @@ export function rotulosDosCamposDoFiltro(telas: readonly Screen[]): Map<string, 
   }
   for (const t of telas) {
     if (t.subjectType !== 'CONTRATO') continue
-    for (const f of t.fields) if (f.source === 'CUSTOM' && !out.has(PREFIXO + fieldValueKey(f))) out.set(PREFIXO + fieldValueKey(f), f.label)
+    for (const f of t.fields)
+      if (f.source === 'CUSTOM' && !out.has(PREFIXO + fieldValueKey(f)))
+        out.set(PREFIXO + fieldValueKey(f), f.label)
   }
   return out
 }

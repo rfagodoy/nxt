@@ -5,7 +5,6 @@ import { clearAuthCookies } from '@/lib/auth-cookies'
 import { urlDaApi } from '@/lib/api-interna'
 import { recusaOutraOrigem } from '@/lib/mesma-origem'
 
-
 /** Encerra a sessão: revoga o refresh token na API e limpa os cookies. */
 export async function POST(req: Request) {
   const recusa = recusaOutraOrigem(req)

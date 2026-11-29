@@ -6,7 +6,15 @@
    principal, com INTERVALO_EXTERNAS entre elas. A tela é a transposição (`faixasNaTela`). */
 import type { FaseDesenho, LayoutDesenho, PiscinaExterna, RaiaDesenho } from '@nxt/types'
 import { GRADE, RAIA_ROTULO_W } from '@/lib/desenho-bpmn'
-import { alinhar, daTela, paraTela, retanguloParaTela, type Caixa, type ModoAlinhar, type Orientacao } from './geometria'
+import {
+  alinhar,
+  daTela,
+  paraTela,
+  retanguloParaTela,
+  type Caixa,
+  type ModoAlinhar,
+  type Orientacao,
+} from './geometria'
 
 /** Altura do cabeçalho das fases (no topo da piscina). */
 export const FASE_ALTURA = 28
@@ -29,7 +37,14 @@ export interface Faixas {
   piscina: Retangulo | null
   raias: Array<{ id: string; caixa: Retangulo }>
   /** `cabecalho` = a faixa do nome; `coluna` = do cabeçalho até o fundo das raias. */
-  fases: Array<{ id: string; nome: string; cabecalho: Retangulo; coluna: Retangulo; primeira: boolean; ultima: boolean }>
+  fases: Array<{
+    id: string
+    nome: string
+    cabecalho: Retangulo
+    coluna: Retangulo
+    primeira: boolean
+    ultima: boolean
+  }>
   externas: Array<{ id: string; nome: string; caixa: Retangulo }>
 }
 
@@ -38,12 +53,16 @@ export interface Faixas {
  *  todas elas — a última se estica até o fim da piscina. */
 export function faixasDoDesenho(
   raias: ReadonlyArray<Pick<RaiaDesenho, 'id' | 'altura'>>,
-  layout: Pick<LayoutDesenho, 'larguraPiscina'> & { fases: readonly FaseDesenho[]; piscinasExternas: readonly PiscinaExterna[] },
+  layout: Pick<LayoutDesenho, 'larguraPiscina'> & {
+    fases: readonly FaseDesenho[]
+    piscinasExternas: readonly PiscinaExterna[]
+  },
   conteudo: { direita: number; fundo: number },
 ): Faixas {
-  const base = layout.larguraPiscina !== undefined
-    ? Math.max(layout.larguraPiscina, RAIA_ROTULO_W + conteudo.direita + 2 * GRADE)
-    : Math.max(LARGURA_MINIMA_RAIA, RAIA_ROTULO_W + conteudo.direita + FOLGA_RAIA)
+  const base =
+    layout.larguraPiscina !== undefined
+      ? Math.max(layout.larguraPiscina, RAIA_ROTULO_W + conteudo.direita + 2 * GRADE)
+      : Math.max(LARGURA_MINIMA_RAIA, RAIA_ROTULO_W + conteudo.direita + FOLGA_RAIA)
   const temFases = raias.length > 0 && layout.fases.length > 0
   const somaFases = layout.fases.reduce((s, f) => s + f.largura, 0)
   const largura = Math.max(base, temFases ? RAIA_ROTULO_W + somaFases : 0)
@@ -51,27 +70,42 @@ export function faixasDoDesenho(
   const topo = temFases ? -FASE_ALTURA : 0
 
   let y = 0
-  const raiasG = raias.map((r) => { const g = { id: r.id, caixa: { x: -RAIA_ROTULO_W, y, largura, altura: r.altura } }; y += r.altura; return g })
+  const raiasG = raias.map((r) => {
+    const g = { id: r.id, caixa: { x: -RAIA_ROTULO_W, y, largura, altura: r.altura } }
+    y += r.altura
+    return g
+  })
 
   let x = 0
   const fim = largura - RAIA_ROTULO_W
-  const fases = temFases ? layout.fases.map((f, i, todas) => {
-    const ultima = i === todas.length - 1
-    const w = ultima ? Math.max(f.largura, fim - x) : f.largura
-    const g = {
-      id: f.id, nome: f.nome, primeira: i === 0, ultima,
-      cabecalho: { x, y: -FASE_ALTURA, largura: w, altura: FASE_ALTURA },
-      coluna: { x, y: -FASE_ALTURA, largura: w, altura: FASE_ALTURA + alturaRaias },
-    }
-    x += w
-    return g
-  }) : []
+  const fases = temFases
+    ? layout.fases.map((f, i, todas) => {
+        const ultima = i === todas.length - 1
+        const w = ultima ? Math.max(f.largura, fim - x) : f.largura
+        const g = {
+          id: f.id,
+          nome: f.nome,
+          primeira: i === 0,
+          ultima,
+          cabecalho: { x, y: -FASE_ALTURA, largura: w, altura: FASE_ALTURA },
+          coluna: { x, y: -FASE_ALTURA, largura: w, altura: FASE_ALTURA + alturaRaias },
+        }
+        x += w
+        return g
+      })
+    : []
 
   const esquerda = -RAIA_ROTULO_W - FAIXA_DO_NOME
-  const piscina = raias.length ? { x: esquerda, y: topo, largura: FAIXA_DO_NOME + largura, altura: alturaRaias - topo } : null
+  const piscina = raias.length
+    ? { x: esquerda, y: topo, largura: FAIXA_DO_NOME + largura, altura: alturaRaias - topo }
+    : null
   let yExt = (raias.length ? alturaRaias : conteudo.fundo) + INTERVALO_EXTERNAS
   const externas = layout.piscinasExternas.map((p) => {
-    const g = { id: p.id, nome: p.nome, caixa: { x: esquerda, y: yExt, largura: FAIXA_DO_NOME + largura, altura: p.altura } }
+    const g = {
+      id: p.id,
+      nome: p.nome,
+      caixa: { x: esquerda, y: yExt, largura: FAIXA_DO_NOME + largura, altura: p.altura },
+    }
     yExt += p.altura + INTERVALO_EXTERNAS
     return g
   })
@@ -79,7 +113,10 @@ export function faixasDoDesenho(
 }
 
 /** Borda direita e fundo das formas (lógico): o `conteudo` de `faixasDoDesenho`. */
-export function conteudoDasFormas(caixas: ReadonlyArray<Retangulo>): { direita: number; fundo: number } {
+export function conteudoDasFormas(caixas: ReadonlyArray<Retangulo>): {
+  direita: number
+  fundo: number
+} {
   return {
     direita: caixas.reduce((m, c) => Math.max(m, c.x + c.largura), 0),
     fundo: caixas.reduce((m, c) => Math.max(m, c.y + c.altura), 0),
@@ -98,7 +135,11 @@ export function faixasNaTela(f: Faixas, o: Orientacao): Faixas {
     largura: f.largura,
     piscina: f.piscina && naTela(f.piscina, o),
     raias: f.raias.map((r) => ({ ...r, caixa: naTela(r.caixa, o) })),
-    fases: f.fases.map((g) => ({ ...g, cabecalho: naTela(g.cabecalho, o), coluna: naTela(g.coluna, o) })),
+    fases: f.fases.map((g) => ({
+      ...g,
+      cabecalho: naTela(g.cabecalho, o),
+      coluna: naTela(g.coluna, o),
+    })),
     externas: f.externas.map((p) => ({ ...p, caixa: naTela(p.caixa, o) })),
   }
 }
@@ -115,7 +156,11 @@ export function alcaNaTela(alca: string, o: Orientacao): string {
 
 /** Alinha as formas como se vê na tela (o "topo" da vertical é o topo da tela) e devolve
  *  as posições LÓGICAS novas (canto superior esquerdo) por id. */
-export function alinharNaTela(caixas: readonly Caixa[], modo: ModoAlinhar, o: Orientacao): Record<string, Pt> {
+export function alinharNaTela(
+  caixas: readonly Caixa[],
+  modo: ModoAlinhar,
+  o: Orientacao,
+): Record<string, Pt> {
   const tela = caixas.map((c) => paraTela(c, o))
   const novas = alinhar(tela, modo)
   const saida: Record<string, Pt> = {}
@@ -132,18 +177,33 @@ const limitar = (v: number, min: number, max: number) => Math.max(min, Math.min(
 
 /** Traço do fluxo de mensagem (lógico): sai do centro da forma na vertical, pela borda de
  *  cima ou de baixo, até a borda da piscina (no x da forma, preso ao corpo da piscina). */
-export function rotaDaMensagem(de: { caixa: Retangulo; piscina: boolean }, para: { caixa: Retangulo; piscina: boolean }): Pt[] {
-  const A = de.caixa, B = para.caixa
+export function rotaDaMensagem(
+  de: { caixa: Retangulo; piscina: boolean },
+  para: { caixa: Retangulo; piscina: boolean },
+): Pt[] {
+  const A = de.caixa,
+    B = para.caixa
   const centro = (r: Retangulo): Pt => ({ x: r.x + r.largura / 2, y: r.y + r.altura / 2 })
-  const xNaPiscina = (p: Retangulo, x: number) => limitar(x, p.x + FAIXA_DO_NOME + 10, p.x + p.largura - 10)
-  const ca = centro(A), cb = centro(B)
+  const xNaPiscina = (p: Retangulo, x: number) =>
+    limitar(x, p.x + FAIXA_DO_NOME + 10, p.x + p.largura - 10)
+  const ca = centro(A),
+    cb = centro(B)
   const xa = de.piscina ? xNaPiscina(A, cb.x) : ca.x
   const xb = para.piscina ? xNaPiscina(B, xa) : cb.x
   // B abaixo: sai pela base de A e chega pelo topo de B; acima, o contrário
   const desce = cb.y >= ca.y
   const y1 = desce ? A.y + A.altura : A.y
   const y2 = desce ? B.y : B.y + B.altura
-  if (xa === xb) return [{ x: xa, y: y1 }, { x: xb, y: y2 }]
+  if (xa === xb)
+    return [
+      { x: xa, y: y1 },
+      { x: xb, y: y2 },
+    ]
   const meio = (y1 + y2) / 2
-  return [{ x: xa, y: y1 }, { x: xa, y: meio }, { x: xb, y: meio }, { x: xb, y: y2 }]
+  return [
+    { x: xa, y: y1 },
+    { x: xa, y: meio },
+    { x: xb, y: meio },
+    { x: xb, y: y2 },
+  ]
 }

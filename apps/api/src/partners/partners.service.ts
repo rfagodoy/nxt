@@ -12,11 +12,22 @@ import { tamanhoDaPagina } from '../contracts/list-query'
 import { semDuplicado } from '../database/duplicado'
 import { conflitoDeEdicao, mesmaVersao, versaoDoPedido } from '../database/edicao-simultanea'
 import {
-  conferirNaoArquivado, dadosDeArquivar, dadosDeRestaurar, exigir, motivoParaNaoArquivar, motivoParaNaoRestaurar,
-  mudancasDoArquivamento, filtroDeArquivados, type Autor as AutorDoArquivamento,
+  conferirNaoArquivado,
+  dadosDeArquivar,
+  dadosDeRestaurar,
+  exigir,
+  motivoParaNaoArquivar,
+  motivoParaNaoRestaurar,
+  mudancasDoArquivamento,
+  filtroDeArquivados,
+  type Autor as AutorDoArquivamento,
 } from '../database/arquivamento'
 import {
-  type CustomFieldMeta, isNegateOp, customValueWhere, displayCustomValue, customSearchOr,
+  type CustomFieldMeta,
+  isNegateOp,
+  customValueWhere,
+  displayCustomValue,
+  customSearchOr,
 } from './custom-field-query'
 import { mascararParceiro, consultaSemDadosPessoais, SOMENTE_PJ } from '../lgpd/dados-pessoais'
 
@@ -31,64 +42,118 @@ function idCondition(ids: string[], negate: boolean): object {
   for (let i = 0; i < ids.length; i += IN_CHUNK) chunks.push(ids.slice(i, i + IN_CHUNK))
   return negate
     ? { AND: chunks.map((c) => ({ id: { notIn: c } })) }
-    : { OR:  chunks.map((c) => ({ id: { in: c } })) }
+    : { OR: chunks.map((c) => ({ id: { in: c } })) }
 }
 /** Colunas nativas conhecidas (nome/status → Prisma; cidade/estado/contato → JSON).
  *  Um filtro/sort fora deste conjunto é candidato a campo personalizado das Telas. */
-const NATIVE_COLS = new Set(['nome', 'categoria', 'identificador', 'status', 'cidade', 'estado', 'contato'])
+const NATIVE_COLS = new Set([
+  'nome',
+  'categoria',
+  'identificador',
+  'status',
+  'cidade',
+  'estado',
+  'contato',
+])
 
 /* ── legenda de categoria (label p/ display) ── */
 const CAT_LABEL: Record<string, string> = {
-  PJ_BR:  'PJ Brasileira',  PJ_EST: 'PJ Estrangeira',
-  PF_BR:  'PF Brasileira',  PF_EST: 'PF Estrangeira',
+  PJ_BR: 'PJ Brasileira',
+  PJ_EST: 'PJ Estrangeira',
+  PF_BR: 'PF Brasileira',
+  PF_EST: 'PF Estrangeira',
 }
 
 const STATUS_LABEL: Record<string, string> = {
-  ATIVO: 'Ativo', INATIVO: 'Inativo', EM_CADASTRAMENTO: 'Em cadastro',
+  ATIVO: 'Ativo',
+  INATIVO: 'Inativo',
+  EM_CADASTRAMENTO: 'Em cadastro',
 }
 
 /* ─── motor de diff (auditoria de campos) ─────────────────── */
 
-export interface AuditChange { field: string; label: string; before: string; after: string }
+export interface AuditChange {
+  field: string
+  label: string
+  before: string
+  after: string
+}
 
 function fmtDate(v: string): string {
   return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v.split('-').reverse().join('/') : v
 }
-function val(v: unknown): string { return v == null ? '' : String(v) }
+function val(v: unknown): string {
+  return v == null ? '' : String(v)
+}
 
 /* campos escalares: chave Prisma → rótulo + formatador opcional */
 const SCALAR_FIELDS: { key: string; label: string; fmt?: (v: string) => string }[] = [
-  { key: 'categoria',      label: 'Categoria',          fmt: v => CAT_LABEL[v] ?? v },
-  { key: 'documento',      label: 'Documento'        },
-  { key: 'razaoSocial',    label: 'Razão Social / Nome' },
-  { key: 'nomeFantasia',   label: 'Nome Fantasia'    },
-  { key: 'ie',             label: 'Inscrição Estadual'  },
-  { key: 'im',             label: 'Inscrição Municipal' },
-  { key: 'rg',             label: 'RG'               },
-  { key: 'orgaoExpedidor', label: 'Órgão Expedidor'  },
+  { key: 'categoria', label: 'Categoria', fmt: (v) => CAT_LABEL[v] ?? v },
+  { key: 'documento', label: 'Documento' },
+  { key: 'razaoSocial', label: 'Razão Social / Nome' },
+  { key: 'nomeFantasia', label: 'Nome Fantasia' },
+  { key: 'ie', label: 'Inscrição Estadual' },
+  { key: 'im', label: 'Inscrição Municipal' },
+  { key: 'rg', label: 'RG' },
+  { key: 'orgaoExpedidor', label: 'Órgão Expedidor' },
   { key: 'dataNascimento', label: 'Data de Nascimento', fmt: fmtDate },
-  { key: 'dataAbertura',   label: 'Data de Abertura', fmt: fmtDate },
+  { key: 'dataAbertura', label: 'Data de Abertura', fmt: fmtDate },
   { key: 'naturezaJuridica', label: 'Natureza Jurídica' },
-  { key: 'cnaePrincipal',  label: 'CNAE Principal'   },
-  { key: 'paisOrigem',     label: 'País de Origem'   },
+  { key: 'cnaePrincipal', label: 'CNAE Principal' },
+  { key: 'paisOrigem', label: 'País de Origem' },
 ]
 
 /* listas: cada item compara subcampos por posição (cobre alteração/inclusão/remoção) */
 const ARRAY_FIELDS: { key: string; label: string; sub: { k: string; l: string }[] }[] = [
-  { key: 'contatos', label: 'Contato', sub: [
-    { k: 'email', l: 'E-mail' }, { k: 'nome', l: 'Nome do Contato' }, { k: 'telefone', l: 'Telefone' },
-    { k: 'celular', l: 'Celular' }, { k: 'cargo', l: 'Cargo' }, { k: 'website', l: 'Website' } ] },
-  { key: 'enderecos', label: 'Endereço', sub: [
-    { k: 'cep', l: 'CEP' }, { k: 'estado', l: 'Estado' }, { k: 'logradouro', l: 'Logradouro' },
-    { k: 'numero', l: 'Número' }, { k: 'complemento', l: 'Complemento' }, { k: 'bairro', l: 'Bairro' },
-    { k: 'cidade', l: 'Cidade' }, { k: 'address1', l: 'Endereço — Linha 1' }, { k: 'address2', l: 'Endereço — Linha 2' },
-    { k: 'pais_endereco', l: 'País' } ] },
-  { key: 'bancos', label: 'Banco', sub: [
-    { k: 'banco', l: 'Banco' }, { k: 'tipo_conta', l: 'Tipo de Conta' }, { k: 'agencia', l: 'Agência' },
-    { k: 'conta', l: 'Conta' }, { k: 'pix', l: 'Chave PIX' } ] },
-  { key: 'socios', label: 'Sócio', sub: [
-    { k: 'nome', l: 'Nome' }, { k: 'documento', l: 'Documento' }, { k: 'participacao', l: 'Participação %' },
-    { k: 'cargo', l: 'Cargo' } ] },
+  {
+    key: 'contatos',
+    label: 'Contato',
+    sub: [
+      { k: 'email', l: 'E-mail' },
+      { k: 'nome', l: 'Nome do Contato' },
+      { k: 'telefone', l: 'Telefone' },
+      { k: 'celular', l: 'Celular' },
+      { k: 'cargo', l: 'Cargo' },
+      { k: 'website', l: 'Website' },
+    ],
+  },
+  {
+    key: 'enderecos',
+    label: 'Endereço',
+    sub: [
+      { k: 'cep', l: 'CEP' },
+      { k: 'estado', l: 'Estado' },
+      { k: 'logradouro', l: 'Logradouro' },
+      { k: 'numero', l: 'Número' },
+      { k: 'complemento', l: 'Complemento' },
+      { k: 'bairro', l: 'Bairro' },
+      { k: 'cidade', l: 'Cidade' },
+      { k: 'address1', l: 'Endereço — Linha 1' },
+      { k: 'address2', l: 'Endereço — Linha 2' },
+      { k: 'pais_endereco', l: 'País' },
+    ],
+  },
+  {
+    key: 'bancos',
+    label: 'Banco',
+    sub: [
+      { k: 'banco', l: 'Banco' },
+      { k: 'tipo_conta', l: 'Tipo de Conta' },
+      { k: 'agencia', l: 'Agência' },
+      { k: 'conta', l: 'Conta' },
+      { k: 'pix', l: 'Chave PIX' },
+    ],
+  },
+  {
+    key: 'socios',
+    label: 'Sócio',
+    sub: [
+      { k: 'nome', l: 'Nome' },
+      { k: 'documento', l: 'Documento' },
+      { k: 'participacao', l: 'Participação %' },
+      { k: 'cargo', l: 'Cargo' },
+    ],
+  },
 ]
 
 /* listas de CÓDIGOS (array de strings): audita cada inclusão/remoção separadamente */
@@ -98,27 +163,34 @@ const CODE_LIST_FIELDS: { key: string; label: string }[] = [
 
 type PartnerLike = Record<string, unknown>
 
-function diffPartner(oldP: PartnerLike, newP: PartnerLike, cnaeLabel: (code: string) => string = (c) => c): AuditChange[] {
+function diffPartner(
+  oldP: PartnerLike,
+  newP: PartnerLike,
+  cnaeLabel: (code: string) => string = (c) => c,
+): AuditChange[] {
   const changes: AuditChange[] = []
 
   /* situação (tratada como campo) */
   if (val(oldP.status) !== val(newP.status)) {
     changes.push({
-      field: 'status', label: 'Situação',
+      field: 'status',
+      label: 'Situação',
       before: STATUS_LABEL[val(oldP.status)] ?? val(oldP.status) ?? '—',
-      after:  STATUS_LABEL[val(newP.status)] ?? val(newP.status) ?? '—',
+      after: STATUS_LABEL[val(newP.status)] ?? val(newP.status) ?? '—',
     })
   }
 
   /* escalares (cnaePrincipal resolve o código → descrição pelo catálogo) */
   for (const f of SCALAR_FIELDS) {
-    const b = val(oldP[f.key]); const a = val(newP[f.key])
+    const b = val(oldP[f.key])
+    const a = val(newP[f.key])
     if (b !== a) {
       const fmt = f.key === 'cnaePrincipal' ? cnaeLabel : f.fmt
       changes.push({
-        field: f.key, label: f.label,
+        field: f.key,
+        label: f.label,
         before: b ? (fmt ? fmt(b) : b) : '—',
-        after:  a ? (fmt ? fmt(a) : a) : '—',
+        after: a ? (fmt ? fmt(a) : a) : '—',
       })
     }
   }
@@ -127,9 +199,24 @@ function diffPartner(oldP: PartnerLike, newP: PartnerLike, cnaeLabel: (code: str
   for (const cf of CODE_LIST_FIELDS) {
     const oldArr = ((oldP[cf.key] as string[]) ?? []).map(String)
     const newArr = ((newP[cf.key] as string[]) ?? []).map(String)
-    const oldSet = new Set(oldArr); const newSet = new Set(newArr)
-    for (const code of newArr) if (!oldSet.has(code)) changes.push({ field: `${cf.key}.add.${code}`, label: cf.label, before: '—', after: cnaeLabel(code) })
-    for (const code of oldArr) if (!newSet.has(code)) changes.push({ field: `${cf.key}.rem.${code}`, label: cf.label, before: cnaeLabel(code), after: '—' })
+    const oldSet = new Set(oldArr)
+    const newSet = new Set(newArr)
+    for (const code of newArr)
+      if (!oldSet.has(code))
+        changes.push({
+          field: `${cf.key}.add.${code}`,
+          label: cf.label,
+          before: '—',
+          after: cnaeLabel(code),
+        })
+    for (const code of oldArr)
+      if (!newSet.has(code))
+        changes.push({
+          field: `${cf.key}.rem.${code}`,
+          label: cf.label,
+          before: cnaeLabel(code),
+          after: '—',
+        })
   }
 
   /* listas (por posição → cobre add/remove/alteração de cada subcampo) */
@@ -138,13 +225,18 @@ function diffPartner(oldP: PartnerLike, newP: PartnerLike, cnaeLabel: (code: str
     const newArr = (newP[af.key] as Array<Record<string, unknown>>) ?? []
     const n = Math.max(oldArr.length, newArr.length)
     for (let i = 0; i < n; i++) {
-      const o = oldArr[i]; const nw = newArr[i]
+      const o = oldArr[i]
+      const nw = newArr[i]
       for (const s of af.sub) {
-        const b = val(o?.[s.k]); const a = val(nw?.[s.k])
-        if (b !== a) changes.push({
-          field: `${af.key}.${i}.${s.k}`, label: `${s.l} · ${af.label} ${i + 1}`,
-          before: b || '—', after: a || '—',
-        })
+        const b = val(o?.[s.k])
+        const a = val(nw?.[s.k])
+        if (b !== a)
+          changes.push({
+            field: `${af.key}.${i}.${s.k}`,
+            label: `${s.l} · ${af.label} ${i + 1}`,
+            before: b || '—',
+            after: a || '—',
+          })
       }
     }
   }
@@ -153,90 +245,110 @@ function diffPartner(oldP: PartnerLike, newP: PartnerLike, cnaeLabel: (code: str
 }
 
 /** Trilha da CRIAÇÃO (L-04): o "depois" de cada campo preenchido, no mesmo formato da alteração. */
-export function mudancasDaCriacaoDoParceiro(criado: PartnerLike, cnaeLabel: (code: string) => string = (c) => c): AuditChange[] {
+export function mudancasDaCriacaoDoParceiro(
+  criado: PartnerLike,
+  cnaeLabel: (code: string) => string = (c) => c,
+): AuditChange[] {
   return diffPartner({}, criado, cnaeLabel).map((c) => ({ ...c, before: c.before || '—' }))
 }
 
 function statusEvent(oldS: string, newS: string): string {
   if (oldS === newS) return 'ALTERADO'
-  if (newS === 'ATIVO')            return oldS === 'INATIVO' ? 'REATIVADO' : 'ATIVADO'
-  if (newS === 'INATIVO')          return 'INATIVADO'
+  if (newS === 'ATIVO') return oldS === 'INATIVO' ? 'REATIVADO' : 'ATIVADO'
+  if (newS === 'INATIVO') return 'INATIVADO'
   if (newS === 'EM_CADASTRAMENTO') return 'EM_REVISAO' // "Habilitar para alteração" (reabertura); criação usa EM_CADASTRAMENTO
   return 'ALTERADO'
 }
 
 /* ── coluna de sort → campo Prisma ── */
 const SORT_FIELD: Record<string, string> = {
-  nome:          'razaoSocial',
-  categoria:     'categoria',
+  nome: 'razaoSocial',
+  categoria: 'categoria',
   identificador: 'documento',
-  status:        'status',
+  status: 'status',
 }
 
 type PartnerSelectRow = {
-  id: string; razaoSocial: string; categoria: string; status: string
+  id: string
+  razaoSocial: string
+  categoria: string
+  status: string
   arquivadoEm?: Date | null
-  documento: string | null; nomeFantasia: string | null
-  ie: string | null; im: string | null
-  rg: string | null; orgaoExpedidor: string | null; dataNascimento: string | null
-  dataAbertura: string | null; naturezaJuridica: string | null
-  cnaePrincipal: string | null; cnaesSecundarios: unknown
+  documento: string | null
+  nomeFantasia: string | null
+  ie: string | null
+  im: string | null
+  rg: string | null
+  orgaoExpedidor: string | null
+  dataNascimento: string | null
+  dataAbertura: string | null
+  naturezaJuridica: string | null
+  cnaePrincipal: string | null
+  cnaesSecundarios: unknown
   paisOrigem: string | null
-  contatos: unknown; enderecos: unknown; bancos: unknown; socios: unknown
+  contatos: unknown
+  enderecos: unknown
+  bancos: unknown
+  socios: unknown
 }
 
 /** Resolvedores de código → rótulo para as colunas de catálogo (natureza/CNAE). */
 type RowResolvers = { nat: (code: string) => string; cnae: (code: string) => string }
 
 function toRow(p: PartnerSelectRow, res?: RowResolvers) {
-  const c0 = ((p.contatos  as Array<Record<string,string>>) ?? [])[0] ?? {}
-  const e0 = ((p.enderecos as Array<Record<string,string>>) ?? [])[0] ?? {}
-  const b0 = ((p.bancos    as Array<Record<string,string>>) ?? [])[0] ?? {}
-  const s0 = ((p.socios    as Array<Record<string,string>>) ?? [])[0] ?? {}
+  const c0 = ((p.contatos as Array<Record<string, string>>) ?? [])[0] ?? {}
+  const e0 = ((p.enderecos as Array<Record<string, string>>) ?? [])[0] ?? {}
+  const b0 = ((p.bancos as Array<Record<string, string>>) ?? [])[0] ?? {}
+  const s0 = ((p.socios as Array<Record<string, string>>) ?? [])[0] ?? {}
   return {
-    arquivado:     !!p.arquivadoEm,
-    id:            p.id,
-    nome:          p.razaoSocial,
-    categoria:     CAT_LABEL[p.categoria] ?? p.categoria,
-    identificador: p.documento   ?? '',
-    cidade:        e0.cidade     ?? '',
-    estado:        e0.estado     ?? '',
-    contato:       c0.nome       ?? '',
-    status:        p.status,
+    arquivado: !!p.arquivadoEm,
+    id: p.id,
+    nome: p.razaoSocial,
+    categoria: CAT_LABEL[p.categoria] ?? p.categoria,
+    identificador: p.documento ?? '',
+    cidade: e0.cidade ?? '',
+    estado: e0.estado ?? '',
+    contato: c0.nome ?? '',
+    status: p.status,
     /* campos nativos extras */
-    nomeFantasia:   p.nomeFantasia   ?? '',
-    ie:             p.ie             ?? '',
-    im:             p.im             ?? '',
-    rg:             p.rg             ?? '',
+    nomeFantasia: p.nomeFantasia ?? '',
+    ie: p.ie ?? '',
+    im: p.im ?? '',
+    rg: p.rg ?? '',
     orgaoExpedidor: p.orgaoExpedidor ?? '',
     dataNascimento: p.dataNascimento ?? '',
-    dataAbertura:     p.dataAbertura ?? '',
-    naturezaJuridica: p.naturezaJuridica ? (res?.nat(p.naturezaJuridica) ?? p.naturezaJuridica) : '',
-    cnaePrincipal:    p.cnaePrincipal    ? (res?.cnae(p.cnaePrincipal)   ?? p.cnaePrincipal)   : '',
-    cnaesSecundarios: (() => { const n = ((p.cnaesSecundarios as string[]) ?? []).length; return n ? String(n) : '' })(),
-    paisOrigem:     p.paisOrigem     ?? '',
-    email:         c0.email       ?? '',
-    telefone:      c0.telefone    ?? '',
-    celular:       c0.celular     ?? '',
-    cargo:         c0.cargo       ?? '',
-    website:       c0.website     ?? '',
-    cep:           e0.cep         ?? '',
-    logradouro:    e0.logradouro  ?? '',
-    numero:        e0.numero      ?? '',
-    complemento:   e0.complemento ?? '',
-    bairro:        e0.bairro      ?? '',
-    address1:      e0.address1    ?? '',
-    address2:      e0.address2    ?? '',
-    endPais:       e0.pais_endereco ?? '',
-    banco:         b0.banco       ?? '',
-    tipoConta:     b0.tipo_conta  ?? '',
-    agencia:       b0.agencia     ?? '',
-    conta:         b0.conta       ?? '',
-    pix:           b0.pix         ?? '',
-    socNome:       s0.nome        ?? '',
-    socDoc:        s0.documento   ?? '',
-    socPart:       s0.participacao ?? '',
-    socCargo:      s0.cargo       ?? '',
+    dataAbertura: p.dataAbertura ?? '',
+    naturezaJuridica: p.naturezaJuridica
+      ? (res?.nat(p.naturezaJuridica) ?? p.naturezaJuridica)
+      : '',
+    cnaePrincipal: p.cnaePrincipal ? (res?.cnae(p.cnaePrincipal) ?? p.cnaePrincipal) : '',
+    cnaesSecundarios: (() => {
+      const n = ((p.cnaesSecundarios as string[]) ?? []).length
+      return n ? String(n) : ''
+    })(),
+    paisOrigem: p.paisOrigem ?? '',
+    email: c0.email ?? '',
+    telefone: c0.telefone ?? '',
+    celular: c0.celular ?? '',
+    cargo: c0.cargo ?? '',
+    website: c0.website ?? '',
+    cep: e0.cep ?? '',
+    logradouro: e0.logradouro ?? '',
+    numero: e0.numero ?? '',
+    complemento: e0.complemento ?? '',
+    bairro: e0.bairro ?? '',
+    address1: e0.address1 ?? '',
+    address2: e0.address2 ?? '',
+    endPais: e0.pais_endereco ?? '',
+    banco: b0.banco ?? '',
+    tipoConta: b0.tipo_conta ?? '',
+    agencia: b0.agencia ?? '',
+    conta: b0.conta ?? '',
+    pix: b0.pix ?? '',
+    socNome: s0.nome ?? '',
+    socDoc: s0.documento ?? '',
+    socPart: s0.participacao ?? '',
+    socCargo: s0.cargo ?? '',
   }
 }
 
@@ -246,14 +358,22 @@ type FilterItem = { col: string; op: string; value: string }
 // o `mode: 'insensitive'` do Postgres — os filtros de coluna usam comparação direta.
 function applyStringFilter(col: string, op: string, val: string): object {
   switch (op) {
-    case 'eq':            return { [col]: { equals: val } }
-    case 'neq':           return { NOT: { [col]: { equals: val } } }
-    case 'startsWith':    return { [col]: { startsWith: val } }
-    case 'notStartsWith': return { NOT: { [col]: { startsWith: val } } }
-    case 'endsWith':      return { [col]: { endsWith: val } }
-    case 'notEndsWith':   return { NOT: { [col]: { endsWith: val } } }
-    case 'notContains':   return { NOT: { [col]: { contains: val } } }
-    default:              return { [col]: { contains: val } }
+    case 'eq':
+      return { [col]: { equals: val } }
+    case 'neq':
+      return { NOT: { [col]: { equals: val } } }
+    case 'startsWith':
+      return { [col]: { startsWith: val } }
+    case 'notStartsWith':
+      return { NOT: { [col]: { startsWith: val } } }
+    case 'endsWith':
+      return { [col]: { endsWith: val } }
+    case 'notEndsWith':
+      return { NOT: { [col]: { endsWith: val } } }
+    case 'notContains':
+      return { NOT: { [col]: { contains: val } } }
+    default:
+      return { [col]: { contains: val } }
   }
 }
 
@@ -261,22 +381,33 @@ function applyStringFilter(col: string, op: string, val: string): object {
 // não suporta filtro JSON-path, então são resolvidos por T-SQL (JSON_VALUE) em
 // `resolveJsonFilter` — aqui o translate só os ignora (retorna null).
 const JSON_FILTER: Record<string, { col: 'enderecos' | 'contatos'; path: string }> = {
-  cidade:  { col: 'enderecos', path: '$[0].cidade' },
-  estado:  { col: 'enderecos', path: '$[0].estado' },
-  contato: { col: 'contatos',  path: '$[0].nome'   },
+  cidade: { col: 'enderecos', path: '$[0].cidade' },
+  estado: { col: 'enderecos', path: '$[0].estado' },
+  contato: { col: 'contatos', path: '$[0].nome' },
 }
 
 // Mapeia o operador para o padrão LIKE/igualdade e se a condição final é negada.
-function jsonLikeParam(op: string, val: string): { param: string; exact: boolean; negate: boolean } {
+function jsonLikeParam(
+  op: string,
+  val: string,
+): { param: string; exact: boolean; negate: boolean } {
   switch (op) {
-    case 'eq':            return { param: val,        exact: true,  negate: false }
-    case 'neq':           return { param: val,        exact: true,  negate: true  }
-    case 'startsWith':    return { param: `${val}%`,  exact: false, negate: false }
-    case 'notStartsWith': return { param: `${val}%`,  exact: false, negate: true  }
-    case 'endsWith':      return { param: `%${val}`,  exact: false, negate: false }
-    case 'notEndsWith':   return { param: `%${val}`,  exact: false, negate: true  }
-    case 'notContains':   return { param: `%${val}%`, exact: false, negate: true  }
-    default:              return { param: `%${val}%`, exact: false, negate: false }
+    case 'eq':
+      return { param: val, exact: true, negate: false }
+    case 'neq':
+      return { param: val, exact: true, negate: true }
+    case 'startsWith':
+      return { param: `${val}%`, exact: false, negate: false }
+    case 'notStartsWith':
+      return { param: `${val}%`, exact: false, negate: true }
+    case 'endsWith':
+      return { param: `%${val}`, exact: false, negate: false }
+    case 'notEndsWith':
+      return { param: `%${val}`, exact: false, negate: true }
+    case 'notContains':
+      return { param: `%${val}%`, exact: false, negate: true }
+    default:
+      return { param: `%${val}%`, exact: false, negate: false }
   }
 }
 
@@ -290,11 +421,16 @@ function translateFilter(f: FilterItem, ocultar = false): object | null {
   const val = f.value.trim()
   if (!val) return null
   switch (f.col) {
-    case 'nome':          return applyStringFilter('razaoSocial', f.op, val)
-    case 'categoria':     return applyStringFilter('categoria',   f.op, val)
-    case 'identificador': return soPjSeOculto(applyStringFilter('documento', f.op, val), ocultar)
-    case 'status':        return applyStringFilter('status',      f.op, val)
-    default:              return null // cidade/estado/contato → resolveJsonFilter
+    case 'nome':
+      return applyStringFilter('razaoSocial', f.op, val)
+    case 'categoria':
+      return applyStringFilter('categoria', f.op, val)
+    case 'identificador':
+      return soPjSeOculto(applyStringFilter('documento', f.op, val), ocultar)
+    case 'status':
+      return applyStringFilter('status', f.op, val)
+    default:
+      return null // cidade/estado/contato → resolveJsonFilter
   }
 }
 
@@ -322,7 +458,9 @@ export function buildWhere(
   }
 
   const filterConditions = [
-    ...(filters ?? []).map((f) => translateFilter(f, ocultarDadosPessoais)).filter((c): c is object => c !== null),
+    ...(filters ?? [])
+      .map((f) => translateFilter(f, ocultarDadosPessoais))
+      .filter((c): c is object => c !== null),
     ...jsonConditions,
   ]
 
@@ -340,11 +478,27 @@ function buildOrder(sort?: { col: string; dir: 'asc' | 'desc' }) {
 
 /** Colunas do Partner trazidas para a listagem (reutilizado nos dois caminhos de query). */
 const PARTNER_SELECT = {
-  id: true, razaoSocial: true, categoria: true, status: true,
-  documento: true, nomeFantasia: true, ie: true, im: true,
-  rg: true, orgaoExpedidor: true, dataNascimento: true, paisOrigem: true,
-  dataAbertura: true, naturezaJuridica: true, cnaePrincipal: true, cnaesSecundarios: true,
-  contatos: true, enderecos: true, bancos: true, socios: true, arquivadoEm: true,
+  id: true,
+  razaoSocial: true,
+  categoria: true,
+  status: true,
+  documento: true,
+  nomeFantasia: true,
+  ie: true,
+  im: true,
+  rg: true,
+  orgaoExpedidor: true,
+  dataNascimento: true,
+  paisOrigem: true,
+  dataAbertura: true,
+  naturezaJuridica: true,
+  cnaePrincipal: true,
+  cnaesSecundarios: true,
+  contatos: true,
+  enderecos: true,
+  bancos: true,
+  socios: true,
+  arquivadoEm: true,
 } satisfies Record<string, true>
 
 @Injectable()
@@ -356,15 +510,33 @@ export class PartnersService {
   ) {}
 
   /** Regras da tela antes de gravar (S-22) — da tela que vale, ou do sistema. */
-  private conferir(organizationId: string, entidadeId: string | null, antes: Record<string, unknown> | null, depois: Record<string, unknown>, c?: ConferenciaDaGravacao) {
+  private conferir(
+    organizationId: string,
+    entidadeId: string | null,
+    antes: Record<string, unknown> | null,
+    depois: Record<string, unknown>,
+    c?: ConferenciaDaGravacao,
+  ) {
     return this.conferencia?.conferir({
-      organizationId, subject: 'FORNECEDOR', entidadeId, antes, depois,
-      actor: c?.actor ?? ({ sub: '', name: 'Sistema', roles: [] } as unknown as CurrentUserData), origem: c?.origem ?? {}, customDepois: c?.customDepois,
+      organizationId,
+      subject: 'FORNECEDOR',
+      entidadeId,
+      antes,
+      depois,
+      actor: c?.actor ?? ({ sub: '', name: 'Sistema', roles: [] } as unknown as CurrentUserData),
+      origem: c?.origem ?? {},
+      customDepois: c?.customDepois,
       modo: c ? 'tela' : 'sistema',
     })
   }
 
-  async create(dto: CreatePartnerDto, organizationId: string, actor?: string, actorId?: string, conferencia?: ConferenciaDaGravacao) {
+  async create(
+    dto: CreatePartnerDto,
+    organizationId: string,
+    actor?: string,
+    actorId?: string,
+    conferencia?: ConferenciaDaGravacao,
+  ) {
     if (!isDocumentoValido(dto.categoria, dto.documento ?? '')) {
       throw new BadRequestException('Documento (CPF/CNPJ) inválido')
     }
@@ -375,17 +547,21 @@ export class PartnersService {
     /* parceiro + trilha na MESMA transação (B-10/L-05); a trilha da criação traz o
        "depois" de cada campo preenchido (L-04) — o mesmo diff da alteração, a partir do vazio */
     return this.prisma.$transaction(async (tx) => {
-      const created = await semDuplicado(() => tx.partner.create({
-        data: { ...data, organizationId } as never,
-      }), data.documento)
+      const created = await semDuplicado(
+        () =>
+          tx.partner.create({
+            data: { ...data, organizationId } as never,
+          }),
+        data.documento,
+      )
       const cnaeLabel = await this.rotuloDeCnae(tx, [created as PartnerLike])
       await tx.partnerAuditLog.create({
         data: {
           partnerId: created.id,
-          user:      actor ?? 'Usuário do sistema',
-          userId:    actorId ?? null,
-          event:     created.status === 'ATIVO' ? 'ATIVADO' : 'EM_CADASTRAMENTO',
-          changes:   mudancasDaCriacaoDoParceiro(created as PartnerLike, cnaeLabel) as never,
+          user: actor ?? 'Usuário do sistema',
+          userId: actorId ?? null,
+          event: created.status === 'ATIVO' ? 'ATIVADO' : 'EM_CADASTRAMENTO',
+          changes: mudancasDaCriacaoDoParceiro(created as PartnerLike, cnaeLabel) as never,
         },
       })
       return created
@@ -393,7 +569,10 @@ export class PartnersService {
   }
 
   /** "código — descrição" dos CNAEs dos registros (principal + secundários), para o histórico. */
-  private async rotuloDeCnae(db: Pick<PrismaService, 'cnae'>, registros: PartnerLike[]): Promise<(c: string) => string> {
+  private async rotuloDeCnae(
+    db: Pick<PrismaService, 'cnae'>,
+    registros: PartnerLike[],
+  ): Promise<(c: string) => string> {
     const cnaeCodes = new Set<string>()
     for (const p of registros) {
       if (p.cnaePrincipal) cnaeCodes.add(String(p.cnaePrincipal))
@@ -404,7 +583,10 @@ export class PartnersService {
       const rows = await db.cnae.findMany({ where: { code: { in: [...cnaeCodes] } } })
       cnaeMap = new Map(rows.map((r) => [r.code, r.descricao]))
     }
-    return (c: string) => { const d = cnaeMap.get(c); return d ? `${c} — ${d}` : c }
+    return (c: string) => {
+      const d = cnaeMap.get(c)
+      return d ? `${c} — ${d}` : c
+    }
   }
 
   findAll(organizationId: string) {
@@ -420,12 +602,19 @@ export class PartnersService {
     return partner
   }
 
-  async update(id: string, dto: UpdatePartnerDto, organizationId: string, actor?: string, actorId?: string, conferencia?: ConferenciaDaGravacao) {
+  async update(
+    id: string,
+    dto: UpdatePartnerDto,
+    organizationId: string,
+    actor?: string,
+    actorId?: string,
+    conferencia?: ConferenciaDaGravacao,
+  ) {
     const old = await this.findOne(id, organizationId)
     conferirNaoArquivado('parceiro', old)
     // valida o documento efetivo (o que vier no payload, senão o já gravado)
-    const cat = (dto.categoria ?? (old as { categoria?: string }).categoria) ?? ''
-    const doc = (dto.documento ?? (old as { documento?: string }).documento) ?? ''
+    const cat = dto.categoria ?? (old as { categoria?: string }).categoria ?? ''
+    const doc = dto.documento ?? (old as { documento?: string }).documento ?? ''
     if (!isDocumentoValido(cat, doc)) {
       throw new BadRequestException('Documento (CPF/CNPJ) inválido')
     }
@@ -433,14 +622,25 @@ export class PartnersService {
     const { user: _clientUser, motivo, versao: versaoLida, ...data } = dto
     /* edição simultânea (B-16): a tela diz qual versão leu; outra gravação no meio = 409 */
     const versao = versaoDoPedido(versaoLida)
-    if (versao && !mesmaVersao((old as { updatedAt: Date }).updatedAt, versao)) throw conflitoDeEdicao('parceiro', await this.ultimaAlteracao(id))
-    await this.conferir(organizationId, id, old as Record<string, unknown>, data as Record<string, unknown>, conferencia)
+    if (versao && !mesmaVersao((old as { updatedAt: Date }).updatedAt, versao))
+      throw conflitoDeEdicao('parceiro', await this.ultimaAlteracao(id))
+    await this.conferir(
+      organizationId,
+      id,
+      old as Record<string, unknown>,
+      data as Record<string, unknown>,
+      conferencia,
+    )
     /* gravação + trilha na MESMA transação (B-10/L-05): sem rastro, nada muda */
     return this.prisma.$transaction(async (tx) => {
       const updated = versao
         ? await semDuplicado(async () => {
-            const r = await tx.partner.updateMany({ where: { id, organizationId, updatedAt: versao }, data: data as never })
-            if (r.count !== 1) throw conflitoDeEdicao('parceiro', await this.ultimaAlteracao(id, tx))
+            const r = await tx.partner.updateMany({
+              where: { id, organizationId, updatedAt: versao },
+              data: data as never,
+            })
+            if (r.count !== 1)
+              throw conflitoDeEdicao('parceiro', await this.ultimaAlteracao(id, tx))
             return (await tx.partner.findFirst({ where: { id } }))!
           }, doc)
         : await semDuplicado(() => tx.partner.update({ where: { id }, data: data as never }), doc)
@@ -457,20 +657,23 @@ export class PartnersService {
         for (const c of changes) {
           const ev = c.field === 'status' ? transEvent : 'ALTERADO'
           const list = byEvent.get(ev) ?? []
-          list.push(c); byEvent.set(ev, list)
+          list.push(c)
+          byEvent.set(ev, list)
         }
         const isTransition = (ev: string) => ev !== 'ALTERADO'
         /* não-transição primeiro; a transição por último (createdAt maior → topo do histórico) */
-        const order = [...byEvent.keys()].sort((a, b) => Number(isTransition(a)) - Number(isTransition(b)))
+        const order = [...byEvent.keys()].sort(
+          (a, b) => Number(isTransition(a)) - Number(isTransition(b)),
+        )
         for (const ev of order) {
           await tx.partnerAuditLog.create({
             data: {
               partnerId: id,
-              user:      actor ?? 'Usuário do sistema',
-              userId:    actorId ?? null,
-              event:     ev,
-              motivo:    isTransition(ev) && motivo?.trim() ? motivo.trim() : null,
-              changes:   byEvent.get(ev) as never,
+              user: actor ?? 'Usuário do sistema',
+              userId: actorId ?? null,
+              event: ev,
+              motivo: isTransition(ev) && motivo?.trim() ? motivo.trim() : null,
+              changes: byEvent.get(ev) as never,
             },
           })
         }
@@ -480,22 +683,34 @@ export class PartnersService {
   }
 
   /** Quem alterou por último (para a frase do 409 da edição simultânea). */
-  private async ultimaAlteracao(partnerId: string, db: Pick<PrismaService, 'partnerAuditLog'> = this.prisma) {
-    return db.partnerAuditLog.findFirst({ where: { partnerId }, orderBy: { createdAt: 'desc' }, select: { user: true, createdAt: true } })
+  private async ultimaAlteracao(
+    partnerId: string,
+    db: Pick<PrismaService, 'partnerAuditLog'> = this.prisma,
+  ) {
+    return db.partnerAuditLog.findFirst({
+      where: { partnerId },
+      orderBy: { createdAt: 'desc' },
+      select: { user: true, createdAt: true },
+    })
   }
 
   async getAuditLogs(partnerId: string, organizationId: string) {
     await this.findOne(partnerId, organizationId) // garante que o parceiro é do tenant
     const logs = await this.prisma.partnerAuditLog.findMany({
-      where:   { partnerId },
+      where: { partnerId },
       orderBy: { createdAt: 'desc' },
     })
     /* nome do autor resolvido AO VIVO pelo userId (renome reflete); cai para o snapshot
        gravado (`user`) em logs sem id — ex.: "Sistema" ou registros legados. */
-    const ids = [...new Set(logs.map(l => l.userId).filter((v): v is string => !!v))]
-    const users = ids.length ? await this.prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } }) : []
-    const nome = new Map(users.map(u => [u.id, u.name]))
-    return logs.map(l => ({ ...l, user: (l.userId && nome.get(l.userId)) || l.user }))
+    const ids = [...new Set(logs.map((l) => l.userId).filter((v): v is string => !!v))]
+    const users = ids.length
+      ? await this.prisma.user.findMany({
+          where: { id: { in: ids } },
+          select: { id: true, name: true },
+        })
+      : []
+    const nome = new Map(users.map((u) => [u.id, u.name]))
+    return logs.map((l) => ({ ...l, user: (l.userId && nome.get(l.userId)) || l.user }))
   }
 
   /** Arquiva o parceiro (L-04): sai das listas e das buscas, nada é apagado. Contratos que o
@@ -503,15 +718,24 @@ export class PartnersService {
    *  o `updateMany` com `arquivadoEm: null` resolve dois arquivamentos simultâneos. */
   async arquivar(id: string, organizationId: string, autor: AutorDoArquivamento, motivo?: string) {
     return this.prisma.$transaction(async (tx) => {
-      const atual = await tx.partner.findFirst({ where: { id, organizationId }, select: { arquivadoEm: true, arquivadoPor: true } })
+      const atual = await tx.partner.findFirst({
+        where: { id, organizationId },
+        select: { arquivadoEm: true, arquivadoPor: true },
+      })
       if (!atual) throw new NotFoundException('Parceiro não encontrado')
       exigir(motivoParaNaoArquivar('parceiro', atual))
       const agora = new Date()
-      const r = await tx.partner.updateMany({ where: { id, organizationId, arquivadoEm: null }, data: dadosDeArquivar(autor, agora) })
+      const r = await tx.partner.updateMany({
+        where: { id, organizationId, arquivadoEm: null },
+        data: dadosDeArquivar(autor, agora),
+      })
       if (r.count !== 1) exigir('Este parceiro acabou de ser arquivado por outra pessoa.')
       await tx.partnerAuditLog.create({
         data: {
-          partnerId: id, user: autor.nome, userId: autor.id ?? null, event: 'ARQUIVADO',
+          partnerId: id,
+          user: autor.nome,
+          userId: autor.id ?? null,
+          event: 'ARQUIVADO',
           motivo: motivo?.trim() || null,
           changes: mudancasDoArquivamento('ARQUIVADO', atual, agora, autor) as never,
         },
@@ -523,14 +747,23 @@ export class PartnersService {
   /** Restaura um parceiro arquivado (só admin, no controller). */
   async restaurar(id: string, organizationId: string, autor: AutorDoArquivamento) {
     return this.prisma.$transaction(async (tx) => {
-      const atual = await tx.partner.findFirst({ where: { id, organizationId }, select: { arquivadoEm: true, arquivadoPor: true } })
+      const atual = await tx.partner.findFirst({
+        where: { id, organizationId },
+        select: { arquivadoEm: true, arquivadoPor: true },
+      })
       if (!atual) throw new NotFoundException('Parceiro não encontrado')
       exigir(motivoParaNaoRestaurar('parceiro', atual))
-      const r = await tx.partner.updateMany({ where: { id, organizationId, arquivadoEm: { not: null } }, data: dadosDeRestaurar() })
+      const r = await tx.partner.updateMany({
+        where: { id, organizationId, arquivadoEm: { not: null } },
+        data: dadosDeRestaurar(),
+      })
       if (r.count !== 1) exigir('Este parceiro acabou de ser restaurado por outra pessoa.')
       await tx.partnerAuditLog.create({
         data: {
-          partnerId: id, user: autor.nome, userId: autor.id ?? null, event: 'RESTAURADO',
+          partnerId: id,
+          user: autor.nome,
+          userId: autor.id ?? null,
+          event: 'RESTAURADO',
           changes: mudancasDoArquivamento('RESTAURADO', atual, null, autor) as never,
         },
       })
@@ -556,30 +789,50 @@ export class PartnersService {
     const sql =
       `SELECT id FROM partners ` +
       `WHERE organizationId = @P1 AND JSON_VALUE(${spec.col}, '${spec.path}') ${cmp}`
-    const rows = await this.prisma.$queryRawUnsafe<Array<{ id: string }>>(sql, organizationId, param)
+    const rows = await this.prisma.$queryRawUnsafe<Array<{ id: string }>>(
+      sql,
+      organizationId,
+      param,
+    )
     const ids = rows.map((r) => r.id)
     return idCondition(ids, negate)
   }
 
   /** Campos personalizados do Parceiro (source=CUSTOM da tela do FORNECEDOR): CHAVE → tipo/opções.
    *  Por `fieldKey` e não pelo id da linha — ver loadContractCustomFields. */
-  private async loadPartnerCustomFields(organizationId: string): Promise<Map<string, CustomFieldMeta>> {
+  private async loadPartnerCustomFields(
+    organizationId: string,
+  ): Promise<Map<string, CustomFieldMeta>> {
     const fields = await this.prisma.screenField.findMany({
-      where:  { source: 'CUSTOM', screen: { organizationId, subjectType: 'FORNECEDOR' } },
+      where: { source: 'CUSTOM', screen: { organizationId, subjectType: 'FORNECEDOR' } },
       select: { id: true, fieldKey: true, type: true, options: true },
     })
-    return new Map(fields.map((f) => [f.fieldKey ?? f.id, {
-      type:    f.type,
-      options: (f.options as unknown as { value: string; label: string }[] | null) ?? [],
-    }]))
+    return new Map(
+      fields.map((f) => [
+        f.fieldKey ?? f.id,
+        {
+          type: f.type,
+          options: (f.options as unknown as { value: string; label: string }[] | null) ?? [],
+        },
+      ]),
+    )
   }
 
   /** Filtro por campo custom → {id:{in|notIn}} (mesmo shape do filtro JSON), via screen_field_values. */
-  private async resolveCustomFilter(organizationId: string, f: FilterItem, meta: CustomFieldMeta): Promise<object | null> {
+  private async resolveCustomFilter(
+    organizationId: string,
+    f: FilterItem,
+    meta: CustomFieldMeta,
+  ): Promise<object | null> {
     const val = f.value.trim()
     if (!val) return null
     const rows = await this.prisma.screenFieldValue.findMany({
-      where:  { organizationId, subjectType: 'PARTNER', fieldId: f.col, ...customValueWhere(f.op, val, meta) },
+      where: {
+        organizationId,
+        subjectType: 'PARTNER',
+        fieldId: f.col,
+        ...customValueWhere(f.op, val, meta),
+      },
       select: { subjectId: true },
     })
     const ids = [...new Set(rows.map((r) => r.subjectId))]
@@ -587,9 +840,13 @@ export class PartnersService {
   }
 
   /** Ids de parceiros cujos valores custom casam a busca global (por rótulo, resolvendo listas). */
-  private async resolveCustomSearchIds(organizationId: string, q: string, fields: Map<string, CustomFieldMeta>): Promise<string[]> {
+  private async resolveCustomSearchIds(
+    organizationId: string,
+    q: string,
+    fields: Map<string, CustomFieldMeta>,
+  ): Promise<string[]> {
     const rows = await this.prisma.screenFieldValue.findMany({
-      where:  { organizationId, subjectType: 'PARTNER', OR: customSearchOr(q, fields) },
+      where: { organizationId, subjectType: 'PARTNER', OR: customSearchOr(q, fields) },
       select: { subjectId: true },
     })
     return [...new Set(rows.map((r) => r.subjectId))]
@@ -601,36 +858,58 @@ export class PartnersService {
     const [total, ativo, inativo, emCad] = await this.prisma.$transaction([
       this.prisma.partner.count({ where: { organizationId, arquivadoEm: null } }),
       this.prisma.partner.count({ where: { organizationId, arquivadoEm: null, status: 'ATIVO' } }),
-      this.prisma.partner.count({ where: { organizationId, arquivadoEm: null, status: 'INATIVO' } }),
-      this.prisma.partner.count({ where: { organizationId, arquivadoEm: null, status: 'EM_CADASTRAMENTO' } }),
+      this.prisma.partner.count({
+        where: { organizationId, arquivadoEm: null, status: 'INATIVO' },
+      }),
+      this.prisma.partner.count({
+        where: { organizationId, arquivadoEm: null, status: 'EM_CADASTRAMENTO' },
+      }),
     ])
     return { total, ativo, inativo, emCadastramento: emCad }
   }
 
   /** Resolve Natureza Jurídica/CNAE da página → descrição e mapeia para Row. */
   private async hydrateRows(data: PartnerSelectRow[], ocultarDadosPessoais = false) {
-    const natCodes  = [...new Set(data.map((d) => d.naturezaJuridica).filter((c): c is string => !!c))]
+    const natCodes = [
+      ...new Set(data.map((d) => d.naturezaJuridica).filter((c): c is string => !!c)),
+    ]
     const cnaeCodes = [...new Set(data.map((d) => d.cnaePrincipal).filter((c): c is string => !!c))]
     const [nats, cnaes] = await Promise.all([
-      natCodes.length  ? this.prisma.naturezaJuridica.findMany({ where: { code: { in: natCodes } } })  : Promise.resolve([]),
-      cnaeCodes.length ? this.prisma.cnae.findMany({ where: { code: { in: cnaeCodes } } }) : Promise.resolve([]),
+      natCodes.length
+        ? this.prisma.naturezaJuridica.findMany({ where: { code: { in: natCodes } } })
+        : Promise.resolve([]),
+      cnaeCodes.length
+        ? this.prisma.cnae.findMany({ where: { code: { in: cnaeCodes } } })
+        : Promise.resolve([]),
     ])
-    const natMap  = new Map(nats.map((n) => [n.code, n.descricao]))
+    const natMap = new Map(nats.map((n) => [n.code, n.descricao]))
     const cnaeMap = new Map(cnaes.map((c) => [c.code, c.descricao]))
     const res: RowResolvers = {
-      nat:  (c) => { const d = natMap.get(c);  return d ? `${c} — ${d}` : c },
-      cnae: (c) => { const d = cnaeMap.get(c); return d ? `${c} — ${d}` : c },
+      nat: (c) => {
+        const d = natMap.get(c)
+        return d ? `${c} — ${d}` : c
+      },
+      cnae: (c) => {
+        const d = cnaeMap.get(c)
+        return d ? `${c} — ${d}` : c
+      },
     }
     /* máscara ANTES do toRow: as colunas derivadas (cidade, contato, e-mail…) já nascem ocultas */
-    return data.map((p) => toRow(ocultarDadosPessoais ? (mascararParceiro(p) as unknown as PartnerSelectRow) : p, res))
+    return data.map((p) =>
+      toRow(ocultarDadosPessoais ? (mascararParceiro(p) as unknown as PartnerSelectRow) : p, res),
+    )
   }
 
   /** `ocultarDadosPessoais` (quem pede não tem a permissão, P-03): filtro/ordenação por
    *  dado pessoal são ignorados, o documento só casa CNPJ e as linhas vêm mascaradas. */
-  async query(dtoPedido: QueryPartnersDto, organizationId: string, opcoes: { ocultarDadosPessoais?: boolean } = {}) {
+  async query(
+    dtoPedido: QueryPartnersDto,
+    organizationId: string,
+    opcoes: { ocultarDadosPessoais?: boolean } = {},
+  ) {
     const ocultar = !!opcoes.ocultarDadosPessoais
     const dto = ocultar ? consultaSemDadosPessoais(dtoPedido) : dtoPedido
-    const page     = Math.max(1, dto.page ?? 1)
+    const page = Math.max(1, dto.page ?? 1)
     const pageSize = tamanhoDaPagina(dto.pageSize, 50)
 
     /* Filtro na coluna = "contém" em cada coluna preenchida, sempre em E — passa pelos
@@ -643,37 +922,59 @@ export class PartnersService {
     const referencesCustom =
       !!dto.search?.trim() ||
       (!!dto.sort && !SORT_FIELD[dto.sort.col]) ||
-      [...(dto.filters ?? []), ...colFilters].some((f) => f.value?.trim() && !NATIVE_COLS.has(f.col))
+      [...(dto.filters ?? []), ...colFilters].some(
+        (f) => f.value?.trim() && !NATIVE_COLS.has(f.col),
+      )
     const customFields = referencesCustom
       ? await this.loadPartnerCustomFields(organizationId)
       : new Map<string, CustomFieldMeta>()
 
     const [jsonConditions, customFilterConds] = await Promise.all([
-      Promise.all((dto.filters ?? []).map((f) => this.resolveJsonFilter(organizationId, f)))
-        .then((cs) => cs.filter((c): c is object => c !== null)),
-      Promise.all((dto.filters ?? [])
-        .filter((f) => customFields.has(f.col) && f.value?.trim())
-        .map((f) => this.resolveCustomFilter(organizationId, f, customFields.get(f.col)!)))
-        .then((cs) => cs.filter((c): c is object => c !== null)),
+      Promise.all((dto.filters ?? []).map((f) => this.resolveJsonFilter(organizationId, f))).then(
+        (cs) => cs.filter((c): c is object => c !== null),
+      ),
+      Promise.all(
+        (dto.filters ?? [])
+          .filter((f) => customFields.has(f.col) && f.value?.trim())
+          .map((f) => this.resolveCustomFilter(organizationId, f, customFields.get(f.col)!)),
+      ).then((cs) => cs.filter((c): c is object => c !== null)),
     ])
     const searchCustomIds = dto.search?.trim()
       ? await this.resolveCustomSearchIds(organizationId, dto.search.trim(), customFields)
       : []
 
     const base = buildWhere(
-      organizationId, dto.search, dto.filters, dto.logic,
-      [...jsonConditions, ...customFilterConds], searchCustomIds, ocultar,
+      organizationId,
+      dto.search,
+      dto.filters,
+      dto.logic,
+      [...jsonConditions, ...customFilterConds],
+      searchCustomIds,
+      ocultar,
     )
     const extras: object[] = []
     if (colFilters.length) {
       const [colJson, colCustom] = await Promise.all([
-        Promise.all(colFilters.map((f) => this.resolveJsonFilter(organizationId, f)))
-          .then((cs) => cs.filter((c): c is object => c !== null)),
-        Promise.all(colFilters.filter((f) => customFields.has(f.col))
-          .map((f) => this.resolveCustomFilter(organizationId, f, customFields.get(f.col)!)))
-          .then((cs) => cs.filter((c): c is object => c !== null)),
+        Promise.all(colFilters.map((f) => this.resolveJsonFilter(organizationId, f))).then((cs) =>
+          cs.filter((c): c is object => c !== null),
+        ),
+        Promise.all(
+          colFilters
+            .filter((f) => customFields.has(f.col))
+            .map((f) => this.resolveCustomFilter(organizationId, f, customFields.get(f.col)!)),
+        ).then((cs) => cs.filter((c): c is object => c !== null)),
       ])
-      extras.push(buildWhere(organizationId, undefined, colFilters, 'AND', [...colJson, ...colCustom], [], ocultar))
+      extras.push(
+        buildWhere(
+          organizationId,
+          undefined,
+          colFilters,
+          'AND',
+          [...colJson, ...colCustom],
+          [],
+          ocultar,
+        ),
+      )
     }
     if (dto.status) extras.push({ status: dto.status })
     extras.push(filtroDeArquivados(dto.mostrarArquivados)) // L-04: "Mostrar arquivados"
@@ -684,13 +985,26 @@ export class PartnersService {
        ordena pelos valores (rótulo resolvido) e pagina em memória */
     const sortCol = dto.sort?.col
     if (dto.sort && sortCol && !SORT_FIELD[sortCol] && customFields.has(sortCol)) {
-      return this.queryByCustomSort(organizationId, where, page, pageSize, dto.sort.dir, sortCol, customFields.get(sortCol)!, stats, ocultar)
+      return this.queryByCustomSort(
+        organizationId,
+        where,
+        page,
+        pageSize,
+        dto.sort.dir,
+        sortCol,
+        customFields.get(sortCol)!,
+        stats,
+        ocultar,
+      )
     }
 
     const [data, total] = await this.prisma.$transaction([
       this.prisma.partner.findMany({
-        where, orderBy: buildOrder(dto.sort),
-        skip: (page - 1) * pageSize, take: pageSize, select: PARTNER_SELECT,
+        where,
+        orderBy: buildOrder(dto.sort),
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+        select: PARTNER_SELECT,
       }),
       this.prisma.partner.count({ where }),
     ])
@@ -698,8 +1012,13 @@ export class PartnersService {
   }
 
   private async queryByCustomSort(
-    organizationId: string, where: object, page: number, pageSize: number,
-    dir: 'asc' | 'desc', fieldId: string, meta: CustomFieldMeta,
+    organizationId: string,
+    where: object,
+    page: number,
+    pageSize: number,
+    dir: 'asc' | 'desc',
+    fieldId: string,
+    meta: CustomFieldMeta,
     stats: { total: number; ativo: number; inativo: number; emCadastramento: number },
     ocultarDadosPessoais = false,
   ) {
@@ -710,21 +1029,30 @@ export class PartnersService {
     for (let i = 0; i < allIds.length; i += IN_CHUNK) {
       const chunk = allIds.slice(i, i + IN_CHUNK)
       const vals = await this.prisma.screenFieldValue.findMany({
-        where:  { organizationId, subjectType: 'PARTNER', fieldId, subjectId: { in: chunk } },
+        where: { organizationId, subjectType: 'PARTNER', fieldId, subjectId: { in: chunk } },
         select: { subjectId: true, value: true },
       })
       for (const v of vals) valMap.set(v.subjectId, displayCustomValue(v.value, meta))
     }
 
     // vazios sempre por último, independentemente da direção; empate desempata por id
-    const sorted = [...allIds].sort((a, b) => compararValoresDaLista(valMap.get(a) ?? '', valMap.get(b) ?? '', a, b, dir))
+    const sorted = [...allIds].sort((a, b) =>
+      compararValoresDaLista(valMap.get(a) ?? '', valMap.get(b) ?? '', a, b, dir),
+    )
 
     const pageIds = sorted.slice((page - 1) * pageSize, page * pageSize)
     const rows = pageIds.length
-      ? await this.prisma.partner.findMany({ where: idCondition(pageIds, false), select: PARTNER_SELECT })
+      ? await this.prisma.partner.findMany({
+          where: idCondition(pageIds, false),
+          select: PARTNER_SELECT,
+        })
       : []
     const byId = new Map((rows as PartnerSelectRow[]).map((r) => [r.id, r]))
     const ordered = pageIds.map((id) => byId.get(id)).filter((r): r is PartnerSelectRow => !!r)
-    return { rows: await this.hydrateRows(ordered, ocultarDadosPessoais), total: allIds.length, stats }
+    return {
+      rows: await this.hydrateRows(ordered, ocultarDadosPessoais),
+      total: allIds.length,
+      stats,
+    }
   }
 }

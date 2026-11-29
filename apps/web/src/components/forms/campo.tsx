@@ -17,7 +17,9 @@ export function useCampoLigado(rotulo: string) {
   const invalido = useContext(CamposComErroContexto).has(rotulo)
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    const controle = ref.current?.querySelector<HTMLElement>('input:not([type="hidden"]), select, textarea')
+    const controle = ref.current?.querySelector<HTMLElement>(
+      'input:not([type="hidden"]), select, textarea',
+    )
     if (controle) ligarCampo(controle, { campoId, rotuloId, invalido })
   })
   return { ref, campoId, rotuloId, invalido }

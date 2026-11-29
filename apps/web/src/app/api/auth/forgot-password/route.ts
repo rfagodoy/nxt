@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server'
 import { urlDaApi, cabecalhoDeIp } from '@/lib/api-interna'
 import { recusaOutraOrigem } from '@/lib/mesma-origem'
 
-
 /**
  * Pede o link de redefinição. Repassa para a API e devolve SEMPRE a mesma resposta —
  * inclusive quando a API está fora do ar.
@@ -12,7 +11,10 @@ import { recusaOutraOrigem } from '@/lib/mesma-origem'
  * quem tem conta no sistema. A única mensagem honesta e segura é "se houver conta,
  * enviamos" — e ela vale para todos os casos.
  */
-const NEUTRA = { ok: true, mensagem: 'Se houver uma conta ativa com esse e-mail, o link de redefinição foi enviado.' }
+const NEUTRA = {
+  ok: true,
+  mensagem: 'Se houver uma conta ativa com esse e-mail, o link de redefinição foi enviado.',
+}
 
 export async function POST(req: Request) {
   const recusa = recusaOutraOrigem(req)

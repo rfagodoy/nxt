@@ -1,4 +1,15 @@
-import { Body, Controller, Get, HttpCode, Param, Patch, Post, Put, Query, UseGuards } from '@nestjs/common'
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Put,
+  Query,
+  UseGuards,
+} from '@nestjs/common'
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger'
 import { CurrentOrg } from '../auth/current-org.decorator'
 import { CurrentUser, type CurrentUserData } from '../auth/current-user.decorator'
@@ -56,10 +67,20 @@ export class LgpdController {
 
   @Put('retencao')
   @ApiOperation({ summary: 'Grava os prazos de retenção (com registro)' })
-  salvarRetencao(@CurrentOrg() organizationId: string, @Body() dto: PrazosRetencaoDto, @CurrentUser() actor: CurrentUserData) {
-    return this.retencao.salvar(organizationId, {
-      parceiroInativoDias: dto.parceiroInativoDias ?? null, trilhaDias: dto.trilhaDias ?? null, anexosDias: dto.anexosDias ?? null,
-    }, autorDe(actor))
+  salvarRetencao(
+    @CurrentOrg() organizationId: string,
+    @Body() dto: PrazosRetencaoDto,
+    @CurrentUser() actor: CurrentUserData,
+  ) {
+    return this.retencao.salvar(
+      organizationId,
+      {
+        parceiroInativoDias: dto.parceiroInativoDias ?? null,
+        trilhaDias: dto.trilhaDias ?? null,
+        anexosDias: dto.anexosDias ?? null,
+      },
+      autorDe(actor),
+    )
   }
 
   @Post('retencao/executar')
@@ -73,22 +94,44 @@ export class LgpdController {
 
   @Post('titular/parceiros/:id/exportacao')
   @HttpCode(200)
-  @ApiOperation({ summary: 'Exporta tudo o que o sistema guarda sobre o parceiro (com registro do pedido)' })
-  exportarTitular(@CurrentOrg() organizationId: string, @Param('id') id: string, @Body() dto: PedidoTitularDto, @CurrentUser() actor: CurrentUserData) {
+  @ApiOperation({
+    summary: 'Exporta tudo o que o sistema guarda sobre o parceiro (com registro do pedido)',
+  })
+  exportarTitular(
+    @CurrentOrg() organizationId: string,
+    @Param('id') id: string,
+    @Body() dto: PedidoTitularDto,
+    @CurrentUser() actor: CurrentUserData,
+  ) {
     return this.titular.exportar(organizationId, id, dto, autorDe(actor))
   }
 
   @Post('titular/parceiros/:id/correcao')
   @HttpCode(200)
-  @ApiOperation({ summary: 'Registra um pedido de correção do titular (a correção é a edição do cadastro)' })
-  corrigirTitular(@CurrentOrg() organizationId: string, @Param('id') id: string, @Body() dto: PedidoTitularDto, @CurrentUser() actor: CurrentUserData) {
+  @ApiOperation({
+    summary: 'Registra um pedido de correção do titular (a correção é a edição do cadastro)',
+  })
+  corrigirTitular(
+    @CurrentOrg() organizationId: string,
+    @Param('id') id: string,
+    @Body() dto: PedidoTitularDto,
+    @CurrentUser() actor: CurrentUserData,
+  ) {
     return this.titular.registrarCorrecao(organizationId, id, dto, autorDe(actor))
   }
 
   @Post('titular/parceiros/:id/anonimizacao')
   @HttpCode(200)
-  @ApiOperation({ summary: 'Elimina (anonimiza) os dados pessoais do parceiro, se não houver contrato em andamento' })
-  anonimizarTitular(@CurrentOrg() organizationId: string, @Param('id') id: string, @Body() dto: PedidoTitularDto, @CurrentUser() actor: CurrentUserData) {
+  @ApiOperation({
+    summary:
+      'Elimina (anonimiza) os dados pessoais do parceiro, se não houver contrato em andamento',
+  })
+  anonimizarTitular(
+    @CurrentOrg() organizationId: string,
+    @Param('id') id: string,
+    @Body() dto: PedidoTitularDto,
+    @CurrentUser() actor: CurrentUserData,
+  ) {
     return this.titular.anonimizar(organizationId, id, dto, autorDe(actor))
   }
 }

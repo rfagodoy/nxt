@@ -24,7 +24,10 @@ export function nomeDaCopia(base: string, existentes: readonly string[]): string
      original a cópia veio. */
   const PREFIXO = 'Cópia de '
   const limpo = base.startsWith(PREFIXO)
-    ? (base.slice(PREFIXO.length).replace(/ \(\d+\)$/, '').trim() || base)
+    ? base
+        .slice(PREFIXO.length)
+        .replace(/ \(\d+\)$/, '')
+        .trim() || base
     : base
   const usados = new Set(existentes)
   const primeiro = `Cópia de ${limpo}`
@@ -65,7 +68,12 @@ export function proximoCodigo(subjectType: string, existentes: readonly string[]
 /* ─── "Usada em" (PO, 23/11/2026) ──────────────────────────────────────────────
    Onde cada tela aparece: os workflows e as atividades que a abrem (principal ou
    adicional), lidos do formSchema de cada definição. */
-export interface UsoDaTela { workflowId: string; workflow: string; status: string; atividades: string[] }
+export interface UsoDaTela {
+  workflowId: string
+  workflow: string
+  status: string
+  atividades: string[]
+}
 
 export function usoDasTelas(
   /* `formSchema` chega como objeto pelo PrismaService (que desserializa o JSON) e como texto
@@ -78,11 +86,21 @@ export function usoDasTelas(
     try {
       const fs = typeof d.formSchema === 'string' ? JSON.parse(d.formSchema) : d.formSchema
       steps = (fs as { steps?: unknown } | null)?.steps
-    } catch { continue }
+    } catch {
+      continue
+    }
     if (!Array.isArray(steps)) continue
     const porTela = new Map<string, string[]>()
-    for (const s of steps as Array<{ stepName?: string; screenRef?: string; extraScreens?: Array<{ screenRef?: string }> }>) {
-      const refs = new Set([s?.screenRef, ...(s?.extraScreens ?? []).map((e) => e?.screenRef)].filter((r): r is string => !!r))
+    for (const s of steps as Array<{
+      stepName?: string
+      screenRef?: string
+      extraScreens?: Array<{ screenRef?: string }>
+    }>) {
+      const refs = new Set(
+        [s?.screenRef, ...(s?.extraScreens ?? []).map((e) => e?.screenRef)].filter(
+          (r): r is string => !!r,
+        ),
+      )
       for (const r of refs) {
         const lista = porTela.get(r) ?? []
         lista.push(s.stepName?.trim() || 'Atividade sem nome')
@@ -90,9 +108,10 @@ export function usoDasTelas(
       }
     }
     for (const [tela, atividades] of porTela) {
-      (uso[tela] ??= []).push({ workflowId: d.id, workflow: d.name, status: d.status, atividades })
+      ;(uso[tela] ??= []).push({ workflowId: d.id, workflow: d.name, status: d.status, atividades })
     }
   }
-  for (const lista of Object.values(uso)) lista.sort((a, b) => a.workflow.localeCompare(b.workflow, 'pt-BR'))
+  for (const lista of Object.values(uso))
+    lista.sort((a, b) => a.workflow.localeCompare(b.workflow, 'pt-BR'))
   return uso
 }

@@ -23,10 +23,13 @@ export default [
     rules: {
       ...js.configs.recommended.rules,
       ...tsPlugin.configs.recommended.rules,
-      'no-undef': 'off',        // o TypeScript já garante isso
-      'no-unused-vars': 'off',  // usa a versão do @typescript-eslint
+      'no-undef': 'off', // o TypeScript já garante isso
+      'no-unused-vars': 'off', // usa a versão do @typescript-eslint
       // Q-07: sobra de código esconde bug (valor calculado e esquecido).
-      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', ignoreRestSiblings: true }],
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { argsIgnorePattern: '^_', varsIgnorePattern: '^_', ignoreRestSiblings: true },
+      ],
       '@typescript-eslint/no-explicit-any': 'off',
       '@typescript-eslint/no-non-null-assertion': 'off',
       // Q-03: catch vazio engole a falha; ignorar de propósito pede o motivo num comentário.

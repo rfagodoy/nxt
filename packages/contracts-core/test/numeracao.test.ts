@@ -1,7 +1,21 @@
 import { describe, it, expect } from 'vitest'
-import { DEFAULT_NUMBERING, formatNumero, previewNumero, proximaSeq, type NumberingCfg } from '../src/numeracao'
+import {
+  DEFAULT_NUMBERING,
+  formatNumero,
+  previewNumero,
+  proximaSeq,
+  type NumberingCfg,
+} from '../src/numeracao'
 
-const base: NumberingCfg = { modo: 'AUTO', prefixo: 'CTR', separador: '-', incluirAno: true, digitos: 4, sufixo: '', inicio: 1 }
+const base: NumberingCfg = {
+  modo: 'AUTO',
+  prefixo: 'CTR',
+  separador: '-',
+  incluirAno: true,
+  digitos: 4,
+  sufixo: '',
+  inicio: 1,
+}
 
 describe('formatNumero', () => {
   it('prefixo, ano e sequência com zeros à esquerda', () => {

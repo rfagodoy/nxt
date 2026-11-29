@@ -24,7 +24,10 @@ async function bootstrap() {
      por evento, porque log de produção é lido por ferramenta, não por gente. */
   /* bodyParser: false para configurar os limites à mão logo abaixo — o padrão do
      Express (100 kB) inviabiliza o import de planilha. */
-  const app = await NestFactory.create(AppModule, { logger: new StructuredLogger(), bodyParser: false })
+  const app = await NestFactory.create(AppModule, {
+    logger: new StructuredLogger(),
+    bodyParser: false,
+  })
 
   /* Limite de corpo POR ROTA.
    *

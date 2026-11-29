@@ -1,5 +1,14 @@
 import { describe, it, expect } from 'vitest'
-import { formatarJson, formatarTexto, nivelPorStatus, rotaGenerica, sanear, sanearTexto, registrarAcesso, type EventoLog } from './log-format'
+import {
+  formatarJson,
+  formatarTexto,
+  nivelPorStatus,
+  rotaGenerica,
+  sanear,
+  sanearTexto,
+  registrarAcesso,
+  type EventoLog,
+} from './log-format'
 
 /* O formato do log é o que ninguém confere — até o dia em que é preciso achar uma
    linha específica às duas da manhã. E é também o lugar mais fácil de vazar dado
@@ -39,7 +48,10 @@ describe('sanear', () => {
   })
 
   it('não se engana com a caixa da chave', () => {
-    expect(sanear({ Password: 'x', REFRESHTOKEN: 'y' })).toEqual({ Password: '[oculto]', REFRESHTOKEN: '[oculto]' })
+    expect(sanear({ Password: 'x', REFRESHTOKEN: 'y' })).toEqual({
+      Password: '[oculto]',
+      REFRESHTOKEN: '[oculto]',
+    })
   })
 
   it('a ocultação também vale no formato de texto', () => {
@@ -58,7 +70,9 @@ describe('nivelPorStatus', () => {
 
 describe('rotaGenerica', () => {
   it('troca o id por :id para dar para agrupar', () => {
-    expect(rotaGenerica('/api/contracts/ckz9abcdefghijklmnopqrst/aditivos')).toBe('/api/contracts/:id/aditivos')
+    expect(rotaGenerica('/api/contracts/ckz9abcdefghijklmnopqrst/aditivos')).toBe(
+      '/api/contracts/:id/aditivos',
+    )
   })
 
   it('reconhece uuid', () => {
@@ -97,7 +111,9 @@ describe('sanearTexto (mensagem livre também é filtrada)', () => {
   })
 
   it('não mexe em texto comum nem em id curto', () => {
-    expect(sanearTexto('POST /api/contracts/:id 500 12.3ms')).toBe('POST /api/contracts/:id 500 12.3ms')
+    expect(sanearTexto('POST /api/contracts/:id 500 12.3ms')).toBe(
+      'POST /api/contracts/:id 500 12.3ms',
+    )
     expect(sanearTexto('linha 1234 do arquivo')).toBe('linha 1234 do arquivo')
   })
 
@@ -112,7 +128,9 @@ describe('sanearTexto (mensagem livre também é filtrada)', () => {
 
 describe('registrarAcesso (anônimo não enche o log)', () => {
   it('401/404 anônimo: só 1 a cada 100', () => {
-    const registrados = Array.from({ length: 300 }, (_, i) => registrarAcesso(401, false, i + 1)).filter(Boolean)
+    const registrados = Array.from({ length: 300 }, (_, i) =>
+      registrarAcesso(401, false, i + 1),
+    ).filter(Boolean)
     expect(registrados).toHaveLength(3)
     expect(registrarAcesso(404, false, 1)).toBe(true)
     expect(registrarAcesso(404, false, 2)).toBe(false)

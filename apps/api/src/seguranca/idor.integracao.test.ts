@@ -39,7 +39,10 @@ const a: Record<string, string> = {} // ids dos registros de A (controle positiv
 async function chamar(metodo: string, caminho: string, corpo?: unknown) {
   const r = await fetch(`${API}${caminho}`, {
     method: metodo,
-    headers: { authorization: `Bearer ${tokenA}`, ...(corpo ? { 'content-type': 'application/json' } : {}) },
+    headers: {
+      authorization: `Bearer ${tokenA}`,
+      ...(corpo ? { 'content-type': 'application/json' } : {}),
+    },
     body: corpo ? JSON.stringify(corpo) : undefined,
   })
   const texto = await r.text()
@@ -48,7 +51,10 @@ async function chamar(metodo: string, caminho: string, corpo?: unknown) {
 
 /** O pedido sobre o registro de B foi recusado e não devolveu nada de B. */
 function recusado(resposta: { status: number; texto: string }, rotulo: string) {
-  expect(resposta.status, `${rotulo}: respondeu ${resposta.status} ${resposta.texto.slice(0, 200)}`).toBeGreaterThanOrEqual(400)
+  expect(
+    resposta.status,
+    `${rotulo}: respondeu ${resposta.status} ${resposta.texto.slice(0, 200)}`,
+  ).toBeGreaterThanOrEqual(400)
   expect(resposta.texto, `${rotulo}: vazou dado de B`).not.toContain(`${MARCA}-B`)
 }
 
@@ -70,20 +76,73 @@ describe.skipIf(!ATIVA)('IDOR entre organizações (S-25b)', () => {
   beforeAll(async () => {
     prisma = new PrismaClient()
     const hash = await hashPassword(SENHA)
-    for (const [org, email, lado, ids] of [[ORG_A, EMAIL_A, 'A', a], [ORG_B, EMAIL_B, 'B', b]] as const) {
-      await prisma.organization.create({ data: { id: org, externalId: org, name: `${MARCA}-${lado}`, slug: org } })
+    for (const [org, email, lado, ids] of [
+      [ORG_A, EMAIL_A, 'A', a],
+      [ORG_B, EMAIL_B, 'B', b],
+    ] as const) {
+      await prisma.organization.create({
+        data: { id: org, externalId: org, name: `${MARCA}-${lado}`, slug: org },
+      })
       const u = await prisma.user.create({
-        data: { organizationId: org, email, name: `${MARCA}-${lado} admin`, role: 'admin', passwordHash: hash, mustChangePassword: false },
+        data: {
+          organizationId: org,
+          email,
+          name: `${MARCA}-${lado} admin`,
+          role: 'admin',
+          passwordHash: hash,
+          mustChangePassword: false,
+        },
       })
       ids.usuario = u.id
-      ids.parceiro = (await prisma.partner.create({ data: { organizationId: org, categoria: 'FORNECEDOR', razaoSocial: `${MARCA}-${lado} parceiro` } })).id
-      ids.contrato = (await prisma.contract.create({ data: { organizationId: org, numero: `${MARCA}-${lado}-1`, titulo: `${MARCA}-${lado} contrato`, tipo: 'SERVICO' } })).id
-      ids.empresa = (await prisma.groupCompany.create({ data: { organizationId: org, razaoSocial: `${MARCA}-${lado} empresa` } })).id
-      ids.unidade = (await prisma.orgUnit.create({ data: { organizationId: org, groupCompanyId: ids.empresa, nome: `${MARCA}-${lado} unidade` } })).id
-      ids.papel = (await prisma.workflowRole.create({ data: { organizationId: org, name: `${MARCA}-${lado} papel` } })).id
-      ids.aviso = (await prisma.notification.create({
-        data: { organizationId: org, tipo: 'VIGENCIA', titulo: `${MARCA}-${lado} aviso`, mensagem: `${MARCA}-${lado}`, dedupKey: `${MARCA}-${sufixo}` },
-      })).id
+      ids.parceiro = (
+        await prisma.partner.create({
+          data: {
+            organizationId: org,
+            categoria: 'FORNECEDOR',
+            razaoSocial: `${MARCA}-${lado} parceiro`,
+          },
+        })
+      ).id
+      ids.contrato = (
+        await prisma.contract.create({
+          data: {
+            organizationId: org,
+            numero: `${MARCA}-${lado}-1`,
+            titulo: `${MARCA}-${lado} contrato`,
+            tipo: 'SERVICO',
+          },
+        })
+      ).id
+      ids.empresa = (
+        await prisma.groupCompany.create({
+          data: { organizationId: org, razaoSocial: `${MARCA}-${lado} empresa` },
+        })
+      ).id
+      ids.unidade = (
+        await prisma.orgUnit.create({
+          data: {
+            organizationId: org,
+            groupCompanyId: ids.empresa,
+            nome: `${MARCA}-${lado} unidade`,
+          },
+        })
+      ).id
+      ids.papel = (
+        await prisma.workflowRole.create({
+          data: { organizationId: org, name: `${MARCA}-${lado} papel` },
+        })
+      ).id
+      ids.aviso = (
+        await prisma.notification.create({
+          data: {
+            organizationId: org,
+            tipo: 'VIGENCIA',
+            titulo: `${MARCA}-${lado} aviso`,
+            mensagem: `${MARCA}-${lado}`,
+            dedupKey: `${MARCA}-${sufixo}`,
+          },
+        })
+      ).id
     }
     const r = await fetch(`${API}/auth/login`, {
       method: 'POST',
@@ -114,7 +173,12 @@ describe.skipIf(!ATIVA)('IDOR entre organizações (S-25b)', () => {
   })
 
   it('controle: o admin de A lê os próprios registros (os pedidos estão bem montados)', async () => {
-    for (const caminho of [`/partners/${a.parceiro}`, `/contracts/${a.contrato}`, `/group-companies/${a.empresa}`, `/org-units/${a.unidade}`]) {
+    for (const caminho of [
+      `/partners/${a.parceiro}`,
+      `/contracts/${a.contrato}`,
+      `/group-companies/${a.empresa}`,
+      `/org-units/${a.unidade}`,
+    ]) {
       const r = await chamar('GET', caminho)
       expect(r.status, caminho).toBe(200)
       expect(r.texto).toContain(`${MARCA}-A`)
@@ -123,19 +187,33 @@ describe.skipIf(!ATIVA)('IDOR entre organizações (S-25b)', () => {
 
   it('ler registro de B pelo id → recusado, sem dado de B', async () => {
     for (const caminho of [
-      `/partners/${b.parceiro}`, `/partners/${b.parceiro}/audit`,
-      `/contracts/${b.contrato}`, `/contracts/${b.contrato}/audit`,
-      `/group-companies/${b.empresa}`, `/org-units/${b.unidade}`, `/org-units/${b.unidade}/move-targets`,
+      `/partners/${b.parceiro}`,
+      `/partners/${b.parceiro}/audit`,
+      `/contracts/${b.contrato}`,
+      `/contracts/${b.contrato}/audit`,
+      `/group-companies/${b.empresa}`,
+      `/org-units/${b.unidade}`,
+      `/org-units/${b.unidade}/move-targets`,
     ]) {
       const r = await chamar('GET', caminho)
       // auditoria de id inexistente pode responder lista vazia: o que não pode é trazer B
-      if (caminho.endsWith('/audit') && r.status === 200) expect(r.texto, caminho).not.toContain(`${MARCA}-B`)
+      if (caminho.endsWith('/audit') && r.status === 200)
+        expect(r.texto, caminho).not.toContain(`${MARCA}-B`)
       else recusado(r, `GET ${caminho}`)
     }
   })
 
   it('listas de A não trazem nada de B', async () => {
-    for (const caminho of ['/partners', '/contracts', '/group-companies', '/org-units', '/workflow-roles', '/users', '/users/selectable', '/notifications']) {
+    for (const caminho of [
+      '/partners',
+      '/contracts',
+      '/group-companies',
+      '/org-units',
+      '/workflow-roles',
+      '/users',
+      '/users/selectable',
+      '/notifications',
+    ]) {
       const r = await chamar('GET', caminho)
       expect(r.status, caminho).toBe(200)
       expect(r.texto, caminho).not.toContain(`${MARCA}-B`)
@@ -152,7 +230,8 @@ describe.skipIf(!ATIVA)('IDOR entre organizações (S-25b)', () => {
       ['PATCH', `/users/${b.usuario}`, { name: 'invadido', role: 'user' }],
       ['PATCH', `/users/${b.usuario}/password`, { password: 'Invadido-forte-2026' }],
     ]
-    for (const [metodo, caminho, corpo] of tentativas) recusado(await chamar(metodo, caminho, corpo), `${metodo} ${caminho}`)
+    for (const [metodo, caminho, corpo] of tentativas)
+      recusado(await chamar(metodo, caminho, corpo), `${metodo} ${caminho}`)
   })
 
   it('marcar aviso de B como lido não grava nada', async () => {
@@ -163,8 +242,11 @@ describe.skipIf(!ATIVA)('IDOR entre organizações (S-25b)', () => {
 
   it('apagar registro de B pelo id → recusado', async () => {
     for (const caminho of [
-      `/partners/${b.parceiro}`, `/contracts/${b.contrato}`, `/org-units/${b.unidade}`,
-      `/group-companies/${b.empresa}`, `/workflow-roles/${b.papel}`,
+      `/partners/${b.parceiro}`,
+      `/contracts/${b.contrato}`,
+      `/org-units/${b.unidade}`,
+      `/group-companies/${b.empresa}`,
+      `/workflow-roles/${b.papel}`,
     ]) {
       recusado(await chamar('DELETE', caminho), `DELETE ${caminho}`)
     }

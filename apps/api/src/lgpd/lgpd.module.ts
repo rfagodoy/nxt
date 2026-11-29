@@ -13,7 +13,15 @@ import { TitularService } from './titular.service'
 @Global()
 @Module({
   controllers: [LgpdController],
-  providers: [PermissaoDadosPessoaisService, RegistroLgpdService, LgpdUsuariosService, RetencaoService, RetencaoAgendadorService, TitularService, PrismaService],
+  providers: [
+    PermissaoDadosPessoaisService,
+    RegistroLgpdService,
+    LgpdUsuariosService,
+    RetencaoService,
+    RetencaoAgendadorService,
+    TitularService,
+    PrismaService,
+  ],
   exports: [PermissaoDadosPessoaisService, RegistroLgpdService],
 })
 export class LgpdModule {}

@@ -33,7 +33,8 @@ const OLE: Record<string, string> = {
 const TEXTO: Record<string, string> = { txt: 'text/plain', csv: 'text/csv' }
 
 /** Tipos aceitos, para a frase de recusa e para a lista do download. */
-export const TIPOS_ACEITOS = 'PDF, imagem (PNG, JPEG, GIF, WEBP), documento do Office, TXT, CSV ou ZIP'
+export const TIPOS_ACEITOS =
+  'PDF, imagem (PNG, JPEG, GIF, WEBP), documento do Office, TXT, CSV ou ZIP'
 
 const comeca = (b: Buffer, assinatura: number[], desde = 0) =>
   b.length >= desde + assinatura.length && assinatura.every((x, i) => b[desde + i] === x)
@@ -48,8 +49,15 @@ function extensao(nome: string): string {
 /** Texto que começa por marcação (depois de BOM e espaços) é HTML/SVG/XML disfarçado. */
 function pareceMarcacao(b: Buffer): boolean {
   let inicio = comeca(b, [0xef, 0xbb, 0xbf]) ? 3 : 0
-  while (inicio < b.length && (b[inicio] === 0x20 || b[inicio] === 0x09 || b[inicio] === 0x0a || b[inicio] === 0x0d)) inicio++
-  const cabeca = b.subarray(inicio, inicio + 64).toString('latin1').toLowerCase()
+  while (
+    inicio < b.length &&
+    (b[inicio] === 0x20 || b[inicio] === 0x09 || b[inicio] === 0x0a || b[inicio] === 0x0d)
+  )
+    inicio++
+  const cabeca = b
+    .subarray(inicio, inicio + 64)
+    .toString('latin1')
+    .toLowerCase()
   return /^<(\?xml|svg|!doctype|html|script|head|body|iframe|object|embed|\?php|%)/.test(cabeca)
 }
 

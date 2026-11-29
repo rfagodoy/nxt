@@ -19,7 +19,13 @@ import {
 describe('chaveDeTitulo', () => {
   it('casa títulos que o usuário digitaria de formas diferentes', () => {
     const esperado = chaveDeTitulo('Razão social')
-    for (const t of ['razao social', 'RAZÃO SOCIAL', ' Razão  Social ', 'razão_social', 'Razao-Social']) {
+    for (const t of [
+      'razao social',
+      'RAZÃO SOCIAL',
+      ' Razão  Social ',
+      'razão_social',
+      'Razao-Social',
+    ]) {
       expect(chaveDeTitulo(t), t).toBe(esperado)
     }
   })
@@ -43,12 +49,12 @@ describe('dataISO', () => {
   it('distingue "não informado" de "informado errado"', () => {
     expect(dataISO('')).toBeUndefined()
     expect(dataISO(null)).toBeUndefined()
-    expect(dataISO('31/02/2024')).toBeNull()   // fevereiro não tem 31
+    expect(dataISO('31/02/2024')).toBeNull() // fevereiro não tem 31
     expect(dataISO('ontem')).toBeNull()
   })
 
   it('valida o último dia do mês', () => {
-    expect(dataISO('29/02/2024')).toBe('2024-02-29')  // bissexto
+    expect(dataISO('29/02/2024')).toBe('2024-02-29') // bissexto
     expect(dataISO('29/02/2023')).toBeNull()
   })
 })
@@ -122,13 +128,19 @@ describe('avaliarParceiro', () => {
   })
 
   it('cobra CNPJ de PJ_BR e acusa dígito errado', () => {
-    expect(avaliarParceiro({ ...ok, documento: '' }, 2).problemas[0].mensagem).toMatch(/CNPJ é obrigatório/)
-    expect(avaliarParceiro({ ...ok, documento: '11.222.333/0001-99' }, 2).problemas[0].mensagem).toMatch(/inválido/)
+    expect(avaliarParceiro({ ...ok, documento: '' }, 2).problemas[0].mensagem).toMatch(
+      /CNPJ é obrigatório/,
+    )
+    expect(
+      avaliarParceiro({ ...ok, documento: '11.222.333/0001-99' }, 2).problemas[0].mensagem,
+    ).toMatch(/inválido/)
   })
 
   it('aceita variações de escrita da situação', () => {
     expect(avaliarParceiro({ ...ok, status: 'ativa' }, 2).dados?.status).toBe('ATIVO')
-    expect(avaliarParceiro({ ...ok, status: 'Em Cadastramento' }, 2).dados?.status).toBe('EM_CADASTRAMENTO')
+    expect(avaliarParceiro({ ...ok, status: 'Em Cadastramento' }, 2).dados?.status).toBe(
+      'EM_CADASTRAMENTO',
+    )
   })
 
   it('não exige documento de parceiro estrangeiro', () => {
@@ -147,8 +159,13 @@ describe('avaliarParceiro', () => {
 
 describe('avaliarContrato', () => {
   const ok = {
-    numero: 'CCT-2024-014', titulo: 'Manutenção', documentoParceiro: '11.222.333/0001-81',
-    situacao: 'VIGENTE', inicioVigencia: '01/01/2024', terminoVigencia: '31/12/2026', valorTotal: 'R$ 120.000,00',
+    numero: 'CCT-2024-014',
+    titulo: 'Manutenção',
+    documentoParceiro: '11.222.333/0001-81',
+    situacao: 'VIGENTE',
+    inicioVigencia: '01/01/2024',
+    terminoVigencia: '31/12/2026',
+    valorTotal: 'R$ 120.000,00',
   }
 
   it('aceita a linha completa', () => {
@@ -164,7 +181,10 @@ describe('avaliarContrato', () => {
   })
 
   it('recusa término anterior ao início', () => {
-    const r = avaliarContrato({ ...ok, inicioVigencia: '01/01/2025', terminoVigencia: '31/12/2024' }, 2)
+    const r = avaliarContrato(
+      { ...ok, inicioVigencia: '01/01/2025', terminoVigencia: '31/12/2024' },
+      2,
+    )
     expect(r.problemas[0].mensagem).toMatch(/anterior ao início/)
   })
 

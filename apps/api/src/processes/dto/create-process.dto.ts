@@ -21,7 +21,12 @@ export class CreateProcessDto {
   formSchema: Record<string, unknown>
 
   /** Obrigatório: todo workflow tem tipo (PO, 07/11/2026). */
-  @ApiProperty({ enum: TIPOS_DE_WORKFLOW, description: 'CONTRATO | ADITIVO | DISTRATO (encerramento)' })
-  @IsIn(TIPOS_DE_WORKFLOW, { message: 'Informe o tipo do workflow: contrato, aditivo ou encerramento.' })
+  @ApiProperty({
+    enum: TIPOS_DE_WORKFLOW,
+    description: 'CONTRATO | ADITIVO | DISTRATO (encerramento)',
+  })
+  @IsIn(TIPOS_DE_WORKFLOW, {
+    message: 'Informe o tipo do workflow: contrato, aditivo ou encerramento.',
+  })
   kind: string
 }

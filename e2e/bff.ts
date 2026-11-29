@@ -3,7 +3,12 @@ import { URL_BASE } from './ambiente'
 
 /* Chamada ao BFF com a sessão do navegador (cookies httpOnly), para preparar dados que
    não são o assunto do spec. O BFF exige Origin igual ao Host nas mutações (CSRF). */
-export async function bff<T = unknown>(page: Page, metodo: 'GET' | 'POST' | 'PATCH' | 'DELETE', caminho: string, corpo?: unknown): Promise<T> {
+export async function bff<T = unknown>(
+  page: Page,
+  metodo: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+  caminho: string,
+  corpo?: unknown,
+): Promise<T> {
   const origem = new URL(URL_BASE).origin
   const r = await page.request.fetch(`${origem}/bff/api${caminho}`, {
     method: metodo,

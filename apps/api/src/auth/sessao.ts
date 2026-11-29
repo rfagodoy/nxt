@@ -10,7 +10,8 @@ export interface EstadoDaSessao {
   trocarSenha: boolean
 }
 
-export type MotivoDeRecusa = 'usuario-inexistente' | 'inativo' | 'versao' | 'papel' | 'organizacao' | 'teto'
+export type MotivoDeRecusa =
+  'usuario-inexistente' | 'inativo' | 'versao' | 'papel' | 'organizacao' | 'teto'
 
 /** Claims do access token que a conferência usa. */
 export interface ClaimsDaSessao {
@@ -45,7 +46,10 @@ export function motivoDeRecusa(
   if (claims.sv !== estado.versao) return 'versao'
   if (claims.role !== estado.papel) return 'papel'
   if (claims.org_id !== estado.organizationId) return 'organizacao'
-  if (typeof claims.auth_time === 'number' && passouDoTeto(new Date(claims.auth_time * 1000), agora, tetoEmHoras)) {
+  if (
+    typeof claims.auth_time === 'number' &&
+    passouDoTeto(new Date(claims.auth_time * 1000), agora, tetoEmHoras)
+  ) {
     return 'teto'
   }
   return null

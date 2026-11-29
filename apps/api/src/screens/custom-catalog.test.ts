@@ -2,8 +2,14 @@ import { describe, it, expect } from 'vitest'
 import { chaveDoCampo, chaveDaSecao, catalogoCanonico } from './custom-catalog'
 
 const d = (iso: string) => new Date(iso)
-const linha = (o: Partial<{ id: string; fieldKey: string | null; source: string; updatedAt: Date }> = {}) => ({
-  id: 'x', fieldKey: null as string | null, source: 'CUSTOM', updatedAt: d('2026-01-01'), ...o,
+const linha = (
+  o: Partial<{ id: string; fieldKey: string | null; source: string; updatedAt: Date }> = {},
+) => ({
+  id: 'x',
+  fieldKey: null as string | null,
+  source: 'CUSTOM',
+  updatedAt: d('2026-01-01'),
+  ...o,
 })
 
 describe('chaveDoCampo', () => {
@@ -17,7 +23,7 @@ describe('chaveDoCampo', () => {
   })
 
   it('linha antiga e espelho da MESMA origem respondem pela mesma chave', () => {
-    const origem  = { id: 'fld_1', fieldKey: 'fld_1' }
+    const origem = { id: 'fld_1', fieldKey: 'fld_1' }
     const espelho = { id: 'linha_9', fieldKey: 'fld_1' }
     expect(chaveDoCampo(origem)).toBe(chaveDoCampo(espelho))
   })
@@ -25,7 +31,7 @@ describe('chaveDoCampo', () => {
 
 describe('catalogoCanonico', () => {
   it('elege a linha de ORIGEM (id === chave), mesmo se outra foi alterada depois', () => {
-    const origem  = linha({ id: 'fld_1', fieldKey: 'fld_1', updatedAt: d('2026-01-01') })
+    const origem = linha({ id: 'fld_1', fieldKey: 'fld_1', updatedAt: d('2026-01-01') })
     const espelho = linha({ id: 'linha_9', fieldKey: 'fld_1', updatedAt: d('2026-06-01') })
     expect(catalogoCanonico([espelho, origem]).get('fld_1')).toBe(origem)
     expect(catalogoCanonico([origem, espelho]).get('fld_1')).toBe(origem)
@@ -57,7 +63,7 @@ describe('catalogoCanonico', () => {
 describe('chaveDaSecao', () => {
   it('seção nativa responde pela nativeKey — a mesma em todas as telas do tipo', () => {
     const naTelaA = { id: 'nsec_contrato_dados_gerais', nativeKey: 'dados_gerais' }
-    const naTelaB = { id: 'cm_outra_linha',             nativeKey: 'dados_gerais' }
+    const naTelaB = { id: 'cm_outra_linha', nativeKey: 'dados_gerais' }
     expect(chaveDaSecao(naTelaA)).toBe('dados_gerais')
     expect(chaveDaSecao(naTelaA)).toBe(chaveDaSecao(naTelaB))
   })
@@ -70,7 +76,7 @@ describe('chaveDaSecao', () => {
   it('seção ESPELHADA responde pela chave gravada, não pelo id da linha', () => {
     // A espelhada nasce com id novo e a chave da origem. Derivar do id fazia a chave
     // trocar a cada save e a propagação criar uma SEGUNDA seção de mesmo nome.
-    const origem  = { id: 'ss_1788', sectionKey: 'ss_1788' }
+    const origem = { id: 'ss_1788', sectionKey: 'ss_1788' }
     const espelho = { id: 'cm_linha_nova', sectionKey: 'ss_1788' }
     expect(chaveDaSecao(espelho)).toBe('ss_1788')
     expect(chaveDaSecao(espelho)).toBe(chaveDaSecao(origem))

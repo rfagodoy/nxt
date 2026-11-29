@@ -16,7 +16,11 @@ function arquivos(dir: string): string[] {
 }
 
 const fontes = [...arquivos(join(RAIZ_WEB, 'src')), join(RAIZ_WEB, 'next.config.ts')]
-const lidas = new Set(fontes.flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/process\.env\.([A-Z][A-Z0-9_]*)/g)].map((m) => m[1])))
+const lidas = new Set(
+  fontes.flatMap((f) =>
+    [...readFileSync(f, 'utf8').matchAll(/process\.env\.([A-Z][A-Z0-9_]*)/g)].map((m) => m[1]),
+  ),
+)
 const modelo = readFileSync(join(RAIZ_WEB, '.env.example'), 'utf8')
 const noModelo = new Set([...modelo.matchAll(/^#?\s*([A-Z][A-Z0-9_]*)=/gm)].map((m) => m[1]))
 

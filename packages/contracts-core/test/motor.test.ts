@@ -12,26 +12,54 @@ import { avancarContrato, renovarUmPeriodoComReajuste } from '../src/motor'
 
 /** Opções mínimas do motor para os testes: série constante, ids estáveis, prazo 12 meses. */
 const opts = (today: string) => ({
-  serie: () => serie, today, campo: 'pagamentos' as const, prazo: { anos: 0, meses: 12, dias: 0 },
-  makeReajusteId: (n: number) => `rr${n}`, makeRenovacaoId: (n: number) => `n${n}`, makeParcelaId: (n: number, i: number) => `l${n}_${i}`,
+  serie: () => serie,
+  today,
+  campo: 'pagamentos' as const,
+  prazo: { anos: 0, meses: 12, dias: 0 },
+  makeReajusteId: (n: number) => `rr${n}`,
+  makeRenovacaoId: (n: number) => `n${n}`,
+  makeParcelaId: (n: number, i: number) => `l${n}_${i}`,
 })
 
 const HOJE = '2026-07-09'
 /* 1% ao mês, todo mês, de 2018 a 2027 → acumulado anual = 12,68% */
 const serie: Record<string, number> = {}
-for (let ano = 2018; ano <= 2027; ano++) for (let m = 1; m <= 12; m++) serie[`${ano}-${String(m).padStart(2, '0')}`] = 1
+for (let ano = 2018; ano <= 2027; ano++)
+  for (let m = 1; m <= 12; m++) serie[`${ano}-${String(m).padStart(2, '0')}`] = 1
 
-const contratoBase = () => ({
-  natureza: 'DESPESA',
-  terminoVigencia: '2020-04-26',
-  valorTotal: 60000, valorParcela: 5000, qtdParcelas: 12,
-  aditivos: [], renovacoes: [], reajustesRealizados: [], recebimentos: [],
-  reajustes: [{ id: 'r1', indice: 'ipca', data: '2020-04-01', periodicidade: 'Anual', aplicacao: 'AUTOMATICA', base: 'parcela' }],
-  pagamentos: Array.from({ length: 12 }, (_, i) => {
-    const d = new Date(Date.UTC(2019, 4 + i, 27))
-    return { id: `p${i + 1}`, status: 'previsto', vencimento: d.toISOString().slice(0, 10), data: '', valor: 5000, forma: '' }
-  }),
-} as any)
+const contratoBase = () =>
+  ({
+    natureza: 'DESPESA',
+    terminoVigencia: '2020-04-26',
+    valorTotal: 60000,
+    valorParcela: 5000,
+    qtdParcelas: 12,
+    aditivos: [],
+    renovacoes: [],
+    reajustesRealizados: [],
+    recebimentos: [],
+    reajustes: [
+      {
+        id: 'r1',
+        indice: 'ipca',
+        data: '2020-04-01',
+        periodicidade: 'Anual',
+        aplicacao: 'AUTOMATICA',
+        base: 'parcela',
+      },
+    ],
+    pagamentos: Array.from({ length: 12 }, (_, i) => {
+      const d = new Date(Date.UTC(2019, 4 + i, 27))
+      return {
+        id: `p${i + 1}`,
+        status: 'previsto',
+        vencimento: d.toISOString().slice(0, 10),
+        data: '',
+        valor: 5000,
+        forma: '',
+      }
+    }),
+  }) as any
 
 /** Avança o contrato pelo motor único do core. Devolve a contagem no formato antigo
  *  do helper (aplicados/renovados) para manter as asserções legíveis. */
@@ -64,7 +92,8 @@ describe('motor: reajuste e renovação intercalados', () => {
     const esperado = [5000]
     for (let i = 0; i < 7; i++) esperado.push(round2(esperado[i] * 1.1268))
 
-    const valorEm = (mes: string) => lancPrevisto(c.pagamentos.find((l: any) => l.vencimento.startsWith(mes))!)
+    const valorEm = (mes: string) =>
+      lancPrevisto(c.pagamentos.find((l: any) => l.vencimento.startsWith(mes))!)
     expect(valorEm('2019-05')).toBe(esperado[0]) // antes do 1º reajuste
     expect(valorEm('2020-03')).toBe(esperado[0])
     expect(valorEm('2020-04')).toBe(esperado[1]) // reajuste de abr/2020
@@ -123,7 +152,7 @@ describe('renovação manual: aplica o reajuste vencido antes de gerar o períod
 
     /* as 12 parcelas do novo período nascem no preço JÁ reajustado */
     expect(res.lancamentos).toHaveLength(12)
-    expect(res.lancamentos.every(l => lancPrevisto(l) === esperada)).toBe(true)
+    expect(res.lancamentos.every((l) => lancPrevisto(l) === esperada)).toBe(true)
 
     expect(parcelaVigente(c)).toBe(esperada)
     expect(terminoVigente(c)).toBe('2021-04-26')
@@ -134,19 +163,19 @@ describe('renovação manual: aplica o reajuste vencido antes de gerar o períod
     const res = renovarUmPeriodoComReajuste(c, opts('2019-06-01'))! // antes de qualquer competência
     expect(res.reajustes).toHaveLength(0)
     expect(res.lancamentos).toHaveLength(12)
-    expect(res.lancamentos.every(l => lancPrevisto(l) === 5000)).toBe(true)
+    expect(res.lancamentos.every((l) => lancPrevisto(l) === 5000)).toBe(true)
     expect(parcelaVigente(c)).toBe(5000)
   })
 
   it('dois cliques seguidos reajustam cada período no seu ano — não os dois no mesmo preço', () => {
     const c = contratoBase()
-    renovarUmPeriodoComReajuste(c, opts('2020-05-01'))          // aplica 2020-04, renova → 2021-04-26
+    renovarUmPeriodoComReajuste(c, opts('2020-05-01')) // aplica 2020-04, renova → 2021-04-26
     const p1 = round2(5000 * 1.1268)
     const res2 = renovarUmPeriodoComReajuste(c, opts('2021-05-01'))! // aplica 2021-04, renova → 2022-04-26
     const p2 = round2(p1 * 1.1268)
     expect(res2.reajustes).toHaveLength(1)
     expect(Number(res2.reajustes[0].parcelaNova)).toBe(p2)
-    expect(res2.lancamentos.every(l => lancPrevisto(l) === p2)).toBe(true)
+    expect(res2.lancamentos.every((l) => lancPrevisto(l) === p2)).toBe(true)
     expect(terminoVigente(c)).toBe('2022-04-26')
     /* o valor vigente fecha com a soma do cronograma: 12×5000 + 12×p1 + 12×p2 */
     expect(valorVigente(c)).toBeCloseTo(somaLancamentos(c.pagamentos), 2)
@@ -157,6 +186,6 @@ describe('renovação manual: aplica o reajuste vencido antes de gerar o períod
     c.reajustes[0].aplicacao = 'MANUAL'
     const res = renovarUmPeriodoComReajuste(c, opts('2020-05-01'))!
     expect(res.reajustes).toHaveLength(0)
-    expect(res.lancamentos.every(l => lancPrevisto(l) === 5000)).toBe(true)
+    expect(res.lancamentos.every((l) => lancPrevisto(l) === 5000)).toBe(true)
   })
 })

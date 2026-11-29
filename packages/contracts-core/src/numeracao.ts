@@ -23,12 +23,22 @@ export interface NumberingCfg {
 
 /** Padrão: MANUAL (mantém o comportamento de antes até o usuário optar por automático). */
 export const DEFAULT_NUMBERING: NumberingCfg = {
-  modo: 'MANUAL', prefixo: 'CTR', separador: '-', incluirAno: true,
-  digitos: 4, sufixo: '', inicio: 1, proximo: 1,
+  modo: 'MANUAL',
+  prefixo: 'CTR',
+  separador: '-',
+  incluirAno: true,
+  digitos: 4,
+  sufixo: '',
+  inicio: 1,
+  proximo: 1,
 }
 
 /** Formata o número a partir de uma sequência e um ano. */
-export function formatNumero(cfg: Pick<NumberingCfg, 'prefixo' | 'separador' | 'incluirAno' | 'digitos' | 'sufixo'>, seq: number, year: number): string {
+export function formatNumero(
+  cfg: Pick<NumberingCfg, 'prefixo' | 'separador' | 'incluirAno' | 'digitos' | 'sufixo'>,
+  seq: number,
+  year: number,
+): string {
   const pad = String(Math.max(0, seq)).padStart(Math.max(0, cfg.digitos || 0), '0')
   const parts: string[] = []
   if (cfg.prefixo) parts.push(cfg.prefixo)

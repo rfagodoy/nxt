@@ -16,7 +16,9 @@ function arquivos(dir: string): string[] {
 }
 
 const lidas = new Set(
-  arquivos(join(RAIZ_API, 'src')).flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/process\.env\.([A-Z][A-Z0-9_]*)/g)].map((m) => m[1])),
+  arquivos(join(RAIZ_API, 'src')).flatMap((f) =>
+    [...readFileSync(f, 'utf8').matchAll(/process\.env\.([A-Z][A-Z0-9_]*)/g)].map((m) => m[1]),
+  ),
 )
 const modelo = readFileSync(join(RAIZ_API, '.env.example'), 'utf8')
 const noModelo = new Set([...modelo.matchAll(/^#?\s*([A-Z][A-Z0-9_]*)=/gm)].map((m) => m[1]))
@@ -28,7 +30,9 @@ describe('apps/api/.env.example (D-03)', () => {
   it('não traz usuário sa nem segredo de verdade', () => {
     expect(modelo).not.toMatch(/user=sa\b/i)
     // segredo no modelo: vazio ou um marcador óbvio ("troque…"), nunca um valor que funcione
-    for (const m of modelo.matchAll(/^(AUTH_JWT_SECRET|MAIL_ENCRYPTION_KEY|MAIL_PASS|R2_SECRET_ACCESS_KEY|RECEITAWS_TOKEN)=(.*)$/gm)) {
+    for (const m of modelo.matchAll(
+      /^(AUTH_JWT_SECRET|MAIL_ENCRYPTION_KEY|MAIL_PASS|R2_SECRET_ACCESS_KEY|RECEITAWS_TOKEN)=(.*)$/gm,
+    )) {
       expect(m[2].trim() === '' || /troque/i.test(m[2]), m[1]).toBe(true)
     }
     expect(modelo).toMatch(/password=SUA_SENHA/)

@@ -1,11 +1,21 @@
-import { Catch, Inject, Logger, Optional, type ArgumentsHost, type ExceptionFilter } from '@nestjs/common'
+import {
+  Catch,
+  Inject,
+  Logger,
+  Optional,
+  type ArgumentsHost,
+  type ExceptionFilter,
+} from '@nestjs/common'
 import type { Request, Response } from 'express'
 import { classificarErro } from './classificar-erro'
 import { requestIdAtual } from '../observability/structured-logger'
 import { rotaGenerica } from '../observability/log-format'
 
 /** Quem fez a requisição, lido do token já conferido pelo guard (ou nada, se anônimo). */
-export function autorDaRequisicao(req: Request): { usuarioId: string | null; organizationId: string | null } {
+export function autorDaRequisicao(req: Request): {
+  usuarioId: string | null
+  organizationId: string | null
+} {
   const u = (req as Request & { user?: { sub?: unknown; org_id?: unknown } }).user
   return {
     usuarioId: typeof u?.sub === 'string' ? u.sub : null,
@@ -45,7 +55,8 @@ export class FiltroGlobalDeErros implements ExceptionFilter {
     const req = http.getRequest<Request>()
     const res = http.getResponse<Response>()
     const { status, corpo, inesperado } = classificarErro(erro)
-    const referencia = requestIdAtual() ?? (res.getHeader?.('x-request-id') as string | undefined) ?? ''
+    const referencia =
+      requestIdAtual() ?? (res.getHeader?.('x-request-id') as string | undefined) ?? ''
 
     if (inesperado) {
       const autor = autorDaRequisicao(req)

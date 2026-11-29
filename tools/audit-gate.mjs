@@ -31,7 +31,9 @@ async function auditoria() {
   for await (const p of process.stdin) partes.push(p)
   const txt = Buffer.concat(partes).toString('utf8').trim()
   if (!txt) {
-    console.error('Nada na entrada padrão. Use: npm audit --omit=dev --json | node tools/audit-gate.mjs')
+    console.error(
+      'Nada na entrada padrão. Use: npm audit --omit=dev --json | node tools/audit-gate.mjs',
+    )
     process.exit(2)
   }
   try {
@@ -42,7 +44,9 @@ async function auditoria() {
   }
 }
 
-const { aceitos = [] } = JSON.parse(readFileSync(join(RAIZ, 'security', 'audit-allowlist.json'), 'utf8'))
+const { aceitos = [] } = JSON.parse(
+  readFileSync(join(RAIZ, 'security', 'audit-allowlist.json'), 'utf8'),
+)
 const permitidos = new Map(aceitos.map((a) => [a.modulo, a]))
 const hoje = new Date().toISOString().slice(0, 10)
 
@@ -53,11 +57,15 @@ const tolerados = relevantes.filter((v) => permitidos.has(v.name))
 const vencidos = tolerados.filter((v) => (permitidos.get(v.name).revisar_em ?? '9999-12-31') < hoje)
 
 console.log(`Auditoria de produção — corte: ${nivel}`)
-console.log(`  ${relevantes.length} advisory(ies) no nível · ${tolerados.length} aceito(s) na allowlist · ${barrados.length} sem justificativa`)
+console.log(
+  `  ${relevantes.length} advisory(ies) no nível · ${tolerados.length} aceito(s) na allowlist · ${barrados.length} sem justificativa`,
+)
 
 for (const v of tolerados) {
   const a = permitidos.get(v.name)
-  console.log(`  · ${v.name} (${v.severity}) — aceito até ${a.revisar_em}: ${a.porque_aceito?.[0] ?? ''}`)
+  console.log(
+    `  · ${v.name} (${v.severity}) — aceito até ${a.revisar_em}: ${a.porque_aceito?.[0] ?? ''}`,
+  )
 }
 
 /* Prazo vencido não reprova o build — reprovaria a entrega por causa do calendário, o
@@ -65,13 +73,17 @@ for (const v of tolerados) {
 if (vencidos.length > 0) {
   console.log('')
   for (const v of vencidos) {
-    console.log(`::warning::Allowlist vencida para ${v.name} (revisar_em ${permitidos.get(v.name).revisar_em}). Reavalie ou renove a justificativa.`)
+    console.log(
+      `::warning::Allowlist vencida para ${v.name} (revisar_em ${permitidos.get(v.name).revisar_em}). Reavalie ou renove a justificativa.`,
+    )
   }
 }
 
 if (barrados.length > 0) {
   console.log('')
-  console.error(`REPROVADO: ${barrados.length} advisory(ies) ${nivel}+ em produção sem justificativa:`)
+  console.error(
+    `REPROVADO: ${barrados.length} advisory(ies) ${nivel}+ em produção sem justificativa:`,
+  )
   for (const v of barrados) {
     const via = (v.effects ?? []).join(', ')
     console.error(`  ✗ ${v.name} (${v.severity})${via ? ` — afeta ${via}` : ''}`)

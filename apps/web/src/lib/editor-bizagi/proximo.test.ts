@@ -20,10 +20,20 @@ describe('PROXIMOS', () => {
 
 describe('caixaReal', () => {
   it('usa o tamanho gravado da tarefa e o padrão do resto', () => {
-    expect(caixaReal({ id: 'a', type: 'userTask' }, { x: 10, y: 20 }, { a: { largura: 256, altura: 112 } }))
-      .toEqual({ id: 'a', x: 10, y: 20, largura: 256, altura: 112 })
-    expect(caixaReal({ id: 'g', type: 'exclusiveGateway' }, { x: 0, y: 0 }, { g: { largura: 300, altura: 300 } }))
-      .toEqual({ id: 'g', x: 0, y: 0, largura: 56, altura: 56 })
+    expect(
+      caixaReal(
+        { id: 'a', type: 'userTask' },
+        { x: 10, y: 20 },
+        { a: { largura: 256, altura: 112 } },
+      ),
+    ).toEqual({ id: 'a', x: 10, y: 20, largura: 256, altura: 112 })
+    expect(
+      caixaReal(
+        { id: 'g', type: 'exclusiveGateway' },
+        { x: 0, y: 0 },
+        { g: { largura: 300, altura: 300 } },
+      ),
+    ).toEqual({ id: 'g', x: 0, y: 0, largura: 56, altura: 56 })
   })
 })
 
@@ -37,14 +47,31 @@ describe('lugarDoProximo', () => {
   })
 
   it('a base redimensionada empurra a forma nova', () => {
-    const p = lugarDoProximo('a', { tipo: 'end' }, nos, { a: { x: 0, y: 0 } }, { a: { largura: 320, altura: 96 } })
+    const p = lugarDoProximo(
+      'a',
+      { tipo: 'end' },
+      nos,
+      { a: { x: 0, y: 0 } },
+      { a: { largura: 320, altura: 96 } },
+    )
     expect(p).toEqual({ x: naGrade(320 + 4 * GRADE), y: naGrade(48 - 28) })
   })
 
   it('lugar ocupado: desce', () => {
-    const livre = lugarDoProximo('a', { tipo: 'exclusiveGateway' }, nos, { a: { x: 0, y: 160 } }, {})!
-    const p = lugarDoProximo('a', { tipo: 'exclusiveGateway' },
-      [...nos, { id: 'g', type: 'exclusiveGateway' }], { a: { x: 0, y: 160 }, g: livre }, {})
+    const livre = lugarDoProximo(
+      'a',
+      { tipo: 'exclusiveGateway' },
+      nos,
+      { a: { x: 0, y: 160 } },
+      {},
+    )!
+    const p = lugarDoProximo(
+      'a',
+      { tipo: 'exclusiveGateway' },
+      [...nos, { id: 'g', type: 'exclusiveGateway' }],
+      { a: { x: 0, y: 160 }, g: livre },
+      {},
+    )
     expect(p).toEqual({ x: livre.x, y: livre.y + 6 * GRADE })
   })
 

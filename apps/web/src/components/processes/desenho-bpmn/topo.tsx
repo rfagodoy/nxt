@@ -7,10 +7,27 @@
    gaveta do workflow (o "Editar"); as pendências, no "Antes de ativar" (checklist-de-ativacao).
    ⚠️ O nome continua sendo o que mais pede atenção: sem ele a API recusa salvar e ativar.
    Vazio, o campo mostra a ordem ("Dê um nome…") e fundo âmbar tracejado. */
-import { useEffect, useLayoutEffect, useRef, useState, type JSX, type ReactNode, type RefObject } from 'react'
 import {
-  AlignCenterHorizontal, AlignCenterVertical, AlignHorizontalDistributeCenter, AlignStartHorizontal, AlignStartVertical,
-  AlignVerticalDistributeCenter, Download, FileImage, FileText, History, Loader2,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type JSX,
+  type ReactNode,
+  type RefObject,
+} from 'react'
+import {
+  AlignCenterHorizontal,
+  AlignCenterVertical,
+  AlignHorizontalDistributeCenter,
+  AlignStartHorizontal,
+  AlignStartVertical,
+  AlignVerticalDistributeCenter,
+  Download,
+  FileImage,
+  FileText,
+  History,
+  Loader2,
   MoreHorizontal,
 } from 'lucide-react'
 import { FloatingMenu } from '@/components/ui/floating-menu'
@@ -32,7 +49,11 @@ export const NIVEL_MAXIMO_DO_TOPO = 7
 
 /** Nível de compactação do topo. Itens que ocupam o espaço que sobra levam `data-topo-espaco`
  *  (não contam na medida). Os demais não podem encolher (`shrink-0`) — senão a medida mente. */
-export function useNivelDoTopo(topo: RefObject<HTMLElement | null>, chave: string, congelado = false): number {
+export function useNivelDoTopo(
+  topo: RefObject<HTMLElement | null>,
+  chave: string,
+  congelado = false,
+): number {
   const [largura, setLargura] = useState(0)
   const [nivel, setNivel] = useState(0)
   const visto = useRef<string | null>(null)
@@ -54,16 +75,25 @@ export function useNivelDoTopo(topo: RefObject<HTMLElement | null>, chave: strin
     if (!el || congelado) return
     if (visto.current !== atual) {
       visto.current = atual
-      if (nivel !== 0) { setNivel(0); return }
+      if (nivel !== 0) {
+        setNivel(0)
+        return
+      }
     }
     if (nivel >= NIVEL_MAXIMO_DO_TOPO) return
     const estilo = getComputedStyle(el)
     const vao = parseFloat(estilo.columnGap) || 0
     const filhos = Array.from(el.children) as HTMLElement[]
     const visiveis = filhos.filter((f) => f.offsetWidth > 0 || f.hasAttribute('data-topo-espaco'))
-    const ocupado = visiveis.filter((f) => !f.hasAttribute('data-topo-espaco')).reduce((s, f) => s + f.offsetWidth, 0)
-      + vao * Math.max(0, visiveis.length - 1)
-    const disponivel = el.clientWidth - (parseFloat(estilo.paddingLeft) || 0) - (parseFloat(estilo.paddingRight) || 0)
+    const ocupado =
+      visiveis
+        .filter((f) => !f.hasAttribute('data-topo-espaco'))
+        .reduce((s, f) => s + f.offsetWidth, 0) +
+      vao * Math.max(0, visiveis.length - 1)
+    const disponivel =
+      el.clientWidth -
+      (parseFloat(estilo.paddingLeft) || 0) -
+      (parseFloat(estilo.paddingRight) || 0)
     if (ocupado > disponivel + 0.5) setNivel(nivel + 1)
   })
   return nivel
@@ -71,29 +101,57 @@ export function useNivelDoTopo(topo: RefObject<HTMLElement | null>, chave: strin
 
 /** Largura do campo do nome em caracteres, de 4 em 4: o topo só se remede quando ela muda
  *  (a chave de `useNivelDoTopo` usa o mesmo valor), não a cada letra digitada. */
-export const tamanhoDoNome = (nome: string) => Math.min(48, Math.max(18, Math.ceil((nome.length + 2) / 4) * 4))
+export const tamanhoDoNome = (nome: string) =>
+  Math.min(48, Math.max(18, Math.ceil((nome.length + 2) / 4) * 4))
 
 /** Nome do workflow, editável no próprio topo. A largura acompanha o texto (com teto). */
-export function NomeNoTopo({ nome, onNome, autoFocus, podeEncolher }: {
-  nome: string; onNome: (v: string) => void; autoFocus?: boolean
+export function NomeNoTopo({
+  nome,
+  onNome,
+  autoFocus,
+  podeEncolher,
+}: {
+  nome: string
+  onNome: (v: string) => void
+  autoFocus?: boolean
   /** Último recurso do topo: o nome encolhe até 200px, com reticências. Antes disso, não. */
   podeEncolher?: boolean
 }): JSX.Element {
   const vazio = !nome.trim()
   return (
     // eslint-disable-next-line jsx-a11y/no-autofocus -- workflow novo: dar o nome é a primeira coisa a fazer
-    <input value={nome} onChange={(e) => onNome(e.target.value)} autoFocus={autoFocus}
-      aria-label="Nome do workflow" placeholder="Dê um nome a este workflow" title={nome.trim() || undefined}
+    <input
+      value={nome}
+      onChange={(e) => onNome(e.target.value)}
+      autoFocus={autoFocus}
+      aria-label="Nome do workflow"
+      placeholder="Dê um nome a este workflow"
+      title={nome.trim() || undefined}
       size={tamanhoDoNome(nome)}
       /* o nome é o que mais importa no topo: nunca fica abaixo de 200px (os chips encolhem antes) */
-      className={cn('h-8 min-w-[200px] text-ellipsis rounded-md', podeEncolher ? 'shrink' : 'shrink-0', ' border bg-transparent px-2 text-[15px] font-extrabold tracking-tight outline-none transition-colors',
+      className={cn(
+        'h-8 min-w-[200px] text-ellipsis rounded-md',
+        podeEncolher ? 'shrink' : 'shrink-0',
+        ' border bg-transparent px-2 text-[15px] font-extrabold tracking-tight outline-none transition-colors',
         'placeholder:font-bold placeholder:text-muted-foreground/60 hover:bg-muted/50 focus:bg-muted/50 focus-visible:ring-2 focus-visible:ring-primary/40',
-        vazio ? 'border-dashed border-amber-400/70 bg-amber-500/5' : 'border-transparent')} />
+        vazio ? 'border-dashed border-amber-400/70 bg-amber-500/5' : 'border-transparent',
+      )}
+    />
   )
 }
 
 /** ⋯ do topo: Histórico e Exportar (JPG/PDF do desenho). */
-export function MenuMais({ onHistorico, onExportar, exportando, exportarDesabilitado, extras, botaoRef, aberto: abertoProp, onAberto, antesDeAlternar }: {
+export function MenuMais({
+  onHistorico,
+  onExportar,
+  exportando,
+  exportarDesabilitado,
+  extras,
+  botaoRef,
+  aberto: abertoProp,
+  onAberto,
+  antesDeAlternar,
+}: {
   /** ausente em workflow novo (ainda sem histórico) */
   onHistorico?: () => void
   onExportar: (f: FlowExportFormat) => void
@@ -115,43 +173,100 @@ export function MenuMais({ onHistorico, onExportar, exportando, exportarDesabili
   const aberto = abertoProp ?? abertoLocal
   const setAberto = (v: boolean | ((x: boolean) => boolean)) => {
     const novo = typeof v === 'function' ? v(aberto) : v
-    if (abertoProp !== undefined) onAberto?.(novo); else setAbertoLocal(novo)
+    if (abertoProp !== undefined) onAberto?.(novo)
+    else setAbertoLocal(novo)
   }
   // exportando: o menu some (a captura não pode pegar o balão)
-  useEffect(() => { if (exportando) setAberto(false) }, [exportando]) // eslint-disable-line react-hooks/exhaustive-deps -- só a mudança de `exportando` fecha
-  const item = 'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40'
-  const escolher = (fn: () => void) => () => { setAberto(false); fn() }
+  useEffect(() => {
+    if (exportando) setAberto(false)
+  }, [exportando]) // eslint-disable-line react-hooks/exhaustive-deps -- só a mudança de `exportando` fecha
+  const item =
+    'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40'
+  const escolher = (fn: () => void) => () => {
+    setAberto(false)
+    fn()
+  }
   return (
     <>
-      <button ref={botao} type="button" onClick={() => { if (antesDeAlternar?.()) return; setAberto((v) => !v) }} aria-haspopup="menu" aria-expanded={aberto}
-        aria-label="Mais ações" title="Mais ações: histórico, exportar"
-        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border bg-card text-muted-foreground shadow-sm transition-colors hover:bg-muted hover:text-foreground">
-        {exportando ? <Loader2 className="h-4 w-4 animate-spin" /> : <MoreHorizontal className="h-4 w-4" />}
+      <button
+        ref={botao}
+        type="button"
+        onClick={() => {
+          if (antesDeAlternar?.()) return
+          setAberto((v) => !v)
+        }}
+        aria-haspopup="menu"
+        aria-expanded={aberto}
+        aria-label="Mais ações"
+        title="Mais ações: histórico, exportar"
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border bg-card text-muted-foreground shadow-sm transition-colors hover:bg-muted hover:text-foreground"
+      >
+        {exportando ? (
+          <Loader2 className="h-4 w-4 animate-spin" />
+        ) : (
+          <MoreHorizontal className="h-4 w-4" />
+        )}
       </button>
       {aberto && (
-        <FloatingMenu anchor={botao} onClose={() => setAberto(false)} align="end" role="menu" aria-label="Mais ações"
-          className="w-56 rounded-xl border bg-card p-1 text-card-foreground shadow-xl">
+        <FloatingMenu
+          anchor={botao}
+          onClose={() => setAberto(false)}
+          align="end"
+          role="menu"
+          aria-label="Mais ações"
+          className="w-56 rounded-xl border bg-card p-1 text-card-foreground shadow-xl"
+        >
           {extras?.map((x, i) => (
-            <button key={x.rotulo} type="button" role="menuitem" className={item} disabled={x.disabled} onClick={escolher(x.onClick)}
-              {...(i === 0 ? { 'data-autofocus': true } : {})}>
-              {x.icone}{x.rotulo}
+            <button
+              key={x.rotulo}
+              type="button"
+              role="menuitem"
+              className={item}
+              disabled={x.disabled}
+              onClick={escolher(x.onClick)}
+              {...(i === 0 ? { 'data-autofocus': true } : {})}
+            >
+              {x.icone}
+              {x.rotulo}
             </button>
           ))}
           {!!extras?.length && <span aria-hidden className="mx-1 my-1 block h-px bg-border" />}
           {onHistorico && (
-            <button type="button" role="menuitem" className={item} onClick={escolher(onHistorico)} {...(extras?.length ? {} : { 'data-autofocus': true })}>
-              <History className="h-4 w-4 text-muted-foreground" />Histórico
+            <button
+              type="button"
+              role="menuitem"
+              className={item}
+              onClick={escolher(onHistorico)}
+              {...(extras?.length ? {} : { 'data-autofocus': true })}
+            >
+              <History className="h-4 w-4 text-muted-foreground" />
+              Histórico
             </button>
           )}
           <p className="flex items-center gap-1.5 px-2 pb-0.5 pt-1.5 text-[10.5px] font-semibold uppercase tracking-wide text-muted-foreground">
-            <Download className="h-3 w-3" />Exportar
+            <Download className="h-3 w-3" />
+            Exportar
           </p>
-          <button type="button" role="menuitem" className={item} disabled={exportarDesabilitado} onClick={escolher(() => onExportar('jpg'))}
-            {...(onHistorico || extras?.length ? {} : { 'data-autofocus': true })}>
-            <FileImage className="h-4 w-4 text-sky-600 dark:text-sky-400" />Imagem (JPG)
+          <button
+            type="button"
+            role="menuitem"
+            className={item}
+            disabled={exportarDesabilitado}
+            onClick={escolher(() => onExportar('jpg'))}
+            {...(onHistorico || extras?.length ? {} : { 'data-autofocus': true })}
+          >
+            <FileImage className="h-4 w-4 text-sky-600 dark:text-sky-400" />
+            Imagem (JPG)
           </button>
-          <button type="button" role="menuitem" className={item} disabled={exportarDesabilitado} onClick={escolher(() => onExportar('pdf'))}>
-            <FileText className="h-4 w-4 text-rose-600 dark:text-rose-400" />Documento (PDF)
+          <button
+            type="button"
+            role="menuitem"
+            className={item}
+            disabled={exportarDesabilitado}
+            onClick={escolher(() => onExportar('pdf'))}
+          >
+            <FileText className="h-4 w-4 text-rose-600 dark:text-rose-400" />
+            Documento (PDF)
           </button>
         </FloatingMenu>
       )}
@@ -159,21 +274,33 @@ export function MenuMais({ onHistorico, onExportar, exportando, exportarDesabili
   )
 }
 
-const BOTAO_DO_DESENHO = 'inline-flex h-7 items-center justify-center gap-1.5 rounded px-2 text-[12.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40'
+const BOTAO_DO_DESENHO =
+  'inline-flex h-7 items-center justify-center gap-1.5 rounded px-2 text-[12.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40'
 
-const ALINHAR: ReadonlyArray<{ modo: ModoAlinhar; rotulo: string; Icone: typeof AlignStartVertical }> = [
+const ALINHAR: ReadonlyArray<{
+  modo: ModoAlinhar
+  rotulo: string
+  Icone: typeof AlignStartVertical
+}> = [
   { modo: 'esquerda', rotulo: 'Alinhar pela esquerda', Icone: AlignStartVertical },
   { modo: 'centroX', rotulo: 'Centralizar na vertical', Icone: AlignCenterVertical },
   { modo: 'topo', rotulo: 'Alinhar pelo topo', Icone: AlignStartHorizontal },
   { modo: 'centroY', rotulo: 'Centralizar na horizontal', Icone: AlignCenterHorizontal },
-  { modo: 'distribuirX', rotulo: 'Distribuir na horizontal', Icone: AlignHorizontalDistributeCenter },
+  {
+    modo: 'distribuirX',
+    rotulo: 'Distribuir na horizontal',
+    Icone: AlignHorizontalDistributeCenter,
+  },
   { modo: 'distribuirY', rotulo: 'Distribuir na vertical', Icone: AlignVerticalDistributeCenter },
 ]
 
 /** Controles do desenho no topo: só os 6 botões de alinhar, quando há 2+ formas no laço.
  *  Orientação, grade e Organizar saíram do topo (PO, 07/11/2026): a orientação fica na gaveta
  *  da piscina principal; a grade fica sempre ligada; o Organizar foi removido. */
-export function ControlesDoDesenho({ selecionadas, onAlinhar }: {
+export function ControlesDoDesenho({
+  selecionadas,
+  onAlinhar,
+}: {
   /** Quantas formas estão selecionadas (o laço). */
   selecionadas: number
   onAlinhar: (m: ModoAlinhar) => void
@@ -181,10 +308,23 @@ export function ControlesDoDesenho({ selecionadas, onAlinhar }: {
   return (
     <>
       {selecionadas >= 2 && (
-        <div role="group" aria-label={`Alinhar ${selecionadas} formas`} className="flex shrink-0 items-center rounded-md border bg-card p-0.5 shadow-sm">
+        <div
+          role="group"
+          aria-label={`Alinhar ${selecionadas} formas`}
+          className="flex shrink-0 items-center rounded-md border bg-card p-0.5 shadow-sm"
+        >
           {ALINHAR.map(({ modo, rotulo, Icone }) => (
-            <button key={modo} type="button" onClick={() => onAlinhar(modo)} title={rotulo} aria-label={rotulo}
-              className={cn(BOTAO_DO_DESENHO, 'w-7 px-0 text-muted-foreground hover:bg-muted hover:text-foreground')}>
+            <button
+              key={modo}
+              type="button"
+              onClick={() => onAlinhar(modo)}
+              title={rotulo}
+              aria-label={rotulo}
+              className={cn(
+                BOTAO_DO_DESENHO,
+                'w-7 px-0 text-muted-foreground hover:bg-muted hover:text-foreground',
+              )}
+            >
               <Icone className="h-4 w-4" />
             </button>
           ))}

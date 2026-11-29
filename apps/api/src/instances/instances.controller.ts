@@ -24,7 +24,11 @@ export class InstancesController {
 
   @Post()
   @ApiOperation({ summary: 'Inicia uma nova instância de processo' })
-  start(@Body() dto: StartInstanceDto, @CurrentOrg() organizationId: string, @CurrentUser() actor: CurrentUserData) {
+  start(
+    @Body() dto: StartInstanceDto,
+    @CurrentOrg() organizationId: string,
+    @CurrentUser() actor: CurrentUserData,
+  ) {
     return this.instancesService.start(dto, organizationId, actor)
   }
 
@@ -52,8 +56,14 @@ export class InstancesController {
   @Get()
   @UseGuards(RolesGuard)
   @Roles('admin')
-  @ApiOperation({ summary: 'Lista instâncias da org para monitoramento (filtra por status) — admin' })
-  list(@CurrentOrg() organizationId: string, @Query('status') status?: string, @Query('id') id?: string) {
+  @ApiOperation({
+    summary: 'Lista instâncias da org para monitoramento (filtra por status) — admin',
+  })
+  list(
+    @CurrentOrg() organizationId: string,
+    @Query('status') status?: string,
+    @Query('id') id?: string,
+  ) {
     return this.instancesService.listInstances(organizationId, { status, id })
   }
 
@@ -109,13 +119,18 @@ export class InstancesController {
 
   // Rotas de DEVOLUÇÃO — ficam sob `tasks/`, antes da param `:id`, para não colidir.
   @Get('tasks/:taskId/restricao-de-partes')
-  @ApiOperation({ summary: 'Contrato novo na tarefa: entidades permitidas por parte (regra "Quem inicia")' })
+  @ApiOperation({
+    summary: 'Contrato novo na tarefa: entidades permitidas por parte (regra "Quem inicia")',
+  })
   restricaoDePartes(@Param('taskId') taskId: string, @CurrentOrg() organizationId: string) {
     return this.instancesService.restricaoDePartes(taskId, organizationId)
   }
 
   @Get('tasks/:taskId/return-targets')
-  @ApiOperation({ summary: 'Etapas anteriores para onde a tarefa pode ser devolvida (inclui bloqueadas, com motivo)' })
+  @ApiOperation({
+    summary:
+      'Etapas anteriores para onde a tarefa pode ser devolvida (inclui bloqueadas, com motivo)',
+  })
   returnTargets(
     @Param('taskId') taskId: string,
     @CurrentOrg() organizationId: string,
@@ -147,7 +162,10 @@ export class InstancesController {
   @Post('transfer')
   @UseGuards(RolesGuard)
   @Roles('admin')
-  @ApiOperation({ summary: 'Transfere todas as tarefas pendentes de um usuário para outro (motivo obrigatório) — admin' })
+  @ApiOperation({
+    summary:
+      'Transfere todas as tarefas pendentes de um usuário para outro (motivo obrigatório) — admin',
+  })
   transfer(
     @Body() dto: TransferTasksDto,
     @CurrentOrg() organizationId: string,
@@ -157,7 +175,9 @@ export class InstancesController {
   }
 
   @Get('tasks/:taskId/delegate-candidates')
-  @ApiOperation({ summary: 'Quem pode receber esta tarefa por delegação (usuários do papel previsto no workflow)' })
+  @ApiOperation({
+    summary: 'Quem pode receber esta tarefa por delegação (usuários do papel previsto no workflow)',
+  })
   delegateCandidates(
     @Param('taskId') taskId: string,
     @CurrentOrg() organizationId: string,
@@ -177,7 +197,9 @@ export class InstancesController {
   }
 
   @Patch('tasks/:taskId/assign')
-  @ApiOperation({ summary: 'Delega a tarefa a outro usuário (motivo obrigatório) — executor atual ou admin' })
+  @ApiOperation({
+    summary: 'Delega a tarefa a outro usuário (motivo obrigatório) — executor atual ou admin',
+  })
   assignTask(
     @Param('taskId') taskId: string,
     @Body() dto: AssignTaskDto,
@@ -196,7 +218,9 @@ export class InstancesController {
   // Sem RolesGuard de propósito: quem INICIOU o processo também pode cancelá-lo —
   // a regra fica no service, que conhece o dono da instância.
   @Patch(':id/cancel')
-  @ApiOperation({ summary: 'Cancela uma instância em execução ou com erro, com motivo — admin ou quem iniciou' })
+  @ApiOperation({
+    summary: 'Cancela uma instância em execução ou com erro, com motivo — admin ou quem iniciou',
+  })
   cancel(
     @Param('id') id: string,
     @Body() dto: CancelInstanceDto,
@@ -208,7 +232,10 @@ export class InstancesController {
 
   // Mesma regra do cancelamento (admin ou quem iniciou) — validada no service.
   @Patch(':id/uncancel')
-  @ApiOperation({ summary: 'Desfaz o cancelamento: o processo volta de onde parou, com motivo — admin ou quem iniciou' })
+  @ApiOperation({
+    summary:
+      'Desfaz o cancelamento: o processo volta de onde parou, com motivo — admin ou quem iniciou',
+  })
   uncancel(
     @Param('id') id: string,
     @Body() dto: CancelInstanceDto,
@@ -219,7 +246,9 @@ export class InstancesController {
   }
 
   @Get(':id/cancel-preview')
-  @ApiOperation({ summary: 'O que o cancelamento deste processo fará no domínio (contratos/parceiros afetados)' })
+  @ApiOperation({
+    summary: 'O que o cancelamento deste processo fará no domínio (contratos/parceiros afetados)',
+  })
   cancelPreview(@Param('id') id: string, @CurrentOrg() organizationId: string) {
     return this.instancesService.cancelPreview(id, organizationId)
   }
@@ -228,14 +257,21 @@ export class InstancesController {
   @UseGuards(RolesGuard)
   @Roles('admin')
   @ApiOperation({ summary: 'Reprocessa a etapa automática que falhou (instância em ERRO) — admin' })
-  retry(@Param('id') id: string, @CurrentOrg() organizationId: string, @CurrentUser() actor: CurrentUserData) {
+  retry(
+    @Param('id') id: string,
+    @CurrentOrg() organizationId: string,
+    @CurrentUser() actor: CurrentUserData,
+  ) {
     return this.instancesService.retry(id, organizationId, actor)
   }
 
   @Post('sweep-overdue')
   @UseGuards(RolesGuard)
   @Roles('admin')
-  @ApiOperation({ summary: 'Varre prazos das tarefas: avisa as que estão perto de vencer e escalona as vencidas (SLA) — admin' })
+  @ApiOperation({
+    summary:
+      'Varre prazos das tarefas: avisa as que estão perto de vencer e escalona as vencidas (SLA) — admin',
+  })
   async sweepOverdue(@CurrentOrg() organizationId: string) {
     const avisadas = await this.instancesService.sweepDueSoon(organizationId)
     const escalated = await this.instancesService.sweepOverdue(organizationId)

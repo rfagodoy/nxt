@@ -9,9 +9,9 @@ export function Providers({ children, nonce }: { children: React.ReactNode; nonc
   return (
     <SessionProvider>
       <DensidadeProvider>
-      <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false} nonce={nonce}>
-        <TemaProvider>{children}</TemaProvider>
-      </ThemeProvider>
+        <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false} nonce={nonce}>
+          <TemaProvider>{children}</TemaProvider>
+        </ThemeProvider>
       </DensidadeProvider>
     </SessionProvider>
   )

@@ -3,14 +3,42 @@ import type { GrafoGerado } from '@nxt/workflow-core'
 import type { DesenhoBpmn, DesenhoV2 } from '@nxt/types'
 import { nodeSize } from './flow-layout'
 import {
-  GRADE, RAIA_ALTURA_PADRAO, RAIA_ALTURA_MINIMA, RAIA_ALTURA_MAXIMA, desenhoInicial, organizar, completarPosicoes, raiaNaAltura, setaSobPonto, polilinhaDaSeta,
-  adicionarRaia, renomearRaia, redimensionarRaia, moverRaia, removerRaia, abrirEspaco, larguraDaInsercao, reordenarNoDesenho, pontoDoRotuloNaPolilinha,
-  formasDoItem, posicoesAoMover, podeLigar, ligar, religar, apagarSeta, apagarForma, soltarForma, atualizarSeta, religarSaida, pontasDaSeta,
+  GRADE,
+  RAIA_ALTURA_PADRAO,
+  RAIA_ALTURA_MINIMA,
+  RAIA_ALTURA_MAXIMA,
+  desenhoInicial,
+  organizar,
+  completarPosicoes,
+  raiaNaAltura,
+  setaSobPonto,
+  polilinhaDaSeta,
+  adicionarRaia,
+  renomearRaia,
+  redimensionarRaia,
+  moverRaia,
+  removerRaia,
+  abrirEspaco,
+  larguraDaInsercao,
+  reordenarNoDesenho,
+  pontoDoRotuloNaPolilinha,
+  formasDoItem,
+  posicoesAoMover,
+  podeLigar,
+  ligar,
+  religar,
+  apagarSeta,
+  apagarForma,
+  soltarForma,
+  atualizarSeta,
+  religarSaida,
+  pontasDaSeta,
   pendenciaDaRecusa,
 } from './desenho-bpmn'
 
 const no = (id: string, type: string) => ({ id, type }) as GrafoGerado['nodes'][number]
-const seta = (from: string, to: string) => ({ id: `${from}>${to}`, from, to }) as GrafoGerado['edges'][number]
+const seta = (from: string, to: string) =>
+  ({ id: `${from}>${to}`, from, to }) as GrafoGerado['edges'][number]
 const cadeia = (...ids: string[]): GrafoGerado => {
   const nodes = [no('start', 'start'), ...ids.map((i) => no(i, 'userTask')), no('end', 'end')]
   const seq = ['start', ...ids, 'end']
@@ -39,7 +67,10 @@ describe('organizar', () => {
   it('mantém o nó na raia em que já está', () => {
     const g = cadeia('A', 'B')
     const base = desenhoInicial(g, (id) => ({ A: 'RH', B: 'Contas' })[id])
-    const d: DesenhoBpmn = { ...base, posicoes: { ...base.posicoes, A: { x: 500, y: base.raias[0].altura + 20 } } }
+    const d: DesenhoBpmn = {
+      ...base,
+      posicoes: { ...base.posicoes, A: { x: 500, y: base.raias[0].altura + 20 } },
+    }
     const o = organizar(g, d, (id) => ({ A: 'RH', B: 'Contas' })[id])
     expect(raiaNaAltura(o.raias, o.posicoes.A.y)).toBe(1)
   })
@@ -57,11 +88,20 @@ describe('organizar', () => {
     const g = cadeia('A', 'B')
     const d: DesenhoBpmn = {
       versao: 1,
-      raias: [{ id: 'r1', nome: 'RH', altura: 160 }, { id: 'r2', nome: 'RH', altura: 160 }],
-      posicoes: { start: { x: 0, y: 40 }, A: { x: 100, y: 40 }, B: { x: 300, y: 200 }, end: { x: 500, y: 200 } },
+      raias: [
+        { id: 'r1', nome: 'RH', altura: 160 },
+        { id: 'r2', nome: 'RH', altura: 160 },
+      ],
+      posicoes: {
+        start: { x: 0, y: 40 },
+        A: { x: 100, y: 40 },
+        B: { x: 300, y: 200 },
+        end: { x: 500, y: 200 },
+      },
     }
     const o = organizar(g, d, () => 'RH')
-    const h = (id: string) => nodeSize({ id, type: id === 'start' || id === 'end' ? id : 'userTask' }, 0, 0).h
+    const h = (id: string) =>
+      nodeSize({ id, type: id === 'start' || id === 'end' ? id : 'userTask' }, 0, 0).h
     expect(raiaNaAltura(o.raias, o.posicoes.A.y + h('A') / 2)).toBe(0)
     expect(raiaNaAltura(o.raias, o.posicoes.B.y + h('B') / 2)).toBe(1)
     expect(o.raias.map((x) => x.id)).toEqual(['r1', 'r2'])
@@ -72,18 +112,41 @@ describe('organizar', () => {
     const o = organizar(g, desenhoInicial(g, r), r)
     const xs = ['start', 'A', 'B', 'C', 'end'].map((i) => o.posicoes[i].x)
     for (let i = 1; i < xs.length; i++) expect(xs[i]).toBeGreaterThan(xs[i - 1])
-    for (const p of Object.values(o.posicoes)) { expect(p.x % GRADE).toBe(0); expect(p.y % GRADE).toBe(0) }
+    for (const p of Object.values(o.posicoes)) {
+      expect(p.x % GRADE).toBe(0)
+      expect(p.y % GRADE).toBe(0)
+    }
   })
 })
 
 describe('organizar com ramos paralelos', () => {
   it('A e B na mesma raia não se sobrepõem e ficam dentro dela', () => {
-    const g = { nodes: [no('start', 'start'), no('g', 'exclusiveGateway'), no('A', 'userTask'), no('B', 'userTask'), no('gf', 'exclusiveGateway'), no('end', 'end')],
-      edges: [seta('start', 'g'), seta('g', 'A'), seta('g', 'B'), seta('A', 'gf'), seta('B', 'gf'), seta('gf', 'end')] } as GrafoGerado
+    const g = {
+      nodes: [
+        no('start', 'start'),
+        no('g', 'exclusiveGateway'),
+        no('A', 'userTask'),
+        no('B', 'userTask'),
+        no('gf', 'exclusiveGateway'),
+        no('end', 'end'),
+      ],
+      edges: [
+        seta('start', 'g'),
+        seta('g', 'A'),
+        seta('g', 'B'),
+        seta('A', 'gf'),
+        seta('B', 'gf'),
+        seta('gf', 'end'),
+      ],
+    } as GrafoGerado
     const r = () => 'RH'
     const o = organizar(g, desenhoInicial(g, r), r)
-    const caixa = (id: string) => ({ ...o.posicoes[id], ...nodeSize({ id, type: g.nodes.find((n) => n.id === id)!.type as never }, 1, 1) })
-    const a = caixa('A'), b = caixa('B')
+    const caixa = (id: string) => ({
+      ...o.posicoes[id],
+      ...nodeSize({ id, type: g.nodes.find((n) => n.id === id)!.type as never }, 1, 1),
+    })
+    const a = caixa('A'),
+      b = caixa('B')
     expect(a.y).not.toBe(b.y)
     expect(a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h).toBe(false)
     for (const c of [a, b]) {
@@ -94,14 +157,24 @@ describe('organizar com ramos paralelos', () => {
 })
 
 describe('completarPosicoes', () => {
-  const g: GrafoGerado = { nodes: [no('start', 'start'), no('A', 'userTask'), no('N', 'userTask')], edges: [seta('start', 'A'), seta('A', 'N')] } as GrafoGerado
-  const d: DesenhoBpmn = { versao: 1, posicoes: { start: { x: 0, y: 0 }, A: { x: 100, y: 48 } }, raias: [] }
+  const g: GrafoGerado = {
+    nodes: [no('start', 'start'), no('A', 'userTask'), no('N', 'userTask')],
+    edges: [seta('start', 'A'), seta('A', 'N')],
+  } as GrafoGerado
+  const d: DesenhoBpmn = {
+    versao: 1,
+    posicoes: { start: { x: 0, y: 0 }, A: { x: 100, y: 48 } },
+    raias: [],
+  }
   it('põe o que falta à direita do antecessor', () => {
     const o = completarPosicoes(g, d)
     expect(o.posicoes.N).toEqual({ x: 300, y: 48 })
   })
   it('segue as setas mesmo com a lista fora de ordem', () => {
-    const g2 = { nodes: [no('A', 'userTask'), no('N2', 'userTask'), no('N1', 'userTask')], edges: [seta('A', 'N1'), seta('N1', 'N2')] } as GrafoGerado
+    const g2 = {
+      nodes: [no('A', 'userTask'), no('N2', 'userTask'), no('N1', 'userTask')],
+      edges: [seta('A', 'N1'), seta('N1', 'N2')],
+    } as GrafoGerado
     const o = completarPosicoes(g2, { versao: 1, posicoes: { A: { x: 64, y: 48 } }, raias: [] })
     expect(o.posicoes.N1).toEqual({ x: 264, y: 48 })
     expect(o.posicoes.N2).toEqual({ x: 464, y: 48 })
@@ -122,7 +195,15 @@ describe('raiaNaAltura', () => {
 })
 
 describe('setaSobPonto', () => {
-  const setas = [{ id: 's1', pontos: [{ x: 0, y: 0 }, { x: 100, y: 0 }] }]
+  const setas = [
+    {
+      id: 's1',
+      pontos: [
+        { x: 0, y: 0 },
+        { x: 100, y: 0 },
+      ],
+    },
+  ]
   it('acha a seta dentro da tolerância', () => {
     expect(setaSobPonto(setas, { x: 50, y: 10 })).toBe('s1')
     expect(setaSobPonto(setas, { x: 50, y: 20 })).toBeNull()
@@ -131,20 +212,34 @@ describe('setaSobPonto', () => {
 
 describe('polilinhaDaSeta', () => {
   it('direita → esquerda para a frente: quebra no meio, como o smoothstep', () => {
-    expect(polilinhaDaSeta({ x: 0, y: 0 }, 'direita', { x: 100, y: 40 }, 'esquerda'))
-      .toEqual([{ x: 0, y: 0 }, { x: 50, y: 0 }, { x: 50, y: 40 }, { x: 100, y: 40 }])
+    expect(polilinhaDaSeta({ x: 0, y: 0 }, 'direita', { x: 100, y: 40 }, 'esquerda')).toEqual([
+      { x: 0, y: 0 },
+      { x: 50, y: 0 },
+      { x: 50, y: 40 },
+      { x: 100, y: 40 },
+    ])
   })
   it('base → base (volta): desce além da mais baixa e sobe no destino', () => {
-    expect(polilinhaDaSeta({ x: 300, y: 50 }, 'base', { x: 0, y: 40 }, 'base'))
-      .toEqual([{ x: 300, y: 50 }, { x: 300, y: 70 }, { x: 0, y: 70 }, { x: 0, y: 40 }])
+    expect(polilinhaDaSeta({ x: 300, y: 50 }, 'base', { x: 0, y: 40 }, 'base')).toEqual([
+      { x: 300, y: 50 },
+      { x: 300, y: 70 },
+      { x: 0, y: 70 },
+      { x: 0, y: 40 },
+    ])
   })
   it('topo/base → esquerda: um cotovelo', () => {
-    expect(polilinhaDaSeta({ x: 0, y: 0 }, 'base', { x: 100, y: 80 }, 'esquerda'))
-      .toEqual([{ x: 0, y: 0 }, { x: 0, y: 80 }, { x: 100, y: 80 }])
+    expect(polilinhaDaSeta({ x: 0, y: 0 }, 'base', { x: 100, y: 80 }, 'esquerda')).toEqual([
+      { x: 0, y: 0 },
+      { x: 0, y: 80 },
+      { x: 100, y: 80 },
+    ])
   })
   it('direita → topo: um cotovelo', () => {
-    expect(polilinhaDaSeta({ x: 0, y: 0 }, 'direita', { x: 100, y: 80 }, 'topo'))
-      .toEqual([{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 80 }])
+    expect(polilinhaDaSeta({ x: 0, y: 0 }, 'direita', { x: 100, y: 80 }, 'topo')).toEqual([
+      { x: 0, y: 0 },
+      { x: 100, y: 0 },
+      { x: 100, y: 80 },
+    ])
   })
   it('o ponto no meio do trecho vertical acha a seta', () => {
     const pontos = polilinhaDaSeta({ x: 0, y: 0 }, 'direita', { x: 100, y: 200 }, 'esquerda')
@@ -156,7 +251,10 @@ describe('edição das raias', () => {
   const base = (): DesenhoBpmn => ({
     versao: 1,
     posicoes: { A: { x: 32, y: 48 }, B: { x: 240, y: 176 } },
-    raias: [{ id: 'r1', nome: 'RH', altura: 140 }, { id: 'r2', nome: 'Contas', altura: 160 }],
+    raias: [
+      { id: 'r1', nome: 'RH', altura: 140 },
+      { id: 'r2', nome: 'Contas', altura: 160 },
+    ],
   })
 
   it('adicionarRaia acrescenta "Nova raia" no fim, com id novo e altura padrão', () => {
@@ -255,7 +353,16 @@ describe('edição das raias', () => {
 })
 
 describe('abrirEspaco', () => {
-  const d: DesenhoBpmn = { versao: 1, raias: [], posicoes: { start: { x: 0, y: 32 }, A: { x: 96, y: 16 }, end: { x: 320, y: 32 }, B: { x: 320, y: 200 } } }
+  const d: DesenhoBpmn = {
+    versao: 1,
+    raias: [],
+    posicoes: {
+      start: { x: 0, y: 32 },
+      A: { x: 96, y: 16 },
+      end: { x: 320, y: 32 },
+      B: { x: 320, y: 200 },
+    },
+  }
   it('empurra para a direita, pela largura na grade, tudo que começa em x ≥ o limite; o y fica', () => {
     const r = abrirEspaco(d, 300, 250)
     expect(r.posicoes.end).toEqual({ x: 320 + 256, y: 32 })
@@ -294,10 +401,19 @@ describe('larguraDaInsercao', () => {
    como na inserção pela paleta. A forma entra onde estava a que vem depois da seta. */
 describe('reordenarNoDesenho', () => {
   const linha = (): DesenhoBpmn => ({
-    versao: 1, raias: [],
-    posicoes: { start: { x: 0, y: 32 }, A: { x: 96, y: 16 }, B: { x: 320, y: 16 }, C: { x: 544, y: 16 }, D: { x: 768, y: 16 }, end: { x: 992, y: 32 } },
+    versao: 1,
+    raias: [],
+    posicoes: {
+      start: { x: 0, y: 32 },
+      A: { x: 96, y: 16 },
+      B: { x: 320, y: 16 },
+      C: { x: 544, y: 16 },
+      D: { x: 768, y: 16 },
+      end: { x: 992, y: 32 },
+    },
   })
-  const xs = (d: DesenhoBpmn) => Object.fromEntries(Object.entries(d.posicoes).map(([id, p]) => [id, p.x]))
+  const xs = (d: DesenhoBpmn) =>
+    Object.fromEntries(Object.entries(d.posicoes).map(([id, p]) => [id, p.x]))
 
   it('para a frente: fecha onde estava e abre antes da forma seguinte', () => {
     const r = reordenarNoDesenho(linha(), new Set(['B']), 'B', 224, 'D', 16)
@@ -317,8 +433,17 @@ describe('reordenarNoDesenho', () => {
 
   it('um bloco anda inteiro (divisão, de dentro e reencontro), mantendo a forma dele', () => {
     const d: DesenhoBpmn = {
-      versao: 1, raias: [],
-      posicoes: { start: { x: 0, y: 32 }, A: { x: 96, y: 16 }, P: { x: 320, y: 48 }, X: { x: 544, y: 16 }, P__fim: { x: 768, y: 48 }, D: { x: 992, y: 16 }, end: { x: 1216, y: 32 } },
+      versao: 1,
+      raias: [],
+      posicoes: {
+        start: { x: 0, y: 32 },
+        A: { x: 96, y: 16 },
+        P: { x: 320, y: 48 },
+        X: { x: 544, y: 16 },
+        P__fim: { x: 768, y: 48 },
+        D: { x: 992, y: 16 },
+        end: { x: 1216, y: 32 },
+      },
     }
     const r = reordenarNoDesenho(d, new Set(['P', 'X', 'P__fim']), 'P', 672, 'A', 48)
     expect(xs(r)).toEqual({ start: 0, P: 96, X: 320, P__fim: 544, A: 768, D: 992, end: 1216 })
@@ -344,22 +469,52 @@ describe('reordenarNoDesenho', () => {
    1ª dobra, ou a um passo da saída numa seta reta — no meio, ela cairia atrás das formas. */
 describe('pontoDoRotuloNaPolilinha', () => {
   it('seta reta: a 34 px da saída', () => {
-    expect(pontoDoRotuloNaPolilinha([{ x: 0, y: 0 }, { x: 200, y: 0 }])).toEqual({ x: 34, y: 0 })
+    expect(
+      pontoDoRotuloNaPolilinha([
+        { x: 0, y: 0 },
+        { x: 200, y: 0 },
+      ]),
+    ).toEqual({ x: 34, y: 0 })
   })
   it('com dobra: 30 px depois da primeira dobra', () => {
-    expect(pontoDoRotuloNaPolilinha([{ x: 0, y: 0 }, { x: 0, y: 100 }, { x: 300, y: 100 }])).toEqual({ x: 30, y: 100 })
+    expect(
+      pontoDoRotuloNaPolilinha([
+        { x: 0, y: 0 },
+        { x: 0, y: 100 },
+        { x: 300, y: 100 },
+      ]),
+    ).toEqual({ x: 30, y: 100 })
   })
   it('trecho curto depois da dobra: fica no meio dele', () => {
-    expect(pontoDoRotuloNaPolilinha([{ x: 0, y: 0 }, { x: 0, y: 100 }, { x: 20, y: 100 }])).toEqual({ x: 10, y: 100 })
+    expect(
+      pontoDoRotuloNaPolilinha([
+        { x: 0, y: 0 },
+        { x: 0, y: 100 },
+        { x: 20, y: 100 },
+      ]),
+    ).toEqual({ x: 10, y: 100 })
   })
   it('pontos repetidos (cantos de raio 0) contam uma vez só', () => {
-    expect(pontoDoRotuloNaPolilinha([{ x: 0, y: 0 }, { x: 0, y: 100 }, { x: 0, y: 100 }, { x: 300, y: 100 }])).toEqual({ x: 30, y: 100 })
+    expect(
+      pontoDoRotuloNaPolilinha([
+        { x: 0, y: 0 },
+        { x: 0, y: 100 },
+        { x: 0, y: 100 },
+        { x: 300, y: 100 },
+      ]),
+    ).toEqual({ x: 30, y: 100 })
   })
   it('menos de dois pontos: nenhum lugar', () => {
     expect(pontoDoRotuloNaPolilinha([{ x: 5, y: 5 }])).toBeNull()
   })
   it('saída curta de lado (losango com nome embaixo): a pílula vai 64 px adiante, depois do nome', () => {
-    expect(pontoDoRotuloNaPolilinha([{ x: 0, y: 0 }, { x: -20, y: 0 }, { x: -20, y: 300 }])).toEqual({ x: -20, y: 64 })
+    expect(
+      pontoDoRotuloNaPolilinha([
+        { x: 0, y: 0 },
+        { x: -20, y: 0 },
+        { x: -20, y: 300 },
+      ]),
+    ).toEqual({ x: -20, y: 64 })
   })
 })
 
@@ -369,7 +524,15 @@ describe('formasDoItem', () => {
   })
   it('escolha: ela, o reencontro e o que mora nos caminhos', () => {
     const ids = formasDoItem({
-      kind: 'escolha', id: 'e1', caminhos: [{ id: 'c1', itens: [{ kind: 'atividade', id: 'a2', tipo: 'userTask' }], fim: { tipo: 'segue' } }],
+      kind: 'escolha',
+      id: 'e1',
+      caminhos: [
+        {
+          id: 'c1',
+          itens: [{ kind: 'atividade', id: 'a2', tipo: 'userTask' }],
+          fim: { tipo: 'segue' },
+        },
+      ],
       casoContrario: { id: 'cc', itens: [], fim: { tipo: 'segue' } },
     })
     expect(new Set(ids)).toEqual(new Set(['e1', 'e1__fim', 'a2']))
@@ -377,7 +540,16 @@ describe('formasDoItem', () => {
 })
 
 describe('posicoesAoMover', () => {
-  const d: DesenhoBpmn = { versao: 1, raias: [], posicoes: { a1: { x: 0, y: 0 }, a2: { x: 100, y: 0 }, e1: { x: 200, y: 0 }, e1__fim: { x: 300, y: 0 } } }
+  const d: DesenhoBpmn = {
+    versao: 1,
+    raias: [],
+    posicoes: {
+      a1: { x: 0, y: 0 },
+      a2: { x: 100, y: 0 },
+      e1: { x: 200, y: 0 },
+      e1__fim: { x: 300, y: 0 },
+    },
+  }
   it('tira só as posições dos itens movidos (e do reencontro deles)', () => {
     expect(Object.keys(posicoesAoMover(d, ['e1']).posicoes).sort()).toEqual(['a1', 'a2'])
   })
@@ -391,9 +563,20 @@ describe('posicoesAoMover', () => {
 
 describe('setas livres (desenho v2)', () => {
   const doc = (): DesenhoV2 => ({
-    versao: 2, posicoes: {}, raias: [],
-    formas: [{ id: 'start', tipo: 'start' }, { id: 'a1', tipo: 'userTask' }, { id: 'a2', tipo: 'userTask' }, { id: 'end', tipo: 'end' }],
-    setas: [{ id: 's1', de: 'start', para: 'a1' }, { id: 's2', de: 'a1', para: 'a2' }, { id: 's3', de: 'a2', para: 'end' }],
+    versao: 2,
+    posicoes: {},
+    raias: [],
+    formas: [
+      { id: 'start', tipo: 'start' },
+      { id: 'a1', tipo: 'userTask' },
+      { id: 'a2', tipo: 'userTask' },
+      { id: 'end', tipo: 'end' },
+    ],
+    setas: [
+      { id: 's1', de: 'start', para: 'a1' },
+      { id: 's2', de: 'a1', para: 'a2' },
+      { id: 's3', de: 'a2', para: 'end' },
+    ],
   })
   it('podeLigar recusa só o que não faz sentido em desenho nenhum', () => {
     expect(podeLigar(doc(), 'a1', 'start')).toBe('Nenhuma seta pode chegar no Início.')
@@ -405,7 +588,10 @@ describe('setas livres (desenho v2)', () => {
   it('ligar cria uma seta nova com id válido e único', () => {
     const d = ligar(ligar(doc(), 'a2', 'a1'), 'a1', 'end')
     const novas = d.setas.slice(3)
-    expect(novas.map((s) => [s.de, s.para])).toEqual([['a2', 'a1'], ['a1', 'end']])
+    expect(novas.map((s) => [s.de, s.para])).toEqual([
+      ['a2', 'a1'],
+      ['a1', 'end'],
+    ])
     expect(new Set(d.setas.map((s) => s.id)).size).toBe(5)
     for (const s of novas) expect(s.id).toMatch(/^[A-Za-z_][A-Za-z0-9_.-]*$/)
     for (const s of novas) expect(s.id.endsWith('__fim')).toBe(false)
@@ -425,13 +611,26 @@ describe('setas livres (desenho v2)', () => {
   })
   it('apagarForma costurando: etapa de uma chegada e uma saída — a chegada segue para o destino dela', () => {
     const d = apagarForma(doc(), 'a1', true)
-    expect(d.setas).toEqual([{ id: 's1', de: 'start', para: 'a2' }, { id: 's3', de: 'a2', para: 'end' }])
+    expect(d.setas).toEqual([
+      { id: 's1', de: 'start', para: 'a2' },
+      { id: 's3', de: 'a2', para: 'end' },
+    ])
   })
   it('apagarForma costurando não costura losango nem cria seta repetida', () => {
-    const comLosango: DesenhoV2 = { ...doc(), formas: [...doc().formas, { id: 'L', tipo: 'exclusiveGateway' }],
-      setas: [{ id: 's1', de: 'start', para: 'L' }, { id: 'sL', de: 'L', para: 'a2' }, { id: 's3', de: 'a2', para: 'end' }] }
+    const comLosango: DesenhoV2 = {
+      ...doc(),
+      formas: [...doc().formas, { id: 'L', tipo: 'exclusiveGateway' }],
+      setas: [
+        { id: 's1', de: 'start', para: 'L' },
+        { id: 'sL', de: 'L', para: 'a2' },
+        { id: 's3', de: 'a2', para: 'end' },
+      ],
+    }
     expect(apagarForma(comLosango, 'L', true).setas.map((s) => s.id)).toEqual(['s3'])
-    const repetida: DesenhoV2 = { ...doc(), setas: [...doc().setas, { id: 'sx', de: 'start', para: 'a2' }] }
+    const repetida: DesenhoV2 = {
+      ...doc(),
+      setas: [...doc().setas, { id: 'sx', de: 'start', para: 'a2' }],
+    }
     expect(apagarForma(repetida, 'a1', true).setas.map((s) => s.id)).toEqual(['s3', 'sx'])
   })
 })
@@ -439,9 +638,19 @@ describe('setas livres (desenho v2)', () => {
 describe('soltarForma', () => {
   const base = (): DesenhoV2 => ({
     versao: 2,
-    formas: [{ id: 'start', tipo: 'start' }, { id: 'e1', tipo: 'exclusiveGateway' }, { id: 'a1', tipo: 'userTask' }, { id: 'end', tipo: 'end' }],
-    setas: [{ id: 's0', de: 'start', para: 'e1' }, { id: 'c1', de: 'e1', para: 'a1', condition: 'x', rotulo: 'Sim' }, { id: 's2', de: 'a1', para: 'end' }],
-    posicoes: {}, raias: [],
+    formas: [
+      { id: 'start', tipo: 'start' },
+      { id: 'e1', tipo: 'exclusiveGateway' },
+      { id: 'a1', tipo: 'userTask' },
+      { id: 'end', tipo: 'end' },
+    ],
+    setas: [
+      { id: 's0', de: 'start', para: 'e1' },
+      { id: 'c1', de: 'e1', para: 'a1', condition: 'x', rotulo: 'Sim' },
+      { id: 's2', de: 'a1', para: 'end' },
+    ],
+    posicoes: {},
+    raias: [],
   })
   it('em área vazia: a forma entra solta, na posição', () => {
     const d = soltarForma(base(), { id: 'L', tipo: 'parallelGateway' }, { x: 40, y: 80 })
@@ -463,13 +672,28 @@ describe('soltarForma', () => {
 
 describe('atualizarSeta', () => {
   const d: DesenhoV2 = {
-    versao: 2, formas: [], posicoes: {}, raias: [],
-    setas: [{ id: 'c1', de: 'e1', para: 'a1', condition: 'x', rotulo: 'Sim' }, { id: 'c2', de: 'e1', para: 'a2' }],
+    versao: 2,
+    formas: [],
+    posicoes: {},
+    raias: [],
+    setas: [
+      { id: 'c1', de: 'e1', para: 'a1', condition: 'x', rotulo: 'Sim' },
+      { id: 'c2', de: 'e1', para: 'a2' },
+    ],
   }
   it('grava condição, especificação e rótulo só na seta pedida', () => {
-    const spec = { logic: 'AND', rules: [] } as unknown as NonNullable<DesenhoV2['setas'][number]['conditionSpec']>
+    const spec = { logic: 'AND', rules: [] } as unknown as NonNullable<
+      DesenhoV2['setas'][number]['conditionSpec']
+    >
     const n = atualizarSeta(d, 'c2', { condition: 'y', conditionSpec: spec, rotulo: 'Não' })
-    expect(n.setas[1]).toEqual({ id: 'c2', de: 'e1', para: 'a2', condition: 'y', conditionSpec: spec, rotulo: 'Não' })
+    expect(n.setas[1]).toEqual({
+      id: 'c2',
+      de: 'e1',
+      para: 'a2',
+      condition: 'y',
+      conditionSpec: spec,
+      rotulo: 'Não',
+    })
     expect(n.setas[0]).toBe(d.setas[0])
   })
   it('seta que não existe: devolve o mesmo desenho', () => {
@@ -479,40 +703,86 @@ describe('atualizarSeta', () => {
 
 describe('religarSaida', () => {
   const d: DesenhoV2 = {
-    versao: 2, posicoes: {}, raias: [],
-    formas: [{ id: 'start', tipo: 'start' }, { id: 'e1', tipo: 'exclusiveGateway' }, { id: 'a1', tipo: 'userTask' }, { id: 'a2', tipo: 'userTask' }, { id: 'end', tipo: 'end' }],
-    setas: [{ id: 'c1', de: 'e1', para: 'a2', condition: 'x', rotulo: 'Sim' }, { id: 's2', de: 'a1', para: 'end' }],
+    versao: 2,
+    posicoes: {},
+    raias: [],
+    formas: [
+      { id: 'start', tipo: 'start' },
+      { id: 'e1', tipo: 'exclusiveGateway' },
+      { id: 'a1', tipo: 'userTask' },
+      { id: 'a2', tipo: 'userTask' },
+      { id: 'end', tipo: 'end' },
+    ],
+    setas: [
+      { id: 'c1', de: 'e1', para: 'a2', condition: 'x', rotulo: 'Sim' },
+      { id: 's2', de: 'a1', para: 'end' },
+    ],
   }
   it('muda a forma de onde a seta sai; a condição vai junto', () => {
-    expect(religarSaida(d, 'c1', 'a1').setas[0]).toEqual({ id: 'c1', de: 'a1', para: 'a2', condition: 'x', rotulo: 'Sim' })
+    expect(religarSaida(d, 'c1', 'a1').setas[0]).toEqual({
+      id: 'c1',
+      de: 'a1',
+      para: 'a2',
+      condition: 'x',
+      rotulo: 'Sim',
+    })
   })
   it('recusa saída do Fim, laço na mesma forma e seta repetida', () => {
     expect(religarSaida(d, 'c1', 'end')).toBe(d)
     expect(religarSaida(d, 'c1', 'a2')).toBe(d)
-    expect(religarSaida({ ...d, setas: [...d.setas, { id: 'x', de: 'a1', para: 'a2' }] }, 'c1', 'a1').setas[0].de).toBe('e1')
+    expect(
+      religarSaida({ ...d, setas: [...d.setas, { id: 'x', de: 'a1', para: 'a2' }] }, 'c1', 'a1')
+        .setas[0].de,
+    ).toBe('e1')
   })
 })
 
 describe('pendenciaDaRecusa (recusa da ativação com os culpados)', () => {
   it('a primeira frase com culpado vira pendência: a forma é o nó, e as setas vêm junto', () => {
-    const corpo = { message: 'x y', problemas: [
-      { tipo: 'inicio-fim', mensagem: 'x', formas: [], setas: [] },
-      { tipo: 'saidas-multiplas', mensagem: 'y', formas: ['a1'], setas: ['s2', 's3'] },
-    ] }
-    expect(pendenciaDaRecusa(corpo)).toEqual({ tipo: 'saidas-multiplas', nodeId: 'a1', mensagem: 'y', setas: ['s2', 's3'] })
+    const corpo = {
+      message: 'x y',
+      problemas: [
+        { tipo: 'inicio-fim', mensagem: 'x', formas: [], setas: [] },
+        { tipo: 'saidas-multiplas', mensagem: 'y', formas: ['a1'], setas: ['s2', 's3'] },
+      ],
+    }
+    expect(pendenciaDaRecusa(corpo)).toEqual({
+      tipo: 'saidas-multiplas',
+      nodeId: 'a1',
+      mensagem: 'y',
+      setas: ['s2', 's3'],
+    })
   })
   it('sem culpados (ou outra recusa qualquer): nada a destacar', () => {
     expect(pendenciaDaRecusa({ message: 'Informe o tipo do workflow' })).toBeNull()
-    expect(pendenciaDaRecusa({ message: 'x', problemas: [{ tipo: 't', mensagem: 'x', formas: [], setas: [] }] })).toBeNull()
+    expect(
+      pendenciaDaRecusa({
+        message: 'x',
+        problemas: [{ tipo: 't', mensagem: 'x', formas: [], setas: [] }],
+      }),
+    ).toBeNull()
     expect(pendenciaDaRecusa(null)).toBeNull()
   })
 })
 
 describe('ligar/religarSaida: o losango que junta gerado pelo Roteiro passa a dividir', () => {
   const d: DesenhoV2 = {
-    versao: 2, posicoes: {}, raias: [],
-    formas: [{ id: 'start', tipo: 'start' }, { id: 'E__fim', tipo: 'exclusiveGateway', junta: true }, { id: 'a', tipo: 'userTask' }, { id: 'b', tipo: 'userTask' }, { id: 'end', tipo: 'end' }],
-    setas: [{ id: 's1', de: 'start', para: 'E__fim' }, { id: 's2', de: 'E__fim', para: 'a' }, { id: 's3', de: 'a', para: 'end' }, { id: 's4', de: 'b', para: 'end' }],
+    versao: 2,
+    posicoes: {},
+    raias: [],
+    formas: [
+      { id: 'start', tipo: 'start' },
+      { id: 'E__fim', tipo: 'exclusiveGateway', junta: true },
+      { id: 'a', tipo: 'userTask' },
+      { id: 'b', tipo: 'userTask' },
+      { id: 'end', tipo: 'end' },
+    ],
+    setas: [
+      { id: 's1', de: 'start', para: 'E__fim' },
+      { id: 's2', de: 'E__fim', para: 'a' },
+      { id: 's3', de: 'a', para: 'end' },
+      { id: 's4', de: 'b', para: 'end' },
+    ],
   }
   it('ligar uma segunda saída troca o id reservado', () => {
     const r = ligar(d, 'E__fim', 'b')
@@ -526,13 +796,35 @@ describe('ligar/religarSaida: o losango que junta gerado pelo Roteiro passa a di
 
 describe('pontas livres da seta', () => {
   const d: DesenhoV2 = {
-    versao: 2, posicoes: {}, raias: [],
-    formas: [{ id: 'start', tipo: 'start' }, { id: 'a1', tipo: 'userTask' }, { id: 'a2', tipo: 'userTask' }, { id: 'end', tipo: 'end' }],
-    setas: [{ id: 's1', de: 'start', para: 'a1' }, { id: 's2', de: 'a1', para: 'end', rotulo: 'ok', saida: { lado: 'baixo', t: 0.3 }, entrada: { lado: 'cima', t: 0.5 } }],
+    versao: 2,
+    posicoes: {},
+    raias: [],
+    formas: [
+      { id: 'start', tipo: 'start' },
+      { id: 'a1', tipo: 'userTask' },
+      { id: 'a2', tipo: 'userTask' },
+      { id: 'end', tipo: 'end' },
+    ],
+    setas: [
+      { id: 's1', de: 'start', para: 'a1' },
+      {
+        id: 's2',
+        de: 'a1',
+        para: 'end',
+        rotulo: 'ok',
+        saida: { lado: 'baixo', t: 0.3 },
+        entrada: { lado: 'cima', t: 0.5 },
+      },
+    ],
   }
   it('pontasDaSeta grava a ponta pedida e mantém o resto', () => {
     const r = pontasDaSeta(d, 's1', { saida: { lado: 'cima', t: 0.2 } })
-    expect(r.setas[0]).toEqual({ id: 's1', de: 'start', para: 'a1', saida: { lado: 'cima', t: 0.2 } })
+    expect(r.setas[0]).toEqual({
+      id: 's1',
+      de: 'start',
+      para: 'a1',
+      saida: { lado: 'cima', t: 0.2 },
+    })
     expect(r.setas[1]).toBe(d.setas[1])
   })
   it('null tira a ponta (caminho automático); sem mudança devolve o mesmo desenho', () => {
@@ -543,13 +835,19 @@ describe('pontas livres da seta', () => {
     expect(pontasDaSeta(d, 'nada', { saida: null })).toBe(d)
   })
   it('religar leva a ponta onde a seta foi solta; sem ela, a chegada volta ao automático', () => {
-    expect(religar(d, 's2', 'a2', { lado: 'esquerda', t: 0.4 }).setas[1].entrada).toEqual({ lado: 'esquerda', t: 0.4 })
+    expect(religar(d, 's2', 'a2', { lado: 'esquerda', t: 0.4 }).setas[1].entrada).toEqual({
+      lado: 'esquerda',
+      t: 0.4,
+    })
     const r = religar(d, 's2', 'a2')
     expect('entrada' in r.setas[1]).toBe(false)
     expect(r.setas[1].saida).toEqual({ lado: 'baixo', t: 0.3 })
   })
   it('religarSaida idem, na saída', () => {
-    expect(religarSaida(d, 's2', 'a2', { lado: 'direita', t: 1 }).setas[1].saida).toEqual({ lado: 'direita', t: 1 })
+    expect(religarSaida(d, 's2', 'a2', { lado: 'direita', t: 1 }).setas[1].saida).toEqual({
+      lado: 'direita',
+      t: 1,
+    })
     const r = religarSaida(d, 's2', 'a2')
     expect('saida' in r.setas[1]).toBe(false)
     expect(r.setas[1].entrada).toEqual({ lado: 'cima', t: 0.5 })

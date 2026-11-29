@@ -6,12 +6,17 @@ export interface Prontidao {
   corpo: { status: 'ok' | 'indisponivel' }
 }
 
-export async function prontidao(consultar: () => Promise<unknown>, limiteMs = 3000): Promise<Prontidao> {
+export async function prontidao(
+  consultar: () => Promise<unknown>,
+  limiteMs = 3000,
+): Promise<Prontidao> {
   let timer: NodeJS.Timeout | undefined
   try {
     await Promise.race([
       consultar(),
-      new Promise((_, rejeitar) => { timer = setTimeout(() => rejeitar(new Error('tempo esgotado')), limiteMs) }),
+      new Promise((_, rejeitar) => {
+        timer = setTimeout(() => rejeitar(new Error('tempo esgotado')), limiteMs)
+      }),
     ])
     return { status: 200, corpo: { status: 'ok' } }
   } catch {

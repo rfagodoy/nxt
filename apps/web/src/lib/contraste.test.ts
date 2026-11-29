@@ -17,16 +17,23 @@ describe('razaoDeContraste (WCAG 2.x)', () => {
 
 /* Pares de texto sobre fundo que todo tema precisa passar no AA (4,5:1, texto normal). */
 const PARES: Array<[texto: string, fundo: string]> = [
-  ['foreground', 'background'], ['foreground', 'card'],
-  ['muted-foreground', 'background'], ['muted-foreground', 'card'],
-  ['primary-foreground', 'primary'], ['destructive-foreground', 'destructive'],
+  ['foreground', 'background'],
+  ['foreground', 'card'],
+  ['muted-foreground', 'background'],
+  ['muted-foreground', 'card'],
+  ['primary-foreground', 'primary'],
+  ['destructive-foreground', 'destructive'],
   ['acao-tinta', 'acao'],
 ]
 
 /* Exceções conhecidas, com o mínimo que ainda se exige e o motivo. Cada uma está no
    registro de riscos residuais (SECURITY.md) até a decisão do PO. */
 const EXCECOES: Record<string, { minimo: number; motivo: string }> = {
-  'nxt-claro:primary-foreground/primary': { minimo: 3, motivo: 'verde da marca (Emerald) com texto branco: 3,48:1 — passa só para texto grande e componentes (AA 1.4.11); trocar o tom é decisão de identidade visual' },
+  'nxt-claro:primary-foreground/primary': {
+    minimo: 3,
+    motivo:
+      'verde da marca (Emerald) com texto branco: 3,48:1 — passa só para texto grande e componentes (AA 1.4.11); trocar o tom é decisão de identidade visual',
+  },
   'nxt-claro:acao-tinta/acao': { minimo: 3, motivo: 'mesmo verde da marca usado como cor de ação' },
 }
 

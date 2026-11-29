@@ -30,7 +30,8 @@ function ocultarLista(lista: unknown): Array<Record<string, unknown>> {
   return lista.map((item) => {
     if (!item || typeof item !== 'object') return {}
     const saida: Record<string, unknown> = {}
-    for (const [k, v] of Object.entries(item as Record<string, unknown>)) saida[k] = k === 'id' ? v : ocultarValor(v)
+    for (const [k, v] of Object.entries(item as Record<string, unknown>))
+      saida[k] = k === 'id' ? v : ocultarValor(v)
     return saida
   })
 }
@@ -40,8 +41,11 @@ type ComListas = { contatos?: unknown; enderecos?: unknown; bancos?: unknown; so
 /** Cópia do parceiro (registro do Prisma ou linha da lista, antes do `toRow`) com os dados
  *  pessoais ocultos. `dadosPessoaisOcultos: true` avisa a tela para não validar nem gravar
  *  os "(oculto)". */
-export function mascararParceiro<T extends Record<string, unknown> & ComListas>(p: T):
-  Omit<T, keyof ComListas> & { [K in keyof ComListas]-?: Array<Record<string, unknown>> } & { dadosPessoaisOcultos: true } {
+export function mascararParceiro<T extends Record<string, unknown> & ComListas>(
+  p: T,
+): Omit<T, keyof ComListas> & { [K in keyof ComListas]-?: Array<Record<string, unknown>> } & {
+  dadosPessoaisOcultos: true
+} {
   const saida: Record<string, unknown> = { ...p }
   if (ehPessoaFisica(p.categoria) && 'documento' in p) saida.documento = ocultarValor(p.documento)
   for (const k of ESCALARES_PESSOAIS) if (k in p) saida[k] = ocultarValor(p[k])
@@ -75,7 +79,11 @@ export function mascararTrilha<T extends { changes: unknown }>(logs: T[]): T[] {
     const changes = (l.changes as Array<Record<string, unknown>>).map((c) => {
       const field = String(c?.field ?? '')
       if (field !== 'documento' && !campoDaTrilhaEhPessoal(field)) return c
-      return { ...c, before: ocultarDaTrilha(c.before, field), after: ocultarDaTrilha(c.after, field) }
+      return {
+        ...c,
+        before: ocultarDaTrilha(c.before, field),
+        after: ocultarDaTrilha(c.after, field),
+      }
     })
     return { ...l, changes }
   })
@@ -88,7 +96,10 @@ export function mascararTrilha<T extends { changes: unknown }>(logs: T[]): T[] {
  * devolveria os "(oculto)" que recebeu e apagaria o dado real. O documento sai quando o
  * parceiro é ou passa a ser PF (de PF para PJ também: o valor antigo era um CPF).
  */
-export function semDadosPessoais<T extends Record<string, unknown>>(dto: T, categoriaAtual: string | null): Partial<T> {
+export function semDadosPessoais<T extends Record<string, unknown>>(
+  dto: T,
+  categoriaAtual: string | null,
+): Partial<T> {
   const saida: Record<string, unknown> = { ...dto }
   const novaCategoria = typeof dto.categoria === 'string' ? dto.categoria : categoriaAtual
   if (ehPessoaFisica(categoriaAtual) || ehPessoaFisica(novaCategoria)) delete saida.documento
@@ -104,12 +115,34 @@ export function semDadosPessoais<T extends Record<string, unknown>>(dto: T, cate
  *  ver. `identificador` não está aqui: CNPJ é filtrável; o CPF é barrado no `where`
  *  (`SOMENTE_PJ`). */
 export const COLUNAS_PESSOAIS_DA_LISTA: ReadonlySet<string> = new Set([
-  'cidade', 'estado', 'contato',
-  'rg', 'orgaoExpedidor', 'dataNascimento',
-  'email', 'telefone', 'celular', 'cargo', 'website',
-  'cep', 'logradouro', 'numero', 'complemento', 'bairro', 'address1', 'address2', 'endPais',
-  'banco', 'tipoConta', 'agencia', 'conta', 'pix',
-  'socNome', 'socDoc', 'socPart', 'socCargo',
+  'cidade',
+  'estado',
+  'contato',
+  'rg',
+  'orgaoExpedidor',
+  'dataNascimento',
+  'email',
+  'telefone',
+  'celular',
+  'cargo',
+  'website',
+  'cep',
+  'logradouro',
+  'numero',
+  'complemento',
+  'bairro',
+  'address1',
+  'address2',
+  'endPais',
+  'banco',
+  'tipoConta',
+  'agencia',
+  'conta',
+  'pix',
+  'socNome',
+  'socDoc',
+  'socPart',
+  'socCargo',
 ])
 
 /** Condição que limita o ramo "documento" do `where` às empresas. */
@@ -127,6 +160,7 @@ export function consultaSemDadosPessoais<Q extends Consulta>(q: Q): Q {
   const saida: Q = { ...q }
   if (q.filters) saida.filters = q.filters.filter(permitido)
   if (q.columnFilters) saida.columnFilters = q.columnFilters.filter(permitido)
-  if (q.sort && (q.sort.col === 'identificador' || COLUNAS_PESSOAIS_DA_LISTA.has(q.sort.col))) delete saida.sort
+  if (q.sort && (q.sort.col === 'identificador' || COLUNAS_PESSOAIS_DA_LISTA.has(q.sort.col)))
+    delete saida.sort
   return saida
 }

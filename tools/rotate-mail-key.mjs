@@ -32,7 +32,17 @@ const require = createRequire(import.meta.url)
 /* A criptografia vem do MESMO módulo que a API usa (compilado em dist), nunca de uma
    cópia: duas implementações de cripto divergem em silêncio, e o sintoma só aparece no
    dia em que a senha não decifra. */
-const CAMINHO_CRIPTO = join(RAIZ, 'apps', 'api', 'dist', 'apps', 'api', 'src', 'notifications', 'secret-box.js')
+const CAMINHO_CRIPTO = join(
+  RAIZ,
+  'apps',
+  'api',
+  'dist',
+  'apps',
+  'api',
+  'src',
+  'notifications',
+  'secret-box.js',
+)
 if (!existsSync(CAMINHO_CRIPTO)) {
   console.error('Build da API não encontrado. Rode "npm run build --workspace=@nxt/api" antes.')
   process.exit(1)
@@ -70,7 +80,9 @@ if (!nova) {
   process.exit(1)
 }
 if (!antiga) {
-  console.error('Não achei a chave ATUAL (MAIL_ENCRYPTION_KEY ou AUTH_JWT_SECRET em apps/api/.env). Use --antiga.')
+  console.error(
+    'Não achei a chave ATUAL (MAIL_ENCRYPTION_KEY ou AUTH_JWT_SECRET em apps/api/.env). Use --antiga.',
+  )
   process.exit(1)
 }
 if (nova.trim().length < 16) {
@@ -91,7 +103,9 @@ const cripto = require(CAMINHO_CRIPTO)
 const comChave = (chave, fn) => {
   const antes = process.env.MAIL_ENCRYPTION_KEY
   process.env.MAIL_ENCRYPTION_KEY = chave
-  try { return fn() } finally {
+  try {
+    return fn()
+  } finally {
     if (antes === undefined) delete process.env.MAIL_ENCRYPTION_KEY
     else process.env.MAIL_ENCRYPTION_KEY = antes
   }
@@ -107,18 +121,25 @@ async function main() {
     return
   }
 
-  let trocadas = 0, semSenha = 0, falhas = 0
+  let trocadas = 0,
+    semSenha = 0,
+    falhas = 0
 
   for (const linha of linhas) {
     const cfg = typeof linha.value === 'string' ? JSON.parse(linha.value) : linha.value
-    if (!cfg?.passwordEnc) { semSenha++; continue }
+    if (!cfg?.passwordEnc) {
+      semSenha++
+      continue
+    }
 
     let senha
     try {
       senha = comChave(antiga, () => cripto.decryptSecret(cfg.passwordEnc))
     } catch (e) {
       falhas++
-      console.error(`  ✗ org ${linha.organizationId}: não decifrou com a chave atual (${e instanceof Error ? e.message : e})`)
+      console.error(
+        `  ✗ org ${linha.organizationId}: não decifrou com a chave atual (${e instanceof Error ? e.message : e})`,
+      )
       continue
     }
     if (senha === null || senha === undefined) {
@@ -132,7 +153,9 @@ async function main() {
     const conferido = comChave(nova, () => cripto.decryptSecret(novoEnc))
     if (conferido !== senha) {
       falhas++
-      console.error(`  ✗ org ${linha.organizationId}: a senha recifrada não confere. NADA foi gravado.`)
+      console.error(
+        `  ✗ org ${linha.organizationId}: a senha recifrada não confere. NADA foi gravado.`,
+      )
       continue
     }
 
@@ -154,5 +177,8 @@ async function main() {
 }
 
 main()
-  .catch((e) => { console.error(e); process.exit(1) })
+  .catch((e) => {
+    console.error(e)
+    process.exit(1)
+  })
   .finally(() => prisma.$disconnect())

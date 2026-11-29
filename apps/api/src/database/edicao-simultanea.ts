@@ -13,7 +13,10 @@ import { BadRequestException, ConflictException } from '@nestjs/common'
 
 export type EntidadeEditada = 'contrato' | 'parceiro'
 
-export interface UltimaAlteracao { user: string; createdAt: Date }
+export interface UltimaAlteracao {
+  user: string
+  createdAt: Date
+}
 
 const quando = (d: Date) =>
   `${d.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })} às ${d.toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' })}`
@@ -23,15 +26,24 @@ export function fraseDeConflito(entidade: EntidadeEditada, ultima: UltimaAlterac
   return `Este ${entidade} foi alterado${quem}, depois que você o abriu. Recarregue para ver a versão atual — nada do que você fez agora foi gravado.`
 }
 
-export function conflitoDeEdicao(entidade: EntidadeEditada, ultima: UltimaAlteracao | null): ConflictException {
-  return new ConflictException({ statusCode: 409, error: 'Conflict', code: 'EDICAO_SIMULTANEA', message: fraseDeConflito(entidade, ultima) })
+export function conflitoDeEdicao(
+  entidade: EntidadeEditada,
+  ultima: UltimaAlteracao | null,
+): ConflictException {
+  return new ConflictException({
+    statusCode: 409,
+    error: 'Conflict',
+    code: 'EDICAO_SIMULTANEA',
+    message: fraseDeConflito(entidade, ultima),
+  })
 }
 
 /** Versão enviada pela tela → Date. Ausente = sem controle (undefined). Inválida = 400. */
 export function versaoDoPedido(versao: unknown): Date | undefined {
   if (versao === undefined || versao === null || versao === '') return undefined
   const d = new Date(String(versao))
-  if (Number.isNaN(d.getTime())) throw new BadRequestException('Versão do registro inválida. Recarregue a tela e tente de novo.')
+  if (Number.isNaN(d.getTime()))
+    throw new BadRequestException('Versão do registro inválida. Recarregue a tela e tente de novo.')
   return d
 }
 

@@ -16,7 +16,11 @@ export interface PrazosRetencao {
   anexosDias: number | null
 }
 
-export const SEM_PRAZOS: PrazosRetencao = { parceiroInativoDias: null, trilhaDias: null, anexosDias: null }
+export const SEM_PRAZOS: PrazosRetencao = {
+  parceiroInativoDias: null,
+  trilhaDias: null,
+  anexosDias: null,
+}
 
 /** Teto de 100 anos: além disso é erro de digitação, não decisão. */
 const MAXIMO_DIAS = 36500
@@ -47,7 +51,8 @@ export interface PlanoDeRetencao {
 }
 
 const DIA_MS = 24 * 60 * 60_000
-const limite = (dias: number | null, agora: Date) => (dias ? new Date(agora.getTime() - dias * DIA_MS) : null)
+const limite = (dias: number | null, agora: Date) =>
+  dias ? new Date(agora.getTime() - dias * DIA_MS) : null
 
 export function planoDeRetencao(p: PrazosRetencao, agora: Date): PlanoDeRetencao {
   const plano = {
@@ -64,12 +69,25 @@ export function planoDeRetencao(p: PrazosRetencao, agora: Date): PlanoDeRetencao
  * apontando para algo). PJ: CNPJ e razão social ficam (não são dado pessoal); somem
  * as pessoas e o resto que a máscara trata como pessoal.
  */
-export function dadosAnonimizados(p: { id: string; categoria: string }, agora: Date): Record<string, unknown> {
+export function dadosAnonimizados(
+  p: { id: string; categoria: string },
+  agora: Date,
+): Record<string, unknown> {
   const comum = {
-    rg: null, orgaoExpedidor: null, dataNascimento: null,
-    contatos: [], enderecos: [], bancos: [], socios: [],
+    rg: null,
+    orgaoExpedidor: null,
+    dataNascimento: null,
+    contatos: [],
+    enderecos: [],
+    bancos: [],
+    socios: [],
     anonimizadoEm: agora,
   }
   if (!ehPessoaFisica(p.categoria)) return comum
-  return { ...comum, razaoSocial: `Titular anonimizado ${p.id.slice(-6)}`, nomeFantasia: null, documento: null }
+  return {
+    ...comum,
+    razaoSocial: `Titular anonimizado ${p.id.slice(-6)}`,
+    nomeFantasia: null,
+    documento: null,
+  }
 }

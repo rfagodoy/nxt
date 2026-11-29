@@ -34,10 +34,18 @@ export class StructuredLogger extends ConsoleLogger {
     else process.stdout.write(linha + '\n')
   }
 
-  log(mensagem: unknown, contexto?: string) { this.emitir('log', mensagem, contexto) }
-  warn(mensagem: unknown, contexto?: string) { this.emitir('warn', mensagem, contexto) }
-  debug(mensagem: unknown, contexto?: string) { this.emitir('debug', mensagem, contexto) }
-  verbose(mensagem: unknown, contexto?: string) { this.emitir('verbose', mensagem, contexto) }
+  log(mensagem: unknown, contexto?: string) {
+    this.emitir('log', mensagem, contexto)
+  }
+  warn(mensagem: unknown, contexto?: string) {
+    this.emitir('warn', mensagem, contexto)
+  }
+  debug(mensagem: unknown, contexto?: string) {
+    this.emitir('debug', mensagem, contexto)
+  }
+  verbose(mensagem: unknown, contexto?: string) {
+    this.emitir('verbose', mensagem, contexto)
+  }
 
   error(mensagem: unknown, pilha?: string, contexto?: string) {
     this.emitir('error', mensagem, contexto)
@@ -46,7 +54,9 @@ export class StructuredLogger extends ConsoleLogger {
     if (pilha) process.stderr.write(sanearTexto(pilha) + '\n')
   }
 
-  setLogLevels(levels: LogLevel[]) { super.setLogLevels(levels) }
+  setLogLevels(levels: LogLevel[]) {
+    super.setLogLevels(levels)
+  }
 }
 
 /** Texto de uma mensagem de log.

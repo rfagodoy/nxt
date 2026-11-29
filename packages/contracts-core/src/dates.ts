@@ -24,7 +24,7 @@ export function currentComp(): string {
 export function addToDate(iso: string, anos: number, meses: number, dias: number): string {
   const [y, m, d] = iso.slice(0, 10).split('-').map(Number)
   if (!y || !m || !d) return ''
-  const totalMonths = (y * 12 + (m - 1)) + (anos * 12 + meses)
+  const totalMonths = y * 12 + (m - 1) + (anos * 12 + meses)
   const ty = Math.floor(totalMonths / 12)
   const tm = ((totalMonths % 12) + 12) % 12 // 0-based, seguro p/ meses negativos
   const ultimoDia = new Date(Date.UTC(ty, tm + 1, 0)).getUTCDate() // dia 0 do mês seguinte = último dia

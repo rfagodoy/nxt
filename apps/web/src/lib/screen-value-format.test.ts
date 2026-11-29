@@ -4,8 +4,15 @@ import type { ScreenField } from './screen-types'
 
 function field(partial: Partial<ScreenField>): ScreenField {
   return {
-    id: 'f1', name: 'campo', label: 'Campo', type: 'text', source: 'CUSTOM',
-    mode: 'EDIT', required: false, order: 0, ...partial,
+    id: 'f1',
+    name: 'campo',
+    label: 'Campo',
+    type: 'text',
+    source: 'CUSTOM',
+    mode: 'EDIT',
+    required: false,
+    order: 0,
+    ...partial,
   }
 }
 
@@ -35,9 +42,13 @@ describe('formatScreenCellValue', () => {
   })
 
   it('multiselect (JSON de values) → rótulos separados por vírgula', () => {
-    const f = field({ type: 'multiselect', options: [
-      { value: 'a', label: 'Alfa' }, { value: 'b', label: 'Beta' },
-    ] })
+    const f = field({
+      type: 'multiselect',
+      options: [
+        { value: 'a', label: 'Alfa' },
+        { value: 'b', label: 'Beta' },
+      ],
+    })
     expect(formatScreenCellValue(f, JSON.stringify(['a', 'b']))).toBe('Alfa, Beta')
     expect(formatScreenCellValue(f, JSON.stringify(['a', 'x']))).toBe('Alfa, x')
   })

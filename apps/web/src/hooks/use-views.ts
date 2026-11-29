@@ -24,12 +24,16 @@ export function useViews(moduleSlug: string) {
     try {
       const raw = localStorage.getItem(key)
       setViews(raw ? JSON.parse(raw) : [])
-    } catch { /* localStorage indisponível (navegação privada, cota cheia): segue sem a preferência */ }
+    } catch {
+      /* localStorage indisponível (navegação privada, cota cheia): segue sem a preferência */
+    }
   }, [key])
 
   useEffect(() => {
     load()
-    void pullSetting<SavedView[]>(key).then(remote => { if (remote) load() })
+    void pullSetting<SavedView[]>(key).then((remote) => {
+      if (remote) load()
+    })
     const handler = (e: Event) => {
       if ((e as CustomEvent).detail?.key === key) load()
     }
@@ -37,21 +41,30 @@ export function useViews(moduleSlug: string) {
     return () => window.removeEventListener(VIEWS_EVENT, handler)
   }, [key, load])
 
-  const persist = useCallback((next: SavedView[]) => {
-    pushSetting(key, next)               // cache local + backend
-    setViews(next)
-    window.dispatchEvent(new CustomEvent(VIEWS_EVENT, { detail: { key } }))
-  }, [key])
+  const persist = useCallback(
+    (next: SavedView[]) => {
+      pushSetting(key, next) // cache local + backend
+      setViews(next)
+      window.dispatchEvent(new CustomEvent(VIEWS_EVENT, { detail: { key } }))
+    },
+    [key],
+  )
 
-  const saveView = useCallback((name: string, state: ViewState): SavedView => {
-    const view: SavedView = { id: `v${Date.now()}`, name, ...state, createdAt: Date.now() }
-    persist([...views, view])
-    return view
-  }, [views, persist])
+  const saveView = useCallback(
+    (name: string, state: ViewState): SavedView => {
+      const view: SavedView = { id: `v${Date.now()}`, name, ...state, createdAt: Date.now() }
+      persist([...views, view])
+      return view
+    },
+    [views, persist],
+  )
 
-  const deleteView = useCallback((id: string) => {
-    persist(views.filter(v => v.id !== id))
-  }, [views, persist])
+  const deleteView = useCallback(
+    (id: string) => {
+      persist(views.filter((v) => v.id !== id))
+    },
+    [views, persist],
+  )
 
   return { views, saveView, deleteView }
 }

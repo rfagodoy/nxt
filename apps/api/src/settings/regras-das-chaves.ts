@@ -22,7 +22,10 @@
  * `nxt:secret-box:`.
  */
 export type Quem = 'todos' | 'admin' | 'ninguem'
-export interface RegraDaChave { leitura: Quem; gravacao: Quem }
+export interface RegraDaChave {
+  leitura: Quem
+  gravacao: Quem
+}
 
 const FECHADA: RegraDaChave = { leitura: 'ninguem', gravacao: 'ninguem' }
 const DA_ORGANIZACAO: RegraDaChave = { leitura: 'todos', gravacao: 'admin' }
@@ -36,7 +39,8 @@ const PREFIXOS_DE_TODOS = ['nxt:me:', 'nxt:columns:', 'nxt:sections:', 'nxt:fiel
 export function regraDaChave(chave: string): RegraDaChave {
   if (CHAVES_FECHADAS.includes(chave)) return FECHADA
   if (PREFIXOS_FECHADOS.some((p) => chave.startsWith(p))) return FECHADA
-  if (chave.startsWith(PREFIXO_DA_ORGANIZACAO) && chave.length > PREFIXO_DA_ORGANIZACAO.length) return DA_ORGANIZACAO
+  if (chave.startsWith(PREFIXO_DA_ORGANIZACAO) && chave.length > PREFIXO_DA_ORGANIZACAO.length)
+    return DA_ORGANIZACAO
   if (PREFIXOS_DE_TODOS.some((p) => chave.startsWith(p) && chave.length > p.length)) return DE_TODOS
   return FECHADA
 }

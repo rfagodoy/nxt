@@ -8,12 +8,16 @@ describe('nomeDaCopia', () => {
 
   it('numera quando o nome já está em uso', () => {
     expect(nomeDaCopia('Tela A', ['Cópia de Tela A'])).toBe('Cópia de Tela A (2)')
-    expect(nomeDaCopia('Tela A', ['Cópia de Tela A', 'Cópia de Tela A (2)'])).toBe('Cópia de Tela A (3)')
+    expect(nomeDaCopia('Tela A', ['Cópia de Tela A', 'Cópia de Tela A (2)'])).toBe(
+      'Cópia de Tela A (3)',
+    )
   })
 
   it('duplicar uma cópia não empilha prefixo nem número', () => {
     expect(nomeDaCopia('Cópia de Tela A', ['Cópia de Tela A'])).toBe('Cópia de Tela A (2)')
-    expect(nomeDaCopia('Cópia de Tela A (2)', ['Cópia de Tela A', 'Cópia de Tela A (2)'])).toBe('Cópia de Tela A (3)')
+    expect(nomeDaCopia('Cópia de Tela A (2)', ['Cópia de Tela A', 'Cópia de Tela A (2)'])).toBe(
+      'Cópia de Tela A (3)',
+    )
   })
 
   it('não devolve string vazia quando o nome é só o prefixo', () => {

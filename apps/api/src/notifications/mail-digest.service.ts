@@ -46,13 +46,18 @@ export class MailDigestService implements OnModuleInit {
     if (this.rodando) return
     this.rodando = true
     try {
-      await this.trava.executar('resumo-email:ciclo', TRAVA_CICLO_MS, async () => {
-        const orgs = await this.prisma.organization.findMany({ select: { id: true } })
-        // o canal é POR ORGANIZAÇÃO: uma pode ter SMTP e outra não
-        for (const org of orgs) {
-          if (await this.mailer.enabled(org.id)) await this.runOrg(org.id)
-        }
-      }, false)
+      await this.trava.executar(
+        'resumo-email:ciclo',
+        TRAVA_CICLO_MS,
+        async () => {
+          const orgs = await this.prisma.organization.findMany({ select: { id: true } })
+          // o canal é POR ORGANIZAÇÃO: uma pode ter SMTP e outra não
+          for (const org of orgs) {
+            if (await this.mailer.enabled(org.id)) await this.runOrg(org.id)
+          }
+        },
+        false,
+      )
     } catch (e) {
       this.logger.error(`resumo diário falhou: ${String(e)}`)
     } finally {
@@ -75,15 +80,21 @@ export class MailDigestService implements OnModuleInit {
 
     /* A trava do dia só é pega na hora certa e NÃO é liberada: é ela que diz "já saiu
        hoje". Se o envio falhar, a trava é solta e o próximo ciclo tenta de novo. */
-    const r = await this.trava.executar(`resumo-email:${organizationId}:${hoje}`, TRAVA_DO_DIA_MS, async () => {
-      const enviados = params.resumoDiario ? await this.enviar(organizationId) : 0
-      /* gate próprio: quem desliga o resumo pessoal não está desligando os alertas de
+    const r = await this.trava.executar(
+      `resumo-email:${organizationId}:${hoje}`,
+      TRAVA_DO_DIA_MS,
+      async () => {
+        const enviados = params.resumoDiario ? await this.enviar(organizationId) : 0
+        /* gate próprio: quem desliga o resumo pessoal não está desligando os alertas de
          contrato (e vice-versa) — são públicos e decisões diferentes. */
-      const contratos = await this.contractAlerts.enviar(organizationId)
-      return { enviados, contratos }
-    }, false)
+        const contratos = await this.contractAlerts.enviar(organizationId)
+        return { enviados, contratos }
+      },
+      false,
+    )
     if (!r.executou) return 0
-    if (r.resultado.enviados > 0) this.logger.log(`resumo diário enviado para ${r.resultado.enviados} pessoa(s)`)
+    if (r.resultado.enviados > 0)
+      this.logger.log(`resumo diário enviado para ${r.resultado.enviados} pessoa(s)`)
     return r.resultado.enviados + r.resultado.contratos
   }
 
@@ -94,7 +105,14 @@ export class MailDigestService implements OnModuleInit {
     const pendentes = await this.prisma.notification.findMany({
       where: { organizationId, userId: { not: null }, emailedAt: null, reads: { none: {} } },
       orderBy: { createdAt: 'asc' },
-      select: { id: true, userId: true, titulo: true, mensagem: true, severidade: true, createdAt: true },
+      select: {
+        id: true,
+        userId: true,
+        titulo: true,
+        mensagem: true,
+        severidade: true,
+        createdAt: true,
+      },
     })
     if (pendentes.length === 0) return 0
 
@@ -115,13 +133,17 @@ export class MailDigestService implements OnModuleInit {
       const itens = porUsuario.get(u.id) ?? []
       if (itens.length === 0 || !u.email) continue
 
-      const linhas = itens.map((n) => `
+      const linhas = itens
+        .map(
+          (n) => `
         <tr>
           <td style="padding:8px 0;border-bottom:1px solid #eef1f0">
             <div style="font-weight:600">${escapeHtml(n.titulo)}</div>
             <div style="color:#4b5551">${escapeHtml(n.mensagem)}</div>
           </td>
-        </tr>`).join('')
+        </tr>`,
+        )
+        .join('')
 
       const ok = await this.mailer.send(organizationId, {
         to: u.email,

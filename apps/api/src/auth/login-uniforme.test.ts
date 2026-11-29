@@ -39,8 +39,16 @@ function montar(usuario: Record<string, unknown> | null, falhasRecentes = 0) {
 
 function usuario(extra: Record<string, unknown> = {}) {
   return {
-    id: 'u1', email: 'ana@x.com', name: 'Ana', role: 'user', organizationId: 'org',
-    passwordHash: HASH, status: 'ATIVO', failedLoginAttempts: 0, lockedUntil: null, ...extra,
+    id: 'u1',
+    email: 'ana@x.com',
+    name: 'Ana',
+    role: 'user',
+    organizationId: 'org',
+    passwordHash: HASH,
+    status: 'ATIVO',
+    failedLoginAttempts: 0,
+    lockedUntil: null,
+    ...extra,
   }
 }
 
@@ -68,9 +76,14 @@ describe('login responde igual para conta inexistente e senha errada', () => {
   })
 
   it('e-mail inexistente com falhas recentes: o mesmo 423 da conta existente bloqueada', async () => {
-    const inexistente = await erroDe(montar(null, MAX_FAILED_ATTEMPTS).service.login('nao@existe.com', 'x'))
+    const inexistente = await erroDe(
+      montar(null, MAX_FAILED_ATTEMPTS).service.login('nao@existe.com', 'x'),
+    )
     const bloqueada = await erroDe(
-      montar(usuario({ lockedUntil: new Date(Date.now() + 60_000) })).service.login('ana@x.com', 'x'),
+      montar(usuario({ lockedUntil: new Date(Date.now() + 60_000) })).service.login(
+        'ana@x.com',
+        'x',
+      ),
     )
     expect(inexistente.getStatus()).toBe(423)
     expect(bloqueada.getStatus()).toBe(423)
@@ -96,7 +109,9 @@ describe('login responde igual para conta inexistente e senha errada', () => {
   })
 
   it('usuário inativo com a senha certa: 401 igual ao da senha errada', async () => {
-    const inativo = await erroDe(montar(usuario({ status: 'INATIVO' })).service.login('ana@x.com', SENHA))
+    const inativo = await erroDe(
+      montar(usuario({ status: 'INATIVO' })).service.login('ana@x.com', SENHA),
+    )
     const errada = await erroDe(montar(usuario()).service.login('ana@x.com', 'errada'))
     expect(inativo).toBeInstanceOf(UnauthorizedException)
     expect(inativo.message).toBe(errada.message)

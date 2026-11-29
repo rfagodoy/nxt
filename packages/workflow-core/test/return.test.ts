@@ -1,14 +1,19 @@
 import { describe, it, expect } from 'vitest'
 import type { WfGraph, WfEffect } from '../src/types'
 import {
-  startProcess, completeToken, returnToken, returnTargets,
-  makeCounterRuntime, WfError,
+  startProcess,
+  completeToken,
+  returnToken,
+  returnTargets,
+  makeCounterRuntime,
+  WfError,
 } from '../src/interpreter'
 
 const kinds = (effects: WfEffect[]) => effects.map((e) => e.kind)
 const firstToken = (effects: WfEffect[]) => {
   const e = effects.find((x) => x.kind === 'createTask' || x.kind === 'runService')
-  if (!e || (e.kind !== 'createTask' && e.kind !== 'runService')) throw new Error('sem token no efeito')
+  if (!e || (e.kind !== 'createTask' && e.kind !== 'runService'))
+    throw new Error('sem token no efeito')
   return e.token.id
 }
 const tokenAt = (state: { tokens: Array<{ id: string; nodeId: string }> }, nodeId: string) => {
@@ -77,7 +82,9 @@ describe('devolver — fluxo linear', () => {
     const rt = makeCounterRuntime()
     const r0 = startProcess(linear, {}, rt)
     const r1 = completeToken(linear, r0.state, firstToken(r0.effects), {}, rt)
-    expect(() => returnToken(linear, r1.state, firstToken(r1.effects), 'start', rt)).toThrow(/atividade humana/)
+    expect(() => returnToken(linear, r1.state, firstToken(r1.effects), 'start', rt)).toThrow(
+      /atividade humana/,
+    )
   })
 })
 
@@ -178,29 +185,41 @@ describe('devolver — ação automática já executada', () => {
 
   it('RECUSA a devolução em vez de arriscar duplicar a operação', () => {
     const { rt, state } = chegaEmB()
-    expect(() => returnToken(comConector, state, tokenAt(state, 'B'), 'A', rt)).toThrow(/já foi executada/)
+    expect(() => returnToken(comConector, state, tokenAt(state, 'B'), 'A', rt)).toThrow(
+      /já foi executada/,
+    )
   })
 
   it('libera quando o conector é declarado IDEMPOTENT', () => {
-    const g: WfGraph = { ...comConector, nodes: { ...comConector.nodes, S: { ...comConector.nodes.S, onReturn: 'IDEMPOTENT' } } }
+    const g: WfGraph = {
+      ...comConector,
+      nodes: { ...comConector.nodes, S: { ...comConector.nodes.S, onReturn: 'IDEMPOTENT' } },
+    }
     const rt = makeCounterRuntime()
     const r0 = startProcess(g, {}, rt)
     const r1 = completeToken(g, r0.state, firstToken(r0.effects), {}, rt)
     const r2 = completeToken(g, r1.state, tokenAt(r1.state, 'S'), {}, rt)
 
-    expect(returnTargets(g, r2.state, tokenAt(r2.state, 'B'))).toEqual([{ nodeId: 'A', name: 'Preencher' }])
+    expect(returnTargets(g, r2.state, tokenAt(r2.state, 'B'))).toEqual([
+      { nodeId: 'A', name: 'Preencher' },
+    ])
     const r3 = returnToken(g, r2.state, tokenAt(r2.state, 'B'), 'A', rt)
     expect(r3.state.tokens.map((t) => t.nodeId)).toEqual(['A'])
   })
 
   it('COMPENSATE é LIBERADO no motor (a inversa roda no backend — F5)', () => {
-    const g: WfGraph = { ...comConector, nodes: { ...comConector.nodes, S: { ...comConector.nodes.S, onReturn: 'COMPENSATE' } } }
+    const g: WfGraph = {
+      ...comConector,
+      nodes: { ...comConector.nodes, S: { ...comConector.nodes.S, onReturn: 'COMPENSATE' } },
+    }
     const rt = makeCounterRuntime()
     const r0 = startProcess(g, {}, rt)
     const r1 = completeToken(g, r0.state, firstToken(r0.effects), {}, rt)
     const r2 = completeToken(g, r1.state, tokenAt(r1.state, 'S'), {}, rt)
     // não bloqueado: o alvo A aparece como usável (sem blockedBy)
-    expect(returnTargets(g, r2.state, tokenAt(r2.state, 'B'))).toEqual([{ nodeId: 'A', name: 'Preencher' }])
+    expect(returnTargets(g, r2.state, tokenAt(r2.state, 'B'))).toEqual([
+      { nodeId: 'A', name: 'Preencher' },
+    ])
     // e a devolução em si é aceita pelo motor (o backend cuida da compensação)
     const r3 = returnToken(g, r2.state, tokenAt(r2.state, 'B'), 'A', rt)
     expect(r3.state.tokens.map((t) => t.nodeId)).toEqual(['A'])

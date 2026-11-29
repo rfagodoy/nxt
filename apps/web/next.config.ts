@@ -10,7 +10,9 @@ const isProd = process.env.NODE_ENV === 'production'
 function versao(): string {
   if (process.env.NXT_VERSAO) return process.env.NXT_VERSAO
   try {
-    return execSync('git describe --tags --always', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()
+    return execSync('git describe --tags --always', { stdio: ['ignore', 'pipe', 'ignore'] })
+      .toString()
+      .trim()
   } catch {
     return process.env.npm_package_version ?? 'desconhecida'
   }
@@ -23,7 +25,10 @@ const securityHeaders = [
   { key: 'X-Frame-Options', value: 'DENY' },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), interest-cohort=()' },
+  {
+    key: 'Permissions-Policy',
+    value: 'camera=(), microphone=(), geolocation=(), interest-cohort=()',
+  },
   { key: 'X-DNS-Prefetch-Control', value: 'off' },
   // S-32: a página não divide contexto com janela de outra origem, e nada daqui é
   // embutido por outro site.
@@ -40,7 +45,12 @@ const nextConfig: NextConfig = {
   env: { NEXT_PUBLIC_NXT_VERSAO: versao() },
   // Não anunciar o framework (remove o header X-Powered-By: Next.js).
   poweredByHeader: false,
-  transpilePackages: ['@nxt/types', '@nxt/contracts-core', '@nxt/workflow-core', '@nxt/screens-core'],
+  transpilePackages: [
+    '@nxt/types',
+    '@nxt/contracts-core',
+    '@nxt/workflow-core',
+    '@nxt/screens-core',
+  ],
   webpack: (config) => {
     config.externals = [...(config.externals || []), { canvas: 'canvas' }]
     return config
@@ -48,8 +58,14 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: '/:path*', headers: securityHeaders },
-      { source: '/api/:path*', headers: [{ key: 'Content-Security-Policy', value: CSP_SEM_PAGINA }] },
-      { source: '/bff/:path*', headers: [{ key: 'Content-Security-Policy', value: CSP_SEM_PAGINA }] },
+      {
+        source: '/api/:path*',
+        headers: [{ key: 'Content-Security-Policy', value: CSP_SEM_PAGINA }],
+      },
+      {
+        source: '/bff/:path*',
+        headers: [{ key: 'Content-Security-Policy', value: CSP_SEM_PAGINA }],
+      },
     ]
   },
   /* /processes → /workflows (2026-08-21): a rota em inglês diferia de /processos (a

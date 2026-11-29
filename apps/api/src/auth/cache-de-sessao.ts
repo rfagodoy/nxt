@@ -17,7 +17,10 @@ export class CacheDeSessao {
     private readonly agora: () => number = Date.now,
   ) {}
 
-  async obter(userId: string, carregar: () => Promise<EstadoDaSessao | null>): Promise<EstadoDaSessao | null> {
+  async obter(
+    userId: string,
+    carregar: () => Promise<EstadoDaSessao | null>,
+  ): Promise<EstadoDaSessao | null> {
     const agora = this.agora()
     const item = this.itens.get(userId)
     if (item && item.ate > agora) return item.estado

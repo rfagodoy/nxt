@@ -20,8 +20,10 @@ export function AuthShell({
   return (
     <div className="min-h-screen grid lg:grid-cols-2 bg-forest text-white font-sans">
       {/* Painel esquerdo — marca (Forest Ink) */}
-      <div className="relative hidden lg:flex flex-col justify-between overflow-hidden p-12
-                      bg-gradient-to-br from-[hsl(156_40%_10%)] to-[hsl(150_46%_5%)]">
+      <div
+        className="relative hidden lg:flex flex-col justify-between overflow-hidden p-12
+                      bg-gradient-to-br from-[hsl(156_40%_10%)] to-[hsl(150_46%_5%)]"
+      >
         <div className="pointer-events-none absolute -right-16 -top-20 h-72 w-72 rounded-full bg-primary/20 blur-3xl" />
         <div className="pointer-events-none absolute bottom-10 right-24 h-40 w-40 rounded-full bg-spark/10 blur-3xl" />
 
@@ -31,12 +33,16 @@ export function AuthShell({
             <span className="text-2xl font-bold tracking-tight text-white">
               N<span className="text-primary">x</span>t
             </span>
-            <span className="ml-2 font-mono text-[10px] uppercase tracking-[0.3em] text-white/40">Solutions</span>
+            <span className="ml-2 font-mono text-[10px] uppercase tracking-[0.3em] text-white/40">
+              Solutions
+            </span>
           </div>
         </div>
 
         <h1 className="relative text-4xl font-semibold tracking-tight leading-tight xl:text-5xl">
-          Soluções inteligentes<br />que <span className="text-primary">evoluem</span> com você.
+          Soluções inteligentes
+          <br />
+          que <span className="text-primary">evoluem</span> com você.
         </h1>
 
         <p className="relative font-mono text-xs text-white/40">© 2026 Nxt · Evoluir com você</p>

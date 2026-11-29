@@ -3,10 +3,13 @@ import assert from 'node:assert/strict'
 import { conferirVersoes, conferirLinhaDoNode } from '../check-versao.mjs'
 
 test('versões iguais passam', () => {
-  assert.deepEqual(conferirVersoes([
-    { caminho: 'package.json', versao: '2.3.0' },
-    { caminho: 'apps/api/package.json', versao: '2.3.0' },
-  ]), [])
+  assert.deepEqual(
+    conferirVersoes([
+      { caminho: 'package.json', versao: '2.3.0' },
+      { caminho: 'apps/api/package.json', versao: '2.3.0' },
+    ]),
+    [],
+  )
 })
 
 test('versão diferente aponta o arquivo e as duas versões', () => {
@@ -21,10 +24,17 @@ test('versão diferente aponta o arquivo e as duas versões', () => {
 })
 
 test('pacote sem versão é problema', () => {
-  assert.equal(conferirVersoes([{ caminho: 'package.json', versao: '2.3.0' }, { caminho: 'x/package.json', versao: undefined }]).length, 1)
+  assert.equal(
+    conferirVersoes([
+      { caminho: 'package.json', versao: '2.3.0' },
+      { caminho: 'x/package.json', versao: undefined },
+    ]).length,
+    1,
+  )
 })
 
-const CI_OK = 'steps:\n  - uses: actions/setup-node@v4\n    with:\n      node-version-file: .nvmrc\n'
+const CI_OK =
+  'steps:\n  - uses: actions/setup-node@v4\n    with:\n      node-version-file: .nvmrc\n'
 
 test('linha do Node coerente passa', () => {
   assert.deepEqual(conferirLinhaDoNode({ nvmrc: '24\n', engines: '>=24 <25', ci: CI_OK }), [])

@@ -14,7 +14,9 @@ describe('validarAmbiente (A-05, D-04)', () => {
   })
 
   it('produção completa passa', () => {
-    expect(validarAmbiente({ ...BASE, NODE_ENV: 'production', MAIL_ENCRYPTION_KEY: CHAVE })).toEqual([])
+    expect(
+      validarAmbiente({ ...BASE, NODE_ENV: 'production', MAIL_ENCRYPTION_KEY: CHAVE }),
+    ).toEqual([])
   })
 
   it('obrigatórias ausentes são listadas juntas', () => {
@@ -27,13 +29,23 @@ describe('validarAmbiente (A-05, D-04)', () => {
     expect(validarAmbiente({ ...BASE, DATABASE_URL: 'postgres://x' })[0]).toMatch(/^DATABASE_URL/)
   })
 
-  it.each(['PORT', 'THROTTLE_TTL', 'THROTTLE_LIMIT', 'AUTH_MAX_FAILED', 'AUTH_LOCK_MINUTES', 'AUTH_IP_MAX', 'AUTH_REFRESH_TTL_DAYS', 'MAIL_PORT', 'ERROS_RETENCAO_DIAS', 'AUTH_SESSION_MAX_HOURS', 'AUTH_SESSION_CACHE_MS'])(
-    '%s precisa ser inteiro positivo', (chave) => {
-      expect(validarAmbiente({ ...BASE, [chave]: 'abc' })[0]).toMatch(new RegExp(`^${chave}`))
-      expect(validarAmbiente({ ...BASE, [chave]: '0' })[0]).toMatch(new RegExp(`^${chave}`))
-      expect(validarAmbiente({ ...BASE, [chave]: '30' })).toEqual([])
-    },
-  )
+  it.each([
+    'PORT',
+    'THROTTLE_TTL',
+    'THROTTLE_LIMIT',
+    'AUTH_MAX_FAILED',
+    'AUTH_LOCK_MINUTES',
+    'AUTH_IP_MAX',
+    'AUTH_REFRESH_TTL_DAYS',
+    'MAIL_PORT',
+    'ERROS_RETENCAO_DIAS',
+    'AUTH_SESSION_MAX_HOURS',
+    'AUTH_SESSION_CACHE_MS',
+  ])('%s precisa ser inteiro positivo', (chave) => {
+    expect(validarAmbiente({ ...BASE, [chave]: 'abc' })[0]).toMatch(new RegExp(`^${chave}`))
+    expect(validarAmbiente({ ...BASE, [chave]: '0' })[0]).toMatch(new RegExp(`^${chave}`))
+    expect(validarAmbiente({ ...BASE, [chave]: '30' })).toEqual([])
+  })
 
   it('valores de lista', () => {
     expect(validarAmbiente({ ...BASE, STORAGE_DRIVER: 'ftp' })[0]).toMatch(/^STORAGE_DRIVER/)
@@ -55,12 +67,21 @@ describe('validarAmbiente (A-05, D-04)', () => {
   })
 
   it('produção com MAIL_ENCRYPTION_KEY curta ou igual ao segredo do JWT não sobe', () => {
-    expect(validarAmbiente({ ...BASE, NODE_ENV: 'production', MAIL_ENCRYPTION_KEY: 'curta' })[0]).toMatch(/^MAIL_ENCRYPTION_KEY/)
-    expect(validarAmbiente({ ...BASE, NODE_ENV: 'production', MAIL_ENCRYPTION_KEY: SEGREDO })[0]).toMatch(/diferente/)
+    expect(
+      validarAmbiente({ ...BASE, NODE_ENV: 'production', MAIL_ENCRYPTION_KEY: 'curta' })[0],
+    ).toMatch(/^MAIL_ENCRYPTION_KEY/)
+    expect(
+      validarAmbiente({ ...BASE, NODE_ENV: 'production', MAIL_ENCRYPTION_KEY: SEGREDO })[0],
+    ).toMatch(/diferente/)
   })
 
   it('a mensagem nunca mostra o valor', () => {
-    const p = validarAmbiente({ ...BASE, NODE_ENV: 'production', MAIL_ENCRYPTION_KEY: SEGREDO, PORT: 'segredo-porta' })
+    const p = validarAmbiente({
+      ...BASE,
+      NODE_ENV: 'production',
+      MAIL_ENCRYPTION_KEY: SEGREDO,
+      PORT: 'segredo-porta',
+    })
     expect(p.join(' ')).not.toContain(SEGREDO)
     expect(p.join(' ')).not.toContain('segredo-porta')
   })

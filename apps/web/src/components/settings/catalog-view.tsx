@@ -38,12 +38,20 @@ interface Props {
  * Carrega o catálogo por inteiro (CNAE ~1.332 = payload pequeno) e filtra no cliente.
  * O combobox do parceiro segue usando a busca server-side `/api/cnae?search=`.
  */
-export function CatalogViewPage({ title, description, icon: Icon, endpoint, inativosKey, largeCatalog, codeLabel = 'Código' }: Props) {
+export function CatalogViewPage({
+  title,
+  description,
+  icon: Icon,
+  endpoint,
+  inativosKey,
+  largeCatalog,
+  codeLabel = 'Código',
+}: Props) {
   const { inactive, toggle } = useCatalogInactive(inativosKey)
 
-  const [all, setAll]         = useState<CatalogEntry[]>([])
-  const [search, setSearch]   = useState('')
-  const [status, setStatus]   = useState<StatusFilter>('all')
+  const [all, setAll] = useState<CatalogEntry[]>([])
+  const [search, setSearch] = useState('')
+  const [status, setStatus] = useState<StatusFilter>('all')
   const [loading, setLoading] = useState(true)
 
   // Carga única do catálogo inteiro.
@@ -57,7 +65,9 @@ export function CatalogViewPage({ title, description, icon: Icon, endpoint, inat
       setAll(data ?? [])
       setLoading(false)
     })()
-    return () => { alive = false }
+    return () => {
+      alive = false
+    }
   }, [endpoint, largeCatalog])
 
   const isActive = (code: string) => !inactive.has(code)
@@ -65,9 +75,10 @@ export function CatalogViewPage({ title, description, icon: Icon, endpoint, inat
   // Busca + filtro de status (sobre o catálogo completo).
   const displayed = useMemo(() => {
     const q = search.trim().toLowerCase()
-    return all.filter(r => {
-      if (q && !r.code.toLowerCase().includes(q) && !r.descricao.toLowerCase().includes(q)) return false
-      if (status === 'active')   return isActive(r.code)
+    return all.filter((r) => {
+      if (q && !r.code.toLowerCase().includes(q) && !r.descricao.toLowerCase().includes(q))
+        return false
+      if (status === 'active') return isActive(r.code)
       if (status === 'inactive') return !isActive(r.code)
       return true
     })
@@ -76,7 +87,12 @@ export function CatalogViewPage({ title, description, icon: Icon, endpoint, inat
   const activeCount = all.reduce((n, r) => n + (isActive(r.code) ? 1 : 0), 0)
 
   const handleExport = async () => {
-    const slug = title.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
+    const slug = title
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[̀-ͯ]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '')
     await exportExcel({
       fileName: slug || 'catalogo',
       sheet: title.slice(0, 28),
@@ -91,46 +107,89 @@ export function CatalogViewPage({ title, description, icon: Icon, endpoint, inat
     })
   }
 
-  const footer = loading
-    ? 'carregando…'
-    : displayed.length === all.length
-      ? <>{all.length} registro{all.length !== 1 ? 's' : ''} · {activeCount} ativo{activeCount !== 1 ? 's' : ''}</>
-      : <>{displayed.length} de {all.length} registro{all.length !== 1 ? 's' : ''}</>
+  const footer = loading ? (
+    'carregando…'
+  ) : displayed.length === all.length ? (
+    <>
+      {all.length} registro{all.length !== 1 ? 's' : ''} · {activeCount} ativo
+      {activeCount !== 1 ? 's' : ''}
+    </>
+  ) : (
+    <>
+      {displayed.length} de {all.length} registro{all.length !== 1 ? 's' : ''}
+    </>
+  )
 
   return (
     <SettingsTableShell
-      title={title} description={description} icon={Icon}
-      search={search} onSearchChange={setSearch} searchPlaceholder="Buscar por código ou descrição..."
-      status={status} onStatusChange={setStatus}
-      onExport={handleExport} exportDisabled={displayed.length === 0}
+      title={title}
+      description={description}
+      icon={Icon}
+      search={search}
+      onSearchChange={setSearch}
+      searchPlaceholder="Buscar por código ou descrição..."
+      status={status}
+      onStatusChange={setStatus}
+      onExport={handleExport}
+      exportDisabled={displayed.length === 0}
       footer={footer}
     >
       <thead className="sticky top-0 z-10 [&_th]:bg-muted">
         <tr className="border-b">
           <th className={cn('text-left font-medium text-muted-foreground w-8', DENS_CAB)}>#</th>
-          <th className={cn('text-left font-medium text-muted-foreground w-32', DENS_CAB)}>{codeLabel}</th>
+          <th className={cn('text-left font-medium text-muted-foreground w-32', DENS_CAB)}>
+            {codeLabel}
+          </th>
           <th className={cn('text-left font-medium text-muted-foreground', DENS_CAB)}>Descrição</th>
-          <th className={cn('text-center font-medium text-muted-foreground w-20', DENS_CAB)}>Ativo</th>
+          <th className={cn('text-center font-medium text-muted-foreground w-20', DENS_CAB)}>
+            Ativo
+          </th>
         </tr>
       </thead>
       <tbody>
         {loading ? (
-          <tr><td colSpan={4} className="px-4 py-8 text-center text-muted-foreground">Carregando…</td></tr>
-        ) : displayed.length === 0 ? (
-          <tr><td colSpan={4} className="px-4 py-8 text-center text-muted-foreground">Nenhum resultado para a busca/filtro.</td></tr>
-        ) : displayed.map((r, idx) => (
-          <tr key={r.code} className={cn('border-b last:border-0 hover:bg-muted/30 transition-colors', !isActive(r.code) && 'opacity-50')}>
-            <td className={cn(DENS_CEL, 'text-muted-foreground tabular-nums')}>{idx + 1}</td>
-            <td className={cn(DENS_CEL, 'font-mono text-muted-foreground whitespace-nowrap')}>{r.code}</td>
-            <td className={cn(DENS_CEL, 'font-medium')}>{r.descricao}</td>
-            <td className={cn(DENS_CEL, 'text-center')}>
-              <button type="button" onClick={() => toggle(r.code)} title={isActive(r.code) ? 'Desativar' : 'Ativar'}
-                className="inline-flex items-center justify-center transition-colors">
-                {isActive(r.code) ? <ToggleRight className="h-5 w-5 text-primary" /> : <ToggleLeft className="h-5 w-5 text-muted-foreground" />}
-              </button>
+          <tr>
+            <td colSpan={4} className="px-4 py-8 text-center text-muted-foreground">
+              Carregando…
             </td>
           </tr>
-        ))}
+        ) : displayed.length === 0 ? (
+          <tr>
+            <td colSpan={4} className="px-4 py-8 text-center text-muted-foreground">
+              Nenhum resultado para a busca/filtro.
+            </td>
+          </tr>
+        ) : (
+          displayed.map((r, idx) => (
+            <tr
+              key={r.code}
+              className={cn(
+                'border-b last:border-0 hover:bg-muted/30 transition-colors',
+                !isActive(r.code) && 'opacity-50',
+              )}
+            >
+              <td className={cn(DENS_CEL, 'text-muted-foreground tabular-nums')}>{idx + 1}</td>
+              <td className={cn(DENS_CEL, 'font-mono text-muted-foreground whitespace-nowrap')}>
+                {r.code}
+              </td>
+              <td className={cn(DENS_CEL, 'font-medium')}>{r.descricao}</td>
+              <td className={cn(DENS_CEL, 'text-center')}>
+                <button
+                  type="button"
+                  onClick={() => toggle(r.code)}
+                  title={isActive(r.code) ? 'Desativar' : 'Ativar'}
+                  className="inline-flex items-center justify-center transition-colors"
+                >
+                  {isActive(r.code) ? (
+                    <ToggleRight className="h-5 w-5 text-primary" />
+                  ) : (
+                    <ToggleLeft className="h-5 w-5 text-muted-foreground" />
+                  )}
+                </button>
+              </td>
+            </tr>
+          ))
+        )}
       </tbody>
     </SettingsTableShell>
   )

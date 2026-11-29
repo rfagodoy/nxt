@@ -14,7 +14,12 @@
  */
 import { PrismaClient } from '@prisma/client'
 import { randomUUID } from 'node:crypto'
-import { novoRegistro, carregarRegistro, apagarCriados, exigirMarcaLivre } from './smoke/registro-de-criados.mjs'
+import {
+  novoRegistro,
+  carregarRegistro,
+  apagarCriados,
+  exigirMarcaLivre,
+} from './smoke/registro-de-criados.mjs'
 
 const prisma = new PrismaClient()
 const MARCA = 'DEMO'
@@ -45,20 +50,54 @@ function cnpjDe(i) {
   return base + d1 + d2
 }
 
-const RAZOES = ['Alfa', 'Bravo', 'Cedro', 'Delta', 'Everest', 'Ferrus', 'Gaia', 'Horizonte',
-  'Ipê', 'Jangada', 'Kaizen', 'Lumen', 'Marlim', 'Nimbus', 'Órion', 'Pampa', 'Quartzo',
-  'Rubi', 'Sirius', 'Titan', 'Umbra', 'Vertex', 'Wander', 'Xisto', 'Zênite']
+const RAZOES = [
+  'Alfa',
+  'Bravo',
+  'Cedro',
+  'Delta',
+  'Everest',
+  'Ferrus',
+  'Gaia',
+  'Horizonte',
+  'Ipê',
+  'Jangada',
+  'Kaizen',
+  'Lumen',
+  'Marlim',
+  'Nimbus',
+  'Órion',
+  'Pampa',
+  'Quartzo',
+  'Rubi',
+  'Sirius',
+  'Titan',
+  'Umbra',
+  'Vertex',
+  'Wander',
+  'Xisto',
+  'Zênite',
+]
 const SUFIXOS = ['LTDA', 'S/A', 'ME', 'EIRELI', 'Serviços', 'Engenharia', 'Logística', 'Tecnologia']
-const OBJETOS = ['Manutenção predial', 'Locação de veículos', 'Consultoria tributária',
-  'Fornecimento de material de escritório', 'Serviços de limpeza', 'Suporte de TI',
-  'Vigilância patrimonial', 'Assessoria jurídica', 'Transporte de cargas',
-  'Licenciamento de software', 'Obras civis', 'Marketing digital']
+const OBJETOS = [
+  'Manutenção predial',
+  'Locação de veículos',
+  'Consultoria tributária',
+  'Fornecimento de material de escritório',
+  'Serviços de limpeza',
+  'Suporte de TI',
+  'Vigilância patrimonial',
+  'Assessoria jurídica',
+  'Transporte de cargas',
+  'Licenciamento de software',
+  'Obras civis',
+  'Marketing digital',
+]
 
 /* Distribuição das situações: proporções de uma carteira real — a maioria vigente,
    uma minoria em cada estado terminal. Gráfico com fatias iguais não parece dado. */
 const SITUACOES_CONTRATO = [
   ...Array(26).fill('VIGENTE'),
-  ...Array(11).fill('VENCIDO_ALVO'),   // grava VIGENTE com término no passado → deriva VENCIDO
+  ...Array(11).fill('VENCIDO_ALVO'), // grava VIGENTE com término no passado → deriva VENCIDO
   ...Array(8).fill('EM_CADASTRO'),
   ...Array(7).fill('ENCERRADO'),
   ...Array(4).fill('RESCINDIDO'),
@@ -89,11 +128,20 @@ async function limparAnterior() {
 }
 
 async function exigirDemoLivre() {
-  exigirMarcaLivre({
-    [`parceiro(s) "${MARCA} …" fora do registro`]: await prisma.partner.count({ where: { razaoSocial: { startsWith: `${MARCA} ` } } }),
-    [`contrato(s) "${MARCA} …" fora do registro`]: await prisma.contract.count({ where: { titulo: { startsWith: `${MARCA} ` } } }),
-    [`processo(s) com origem ${MARCA} fora do registro`]: await prisma.processInstance.count({ where: { state: { contains: `"origem":"${MARCA}"` } } }),
-  }, 'Eles não foram criados por um seed-demo registrado nesta máquina; confira e remova à mão, ou use outro banco.')
+  exigirMarcaLivre(
+    {
+      [`parceiro(s) "${MARCA} …" fora do registro`]: await prisma.partner.count({
+        where: { razaoSocial: { startsWith: `${MARCA} ` } },
+      }),
+      [`contrato(s) "${MARCA} …" fora do registro`]: await prisma.contract.count({
+        where: { titulo: { startsWith: `${MARCA} ` } },
+      }),
+      [`processo(s) com origem ${MARCA} fora do registro`]: await prisma.processInstance.count({
+        where: { state: { contains: `"origem":"${MARCA}"` } },
+      }),
+    },
+    'Eles não foram criados por um seed-demo registrado nesta máquina; confira e remova à mão, ou use outro banco.',
+  )
 }
 
 /** Cria e anota o id na hora (o registro vai para o disco a cada criação: se o script
@@ -108,33 +156,52 @@ async function criar(modelo, args) {
 async function main() {
   if (process.argv.includes('--limpar')) {
     const apagados = await limparAnterior()
-    console.log(apagados ? `Removido: ${JSON.stringify(apagados)}` : `Nada registrado em ${registro.arquivo} — nada removido.`)
+    console.log(
+      apagados
+        ? `Removido: ${JSON.stringify(apagados)}`
+        : `Nada registrado em ${registro.arquivo} — nada removido.`,
+    )
     return
   }
 
   const org = await prisma.organization.findFirst()
   if (!org) throw new Error('nenhuma organização no banco')
-  const admin = await prisma.user.findFirst({ where: { role: 'admin', status: 'ATIVO' }, select: { id: true, email: true } })
-  const def = await prisma.processDefinition.findFirst({ where: { organizationId: org.id }, orderBy: { createdAt: 'desc' } })
+  const admin = await prisma.user.findFirst({
+    where: { role: 'admin', status: 'ATIVO' },
+    select: { id: true, email: true },
+  })
+  const def = await prisma.processDefinition.findFirst({
+    where: { organizationId: org.id },
+    orderBy: { createdAt: 'desc' },
+  })
 
-  console.log('Limpando massa DEMO anterior (pelo registro)…', (await limparAnterior()) ?? 'nada registrado')
+  console.log(
+    'Limpando massa DEMO anterior (pelo registro)…',
+    (await limparAnterior()) ?? 'nada registrado',
+  )
   await exigirDemoLivre()
   registro = novoRegistro(NOME_DO_REGISTRO)
 
   /* ── Parceiros ────────────────────────────────────────────────────────────── */
-  const statusParceiro = [...Array(28).fill('ATIVO'), ...Array(9).fill('INATIVO'), ...Array(8).fill('EM_CADASTRAMENTO')]
+  const statusParceiro = [
+    ...Array(28).fill('ATIVO'),
+    ...Array(9).fill('INATIVO'),
+    ...Array(8).fill('EM_CADASTRAMENTO'),
+  ]
   const parceiros = []
   for (let i = 0; i < statusParceiro.length; i++) {
-    parceiros.push(await criar('partner', {
-      data: {
-        organizationId: org.id,
-        categoria: 'PJ_BR',
-        razaoSocial: `${MARCA} ${escolhe(RAZOES)} ${escolhe(SUFIXOS)} ${i + 1}`,
-        documento: cnpjDe(i),
-        status: statusParceiro[i],
-        createdAt: dias(-inteiro(10, 400)),
-      },
-    }))
+    parceiros.push(
+      await criar('partner', {
+        data: {
+          organizationId: org.id,
+          categoria: 'PJ_BR',
+          razaoSocial: `${MARCA} ${escolhe(RAZOES)} ${escolhe(SUFIXOS)} ${i + 1}`,
+          documento: cnpjDe(i),
+          status: statusParceiro[i],
+          createdAt: dias(-inteiro(10, 400)),
+        },
+      }),
+    )
   }
   console.log(`Parceiros: ${parceiros.length}`)
 
@@ -165,10 +232,16 @@ async function main() {
         moeda: 'BRL',
         dataAssinatura: iso(inicio),
         createdAt: inicio,
-        partes: JSON.stringify([{
-          id: randomUUID(), papel: 'CONTRATADO', ref_tipo: 'PARCEIRO',
-          ref_id: parceiro.id, nome: parceiro.razaoSocial, documento: parceiro.documento,
-        }]),
+        partes: JSON.stringify([
+          {
+            id: randomUUID(),
+            papel: 'CONTRATADO',
+            ref_tipo: 'PARCEIRO',
+            ref_id: parceiro.id,
+            nome: parceiro.razaoSocial,
+            documento: parceiro.documento,
+          },
+        ]),
       },
     })
   }
@@ -204,7 +277,12 @@ async function main() {
          Um nó de 3 dias úteis + início antigo produz atraso real. */
       const grafo = {
         nodes: {
-          'etapa-demo': { id: 'etapa-demo', type: 'userTask', name: 'Etapa da demonstração', slaBusinessDays: 3 },
+          'etapa-demo': {
+            id: 'etapa-demo',
+            type: 'userTask',
+            name: 'Etapa da demonstração',
+            slaBusinessDays: 3,
+          },
         },
         edges: [],
       }
@@ -222,7 +300,17 @@ async function main() {
              por isso a instância com erro guarda o token travado aqui. */
           state: JSON.stringify({
             variables: { origem: MARCA },
-            ...(tipo === 'ERROR' ? { tokens: [{ id: randomUUID(), at: 'etapa-demo', error: 'Falha ao criar o contrato: parceiro sem documento' }] } : {}),
+            ...(tipo === 'ERROR'
+              ? {
+                  tokens: [
+                    {
+                      id: randomUUID(),
+                      at: 'etapa-demo',
+                      error: 'Falha ao criar o contrato: parceiro sem documento',
+                    },
+                  ],
+                }
+              : {}),
           }),
         },
       })
@@ -234,7 +322,11 @@ async function main() {
           data: {
             instanceId: inst.id,
             event: 'CANCELADO',
-            reason: escolhe(['Solicitação retirada pela área', 'Duplicidade com outro processo', 'Fornecedor desistiu da proposta']),
+            reason: escolhe([
+              'Solicitação retirada pela área',
+              'Duplicidade com outro processo',
+              'Fornecedor desistiu da proposta',
+            ]),
             user: admin?.email ?? 'demo',
           },
         })
@@ -266,13 +358,20 @@ async function main() {
     prisma.contract.count({ where: { id: { in: registro.ids('contract') } } }),
     prisma.partner.count({ where: { id: { in: registro.ids('partner') } } }),
     prisma.processInstance.count({ where: { id: { in: registro.ids('processInstance') } } }),
-    prisma.workflowTask.count({ where: { id: { in: registro.ids('workflowTask') }, status: 'PENDING' } }),
+    prisma.workflowTask.count({
+      where: { id: { in: registro.ids('workflowTask') }, status: 'PENDING' },
+    }),
   ])
-  console.log(`\nNo banco: ${pp} parceiros · ${cc} contratos · ${ii} processos · ${tt} tarefas pendentes`)
+  console.log(
+    `\nNo banco: ${pp} parceiros · ${cc} contratos · ${ii} processos · ${tt} tarefas pendentes`,
+  )
   console.log(`Registro dos ids: ${registro.arquivo}`)
   console.log('Para remover: node tools/smoke/run-with-env.mjs tools/seed-demo.mjs --limpar')
 }
 
 main()
-  .catch((e) => { console.error(e); process.exit(1) })
+  .catch((e) => {
+    console.error(e)
+    process.exit(1)
+  })
   .finally(() => prisma.$disconnect())

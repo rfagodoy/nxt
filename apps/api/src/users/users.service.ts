@@ -89,14 +89,24 @@ export class UsersService {
     mudancas: MudancaDoUsuario[] = [],
   ) {
     await db.userAuditLog.create({
-      data: { organizationId, userId, autorId: autor.sub, autor: autor.name, evento, changes: JSON.stringify(mudancas) },
+      data: {
+        organizationId,
+        userId,
+        autorId: autor.sub,
+        autor: autor.name,
+        evento,
+        changes: JSON.stringify(mudancas),
+      },
     })
   }
 
   /** Sessões derrubadas DENTRO da transação da alteração: a versão nova e a revogação
    *  dos refresh entram junto com o papel/status/senha, ou nada entra. */
   private async revogarRefresh(db: Tx, userId: string) {
-    await db.refreshToken.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } })
+    await db.refreshToken.updateMany({
+      where: { userId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    })
   }
 
   async create(organizationId: string, dto: CreateUserDto, autor: AutorDaAlteracao) {
@@ -153,20 +163,28 @@ export class UsersService {
           select: USER_SELECT,
         })
         if (derrubou) await this.revogarRefresh(tx, id)
-        if (mudancas.length) await this.registrar(tx, organizationId, id, autor, eventoDaMudanca(mudancas), mudancas)
+        if (mudancas.length)
+          await this.registrar(tx, organizationId, id, autor, eventoDaMudanca(mudancas), mudancas)
         return { atualizado, derrubou }
       }, SERIALIZAVEL)
       if (derrubou) cacheDeSessao.esquecer(id)
       return atualizado
     } catch (e) {
       if (conflitoDeSerializacao(e)) {
-        throw new ConflictException('Outra alteração de usuário aconteceu ao mesmo tempo. Tente de novo.')
+        throw new ConflictException(
+          'Outra alteração de usuário aconteceu ao mesmo tempo. Tente de novo.',
+        )
       }
       throw e
     }
   }
 
-  async changePassword(organizationId: string, id: string, password: string, autor: AutorDaAlteracao) {
+  async changePassword(
+    organizationId: string,
+    id: string,
+    password: string,
+    autor: AutorDaAlteracao,
+  ) {
     const target = await this.getOwned(organizationId, id)
     assertStrongPassword(password, target.email)
     const passwordHash = await hashPassword(password)

@@ -1,15 +1,36 @@
 import { describe, it, expect } from 'vitest'
-import { fieldLocked, nativeLockFn, screenIsReadOnly, sectionIsLocked, lockCtx, secaoTotalmenteTravada, pendenciasDeTrava, fraseDaPendencia } from './screen-locks'
+import {
+  fieldLocked,
+  nativeLockFn,
+  screenIsReadOnly,
+  sectionIsLocked,
+  lockCtx,
+  secaoTotalmenteTravada,
+  pendenciasDeTrava,
+  fraseDaPendencia,
+} from './screen-locks'
 import type { Screen, ScreenField, ScreenSection } from './screen-types'
 
 const field = (over: Partial<ScreenField>): ScreenField => ({
-  id: over.id ?? 'f1', name: over.name ?? 'x', label: over.label ?? 'X',
-  type: 'text', source: 'CUSTOM', mode: 'EDIT', required: false, order: 0, ...over,
+  id: over.id ?? 'f1',
+  name: over.name ?? 'x',
+  label: over.label ?? 'X',
+  type: 'text',
+  source: 'CUSTOM',
+  mode: 'EDIT',
+  required: false,
+  order: 0,
+  ...over,
 })
 
 const screen = (over: Partial<Screen>): Screen => ({
-  id: 's1', name: 'Tela', subjectType: 'CONTRATO', status: 'ACTIVE',
-  sections: [], fields: [], ...over,
+  id: 's1',
+  name: 'Tela',
+  subjectType: 'CONTRATO',
+  status: 'ACTIVE',
+  sections: [],
+  fields: [],
+  ...over,
 })
 
 describe('fieldLocked — as duas camadas', () => {
@@ -35,7 +56,7 @@ describe('nativeLockFn — predicado por chave nativa', () => {
   const s = screen({
     fields: [
       field({ id: 'n1', source: 'NATIVE', nativeKey: 'valor_total', mode: 'VIEW', locked: true }),
-      field({ id: 'n2', source: 'NATIVE', nativeKey: 'titulo',      mode: 'VIEW' }),
+      field({ id: 'n2', source: 'NATIVE', nativeKey: 'titulo', mode: 'VIEW' }),
     ],
   })
 
@@ -70,7 +91,9 @@ describe('screenIsReadOnly', () => {
 
 describe('pendenciasDeTrava — obrigatório E travado', () => {
   it('acusa o campo obrigatório e travado', () => {
-    const p = pendenciasDeTrava(screen({ fields: [field({ id: 'a', label: 'Valor', required: true, locked: true })] }))
+    const p = pendenciasDeTrava(
+      screen({ fields: [field({ id: 'a', label: 'Valor', required: true, locked: true })] }),
+    )
     expect(p).toHaveLength(1)
     expect(p[0].label).toBe('Valor')
     expect(fraseDaPendencia(p[0])).toContain('obrigatório e está travado')
@@ -80,7 +103,11 @@ describe('pendenciasDeTrava — obrigatório E travado', () => {
     expect(pendenciasDeTrava(screen({ fields: [field({ required: true })] }))).toHaveLength(0)
   })
   it('campo oculto não é pendência (a obrigatoriedade não é exigida)', () => {
-    expect(pendenciasDeTrava(screen({ fields: [field({ required: true, locked: true, visible: false })] }))).toHaveLength(0)
+    expect(
+      pendenciasDeTrava(
+        screen({ fields: [field({ required: true, locked: true, visible: false })] }),
+      ),
+    ).toHaveLength(0)
   })
   it('tela inteira em consulta não gera pendência — lá nada é gravado', () => {
     const s = screen({ readOnly: true, fields: [field({ required: true, locked: true })] })
@@ -89,7 +116,16 @@ describe('pendenciasDeTrava — obrigatório E travado', () => {
   it('Fornecedor: acusa por TIPO, e só onde o campo aparece e é exigido', () => {
     const s = screen({
       subjectType: 'FORNECEDOR',
-      fields: [field({ id: 'a', label: 'IE', locked: true, required: true, requiredCategories: ['PJ_BR'], hiddenCategories: ['PF_BR', 'PF_EST'] })],
+      fields: [
+        field({
+          id: 'a',
+          label: 'IE',
+          locked: true,
+          required: true,
+          requiredCategories: ['PJ_BR'],
+          hiddenCategories: ['PF_BR', 'PF_EST'],
+        }),
+      ],
     })
     const p = pendenciasDeTrava(s)
     expect(p).toHaveLength(1)
@@ -99,7 +135,16 @@ describe('pendenciasDeTrava — obrigatório E travado', () => {
   it('Fornecedor: obrigatório só num tipo onde está oculto não é pendência', () => {
     const s = screen({
       subjectType: 'FORNECEDOR',
-      fields: [field({ id: 'a', label: 'IE', locked: true, required: true, requiredCategories: ['PJ_BR'], hiddenCategories: ['PJ_BR'] })],
+      fields: [
+        field({
+          id: 'a',
+          label: 'IE',
+          locked: true,
+          required: true,
+          requiredCategories: ['PJ_BR'],
+          hiddenCategories: ['PJ_BR'],
+        }),
+      ],
     })
     expect(pendenciasDeTrava(s)).toHaveLength(0)
   })
@@ -118,17 +163,32 @@ describe('secaoTotalmenteTravada — seção de lista sem nenhum campo editável
   })
   it('campo travado que está OCULTO não conta — olha só o que aparece', () => {
     // con_telefone some da tela; os dois que sobram estão livres
-    expect(secaoTotalmenteTravada(KEYS, vis(['con_nome', 'con_email']), lock(['con_telefone']))).toBe(false)
+    expect(
+      secaoTotalmenteTravada(KEYS, vis(['con_nome', 'con_email']), lock(['con_telefone'])),
+    ).toBe(false)
     // agora os dois visíveis estão travados: a seção fecha
-    expect(secaoTotalmenteTravada(KEYS, vis(['con_nome', 'con_email']), lock(['con_nome', 'con_email']))).toBe(true)
+    expect(
+      secaoTotalmenteTravada(KEYS, vis(['con_nome', 'con_email']), lock(['con_nome', 'con_email'])),
+    ).toBe(true)
   })
   it('seção sem campo visível nenhum NÃO conta como travada (ela nem aparece)', () => {
-    expect(secaoTotalmenteTravada(KEYS, () => false, () => true)).toBe(false)
+    expect(
+      secaoTotalmenteTravada(
+        KEYS,
+        () => false,
+        () => true,
+      ),
+    ).toBe(false)
   })
 })
 
 const sec = (over: Partial<ScreenSection>): ScreenSection => ({
-  id: over.id ?? 'sec1', label: 'Seção', name: 'secao', order: 0, defaultOpen: true, ...over,
+  id: over.id ?? 'sec1',
+  label: 'Seção',
+  name: 'secao',
+  order: 0,
+  defaultOpen: true,
+  ...over,
 })
 
 describe('SEÇÃO travada — a camada do meio', () => {
@@ -161,7 +221,7 @@ describe('SEÇÃO travada — a camada do meio', () => {
   })
   it('sectionIsLocked lê a própria seção e o contexto', () => {
     expect(sectionIsLocked(sec({ id: 'A', locked: true }))).toBe(true)
-    expect(sectionIsLocked(sec({ id: 'A' }), ctx)).toBe(true)   // 'A' está no conjunto travado
+    expect(sectionIsLocked(sec({ id: 'A' }), ctx)).toBe(true) // 'A' está no conjunto travado
     expect(sectionIsLocked(sec({ id: 'B' }), ctx)).toBe(false)
   })
   it('a ATIVIDADE segue apertando por cima da seção, sem destravar nada', () => {
@@ -175,7 +235,13 @@ describe('nativeLockFn e pendências enxergam a seção', () => {
   const tela = screen({
     sections: [sec({ id: 'A', locked: true }), sec({ id: 'B' })],
     fields: [
-      field({ id: 'n1', sectionId: 'A', source: 'NATIVE', nativeKey: 'razao_social', mode: 'VIEW' }),
+      field({
+        id: 'n1',
+        sectionId: 'A',
+        source: 'NATIVE',
+        nativeKey: 'razao_social',
+        mode: 'VIEW',
+      }),
       field({ id: 'n2', sectionId: 'B', source: 'NATIVE', nativeKey: 'titulo', mode: 'VIEW' }),
     ],
   })

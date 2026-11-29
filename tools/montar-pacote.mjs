@@ -23,19 +23,39 @@
  * Uso: node tools/montar-pacote.mjs [--sem-build] [--permitir-sujo] [--saida <pasta>]
  */
 import { createHash } from 'node:crypto'
-import { createReadStream, existsSync, mkdirSync, readFileSync, writeFileSync, rmSync, readdirSync, cpSync, lstatSync, statSync } from 'node:fs'
+import {
+  createReadStream,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+  rmSync,
+  readdirSync,
+  cpSync,
+  lstatSync,
+  statSync,
+} from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { dirname, join, relative, resolve, basename } from 'node:path'
 
 /** Mesma lista de `deploy/windows/install-nxt.ps1` (foreach $parte in ...). */
-export const LAYOUT = ['apps/api', 'apps/web', 'packages', 'deploy', 'tools', 'node_modules', 'package.json', 'package-lock.json']
+export const LAYOUT = [
+  'apps/api',
+  'apps/web',
+  'packages',
+  'deploy',
+  'tools',
+  'node_modules',
+  'package.json',
+  'package-lock.json',
+]
 
 const FORA = [
-  /(^|\/)node_modules(\/|$)/,          // vem do npm ci de produção, não da árvore de build
+  /(^|\/)node_modules(\/|$)/, // vem do npm ci de produção, não da árvore de build
   /(^|\/)\.env(\.(?!example$)[^/]*)?$/, // segredo nunca vai no pacote; o exemplo vai
   /^apps\/web\/\.next\/cache(\/|$)/,
-  /^apps\/web\/src(\/|$)/,             // o Next roda do .next
+  /^apps\/web\/src(\/|$)/, // o Next roda do .next
   /(^|\/)\.turbo(\/|$)/,
   /\.tsbuildinfo$/,
   /(^|\/)uploads(\/|$)/,
@@ -53,7 +73,10 @@ export function deveCopiar(caminho) {
 export function sha256DoArquivo(caminho) {
   return new Promise((ok, erro) => {
     const h = createHash('sha256')
-    createReadStream(caminho).on('data', (d) => h.update(d)).on('end', () => ok(h.digest('hex'))).on('error', erro)
+    createReadStream(caminho)
+      .on('data', (d) => h.update(d))
+      .on('end', () => ok(h.digest('hex')))
+      .on('error', erro)
   })
 }
 
@@ -63,8 +86,17 @@ export const nomeDoPacote = (versao, plataforma, arq = 'x64') =>
   `nxt-${versao}-${plataforma === 'win32' ? 'windows' : plataforma}-${arq}`
 
 /* Se algum destes aparecer no node_modules do pacote, uma devDependency vazou. */
-const SO_DESENVOLVIMENTO = ['vitest', 'eslint', '@nestjs/cli', 'turbo', 'typescript-eslint', '@playwright/test', 'prettier']
-export const proibidosNoPacote = (instalados) => instalados.filter((n) => SO_DESENVOLVIMENTO.includes(n))
+const SO_DESENVOLVIMENTO = [
+  'vitest',
+  'eslint',
+  '@nestjs/cli',
+  'turbo',
+  'typescript-eslint',
+  '@playwright/test',
+  'prettier',
+]
+export const proibidosNoPacote = (instalados) =>
+  instalados.filter((n) => SO_DESENVOLVIMENTO.includes(n))
 
 /* ─── execução ─────────────────────────────────────────────────────────────── */
 
@@ -73,17 +105,24 @@ const eWindows = process.platform === 'win32'
 
 function rodar(cmd, args, cwd, extra = {}) {
   console.log(`  $ ${cmd} ${args.join(' ')}   (${relative(RAIZ, cwd) || '.'})`)
-  const r = spawnSync(cmd, args, { cwd, stdio: 'inherit', shell: eWindows, env: { ...process.env, ...extra } })
+  const r = spawnSync(cmd, args, {
+    cwd,
+    stdio: 'inherit',
+    shell: eWindows,
+    env: { ...process.env, ...extra },
+  })
   if (r.status !== 0) throw new Error(`falhou: ${cmd} ${args.join(' ')} (código ${r.status})`)
 }
-const saidaDe = (cmd, args, cwd) => spawnSync(cmd, args, { cwd, encoding: 'utf8', shell: eWindows }).stdout?.trim() ?? ''
+const saidaDe = (cmd, args, cwd) =>
+  spawnSync(cmd, args, { cwd, encoding: 'utf8', shell: eWindows }).stdout?.trim() ?? ''
 
 function copiarFiltrado(origem, destino, raizRel) {
   const st = lstatSync(origem)
   if (!deveCopiar(raizRel)) return
   if (st.isDirectory()) {
     mkdirSync(destino, { recursive: true })
-    for (const nome of readdirSync(origem)) copiarFiltrado(join(origem, nome), join(destino, nome), `${raizRel}/${nome}`)
+    for (const nome of readdirSync(origem))
+      copiarFiltrado(join(origem, nome), join(destino, nome), `${raizRel}/${nome}`)
   } else if (st.isFile()) {
     cpSync(origem, destino)
   }
@@ -94,14 +133,22 @@ function materializarWorkspaces(pasta) {
   const escopo = join(pasta, 'node_modules', '@nxt')
   if (!existsSync(escopo)) return
   const pacotes = Object.fromEntries(
-    readdirSync(join(pasta, 'packages')).filter((d) => existsSync(join(pasta, 'packages', d, 'package.json')))
-      .map((d) => [JSON.parse(readFileSync(join(pasta, 'packages', d, 'package.json'), 'utf8')).name, join(pasta, 'packages', d)]),
+    readdirSync(join(pasta, 'packages'))
+      .filter((d) => existsSync(join(pasta, 'packages', d, 'package.json')))
+      .map((d) => [
+        JSON.parse(readFileSync(join(pasta, 'packages', d, 'package.json'), 'utf8')).name,
+        join(pasta, 'packages', d),
+      ]),
   )
   for (const nome of readdirSync(escopo)) {
     const link = join(escopo, nome)
-    rmSync(link, { recursive: true, force: true })   // em link/junção, remove só o link
+    rmSync(link, { recursive: true, force: true }) // em link/junção, remove só o link
     const real = pacotes[`@nxt/${nome}`]
-    if (real) cpSync(real, link, { recursive: true, filter: (o) => !/[\\/]node_modules([\\/]|$)/.test(relative(real, o)) })
+    if (real)
+      cpSync(real, link, {
+        recursive: true,
+        filter: (o) => !/[\\/]node_modules([\\/]|$)/.test(relative(real, o)),
+      })
     // @nxt/api e @nxt/web são as próprias aplicações: ninguém as importa, o link só sai
   }
 }
@@ -127,7 +174,9 @@ async function main() {
   const commit = saidaDe('git', ['rev-parse', 'HEAD'], RAIZ)
   const sujo = saidaDe('git', ['status', '--porcelain', '--untracked-files=no'], RAIZ)
   if (sujo && !permitirSujo) {
-    throw new Error('Há mudança não commitada. O pacote tem de corresponder a um commit; commite ou use --permitir-sujo (só para teste).')
+    throw new Error(
+      'Há mudança não commitada. O pacote tem de corresponder a um commit; commite ou use --permitir-sujo (só para teste).',
+    )
   }
   const versao = JSON.parse(readFileSync(join(RAIZ, 'package.json'), 'utf8')).version
   const nome = nomeDoPacote(versao, process.platform, process.arch)
@@ -147,8 +196,13 @@ async function main() {
   } else {
     console.log('\n1) Usando o build que já está na árvore (--sem-build)')
   }
-  for (const exigido of ['apps/api/dist/apps/api/src/main.js', 'apps/web/.next/BUILD_ID', 'packages/database/dist/index.js']) {
-    if (!existsSync(join(fonte, exigido))) throw new Error(`Falta ${exigido} na origem: o build não foi feito.`)
+  for (const exigido of [
+    'apps/api/dist/apps/api/src/main.js',
+    'apps/web/.next/BUILD_ID',
+    'packages/database/dist/index.js',
+  ]) {
+    if (!existsSync(join(fonte, exigido)))
+      throw new Error(`Falta ${exigido} na origem: o build não foi feito.`)
   }
 
   // 2. layout
@@ -158,7 +212,8 @@ async function main() {
   mkdirSync(pasta, { recursive: true })
   for (const parte of LAYOUT) {
     if (parte === 'node_modules') continue
-    if (existsSync(join(fonte, parte))) copiarFiltrado(join(fonte, parte), join(pasta, parte), parte)
+    if (existsSync(join(fonte, parte)))
+      copiarFiltrado(join(fonte, parte), join(pasta, parte), parte)
   }
 
   // 3. só dependências de produção, do lockfile
@@ -168,7 +223,16 @@ async function main() {
   // 4. Prisma: engines (migrate deploy no cliente, que pode estar sem internet) e client
   console.log('\n4) Prisma: engines e client gerado')
   rodar('node', [join('node_modules', '@prisma', 'engines', 'scripts', 'postinstall.js')], pasta)
-  rodar('node', [join('node_modules', 'prisma', 'build', 'index.js'), 'generate', '--schema', join('packages', 'database', 'prisma', 'schema.prisma')], pasta)
+  rodar(
+    'node',
+    [
+      join('node_modules', 'prisma', 'build', 'index.js'),
+      'generate',
+      '--schema',
+      join('packages', 'database', 'prisma', 'schema.prisma'),
+    ],
+    pasta,
+  )
 
   // 5. links de workspace → cópias
   console.log('\n5) Pacotes internos (@nxt/*) como cópias reais')
@@ -177,26 +241,34 @@ async function main() {
   // 6. conferências
   console.log('\n6) Conferindo o pacote')
   const nm = join(pasta, 'node_modules')
-  const instalados = readdirSync(nm).flatMap((d) => (d.startsWith('@') ? readdirSync(join(nm, d)).map((s) => `${d}/${s}`) : [d]))
+  const instalados = readdirSync(nm).flatMap((d) =>
+    d.startsWith('@') ? readdirSync(join(nm, d)).map((s) => `${d}/${s}`) : [d],
+  )
   const vazou = proibidosNoPacote(instalados)
   if (vazou.length) throw new Error(`devDependencies no pacote: ${vazou.join(', ')}`)
   const engines = readdirSync(join(nm, '@prisma', 'engines'))
-  if (!engines.some((f) => f.startsWith('schema-engine'))) throw new Error('schema-engine do Prisma ausente: o migrate deploy não rodaria no cliente.')
-  if (!existsSync(join(nm, '.prisma', 'client', 'index.js'))) throw new Error('Prisma client não foi gerado.')
+  if (!engines.some((f) => f.startsWith('schema-engine')))
+    throw new Error('schema-engine do Prisma ausente: o migrate deploy não rodaria no cliente.')
+  if (!existsSync(join(nm, '.prisma', 'client', 'index.js')))
+    throw new Error('Prisma client não foi gerado.')
   for (const n of readdirSync(join(nm, '@nxt'))) {
-    if (lstatSync(join(nm, '@nxt', n)).isSymbolicLink()) throw new Error(`node_modules/@nxt/${n} continua link`)
+    if (lstatSync(join(nm, '@nxt', n)).isSymbolicLink())
+      throw new Error(`node_modules/@nxt/${n} continua link`)
   }
   for (const env of ['apps/api/.env', 'apps/web/.env.local', 'apps/web/.env']) {
     if (existsSync(join(pasta, env))) throw new Error(`${env} entrou no pacote`)
   }
 
-  writeFileSync(join(pasta, 'VERSAO.txt'), [
-    `Nxt ${versao}`,
-    `commit ${commit}${sujo ? ' (com mudanças não commitadas — NÃO distribuir)' : ''}`,
-    `montado em ${new Date().toISOString()}`,
-    `plataforma ${process.platform}-${process.arch}, Node ${process.version}`,
-    '',
-  ].join('\n'))
+  writeFileSync(
+    join(pasta, 'VERSAO.txt'),
+    [
+      `Nxt ${versao}`,
+      `commit ${commit}${sujo ? ' (com mudanças não commitadas — NÃO distribuir)' : ''}`,
+      `montado em ${new Date().toISOString()}`,
+      `plataforma ${process.platform}-${process.arch}, Node ${process.version}`,
+      '',
+    ].join('\n'),
+  )
 
   const zip = join(saida, `${nome}.zip`)
   console.log(`\n7) Zipando ${basename(zip)}`)
@@ -209,5 +281,8 @@ async function main() {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  main().catch((e) => { console.error(`\nPacote NÃO montado: ${e.message}`); process.exit(1) })
+  main().catch((e) => {
+    console.error(`\nPacote NÃO montado: ${e.message}`)
+    process.exit(1)
+  })
 }

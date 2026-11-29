@@ -14,15 +14,22 @@ export class ExecutorDto {
 
 /** "Testar com um contrato" do editor: para quem a atividade iria hoje. */
 export class PreviewExecutorDto {
-  @ApiProperty() @IsObject() @ValidateNested() @Type(() => ExecutorDto)
+  @ApiProperty()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => ExecutorDto)
   executor!: ExecutorDto
 
-  @ApiProperty() @IsString()
+  @ApiProperty()
+  @IsString()
   contratoId!: string
 }
 
 /** "Quem recebe hoje" do editor: executor fixo ou global, sem contrato. */
 export class PessoasDoExecutorDto {
-  @ApiProperty() @IsObject() @ValidateNested() @Type(() => ExecutorDto)
+  @ApiProperty()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => ExecutorDto)
   executor!: ExecutorDto
 }

@@ -21,6 +21,8 @@ export function consultaDaListagem(organizationId: string, opts: OpcoesDaListage
   return {
     where,
     orderBy: [{ updatedAt: 'desc' as const }, { id: 'desc' as const }],
-    ...(limite === null ? {} : { take: Math.min(Math.max(1, Math.trunc(limite)), LIMITE_DA_LISTA_DE_INSTANCIAS) }),
+    ...(limite === null
+      ? {}
+      : { take: Math.min(Math.max(1, Math.trunc(limite)), LIMITE_DA_LISTA_DE_INSTANCIAS) }),
   }
 }

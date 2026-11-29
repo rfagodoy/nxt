@@ -18,10 +18,10 @@ type Obj = Record<string, unknown>
 
 const CAMPOS_DA_LINHA = ['valorTotal', 'valorParcela'] as const
 const DINHEIRO_NOS_JSONS: Record<string, readonly string[]> = {
-  pagamentos:          ['valorPrevisto', 'valorPago', 'valor'],
-  recebimentos:        ['valorPrevisto', 'valorPago', 'valor'],
-  aditivos:            ['novoValor', 'novaParcela'],
-  renovacoes:          ['valorPeriodo'],
+  pagamentos: ['valorPrevisto', 'valorPago', 'valor'],
+  recebimentos: ['valorPrevisto', 'valorPago', 'valor'],
+  aditivos: ['novoValor', 'novaParcela'],
+  renovacoes: ['valorPeriodo'],
   reajustesRealizados: ['valorAnterior', 'valorNovo', 'parcelaAnterior', 'parcelaNova'],
 }
 
@@ -50,11 +50,16 @@ export function dinheiroParaGravar<T extends Obj>(dados: T): T {
 
 /** Validação do DTO: aceita número (clientes antigos) ou texto decimal com ponto ('1234.56'). */
 export function EhDinheiro(opcoes?: ValidationOptions): PropertyDecorator {
-  return ValidateBy({
-    name: 'ehDinheiro',
-    validator: {
-      validate: (v: unknown) => (typeof v === 'number' && Number.isFinite(v)) || ehTextoDecimal(v),
-      defaultMessage: () => 'Valor em dinheiro inválido: use números com ponto decimal, como 1234.56.',
+  return ValidateBy(
+    {
+      name: 'ehDinheiro',
+      validator: {
+        validate: (v: unknown) =>
+          (typeof v === 'number' && Number.isFinite(v)) || ehTextoDecimal(v),
+        defaultMessage: () =>
+          'Valor em dinheiro inválido: use números com ponto decimal, como 1234.56.',
+      },
     },
-  }, opcoes)
+    opcoes,
+  )
 }

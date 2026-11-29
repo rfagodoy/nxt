@@ -26,7 +26,10 @@ export interface ErroClassificado {
 /** Códigos do Prisma que são consequência de dado, não de defeito. */
 const PRISMA_ESPERADOS: Record<string, { status: number; message: string }> = {
   P2002: { status: 409, message: 'Já existe um registro com esses dados.' },
-  P2003: { status: 409, message: 'Este registro está ligado a outros e não pode ser alterado desse jeito.' },
+  P2003: {
+    status: 409,
+    message: 'Este registro está ligado a outros e não pode ser alterado desse jeito.',
+  },
   P2025: { status: 404, message: 'Registro não encontrado.' },
 }
 
@@ -36,14 +39,30 @@ const DEPENDENCIA_FORA = new Set([502, 503, 504])
    passou frase ("Forbidden resource", "Cannot GET /x", "File too large"…). Só essas
    frases conhecidas são trocadas; a frase própria de quem lançou passa intacta. */
 const FRASES_DO_FRAMEWORK = new Set([
-  'bad request', 'unauthorized', 'forbidden', 'forbidden resource', 'not found', 'conflict',
-  'payload too large', 'file too large', 'too many requests', 'unexpected field',
-  'method not allowed', 'not acceptable', 'unsupported media type', 'unprocessable entity',
-  'request entity too large', 'gone',
+  'bad request',
+  'unauthorized',
+  'forbidden',
+  'forbidden resource',
+  'not found',
+  'conflict',
+  'payload too large',
+  'file too large',
+  'too many requests',
+  'unexpected field',
+  'method not allowed',
+  'not acceptable',
+  'unsupported media type',
+  'unprocessable entity',
+  'request entity too large',
+  'gone',
 ])
 function ehFraseDoFramework(m: string): boolean {
   const t = m.trim().toLowerCase()
-  return FRASES_DO_FRAMEWORK.has(t) || /^cannot (get|post|put|patch|delete|head|options) /.test(t) || t.startsWith('throttlerexception')
+  return (
+    FRASES_DO_FRAMEWORK.has(t) ||
+    /^cannot (get|post|put|patch|delete|head|options) /.test(t) ||
+    t.startsWith('throttlerexception')
+  )
 }
 
 const FRASE_POR_STATUS: Record<number, string> = {
@@ -81,10 +100,15 @@ export function classificarErro(erro: unknown): ErroClassificado {
        (Banco Central, CEP, CNPJ): frase nossa, nada a esconder, não é defeito. */
     if (status >= 500 && !DEPENDENCIA_FORA.has(status)) return { ...inesperado(), status }
     const resposta = erro.getResponse()
-    const corpo: Record<string, unknown> = typeof resposta === 'string'
-      ? { statusCode: status, message: resposta }
-      : { statusCode: status, ...(resposta as Record<string, unknown>) }
-    if (typeof corpo.message === 'string' && ehFraseDoFramework(corpo.message) && FRASE_POR_STATUS[status]) {
+    const corpo: Record<string, unknown> =
+      typeof resposta === 'string'
+        ? { statusCode: status, message: resposta }
+        : { statusCode: status, ...(resposta as Record<string, unknown>) }
+    if (
+      typeof corpo.message === 'string' &&
+      ehFraseDoFramework(corpo.message) &&
+      FRASE_POR_STATUS[status]
+    ) {
       corpo.message = FRASE_POR_STATUS[status]
     }
     return { status, corpo, inesperado: false }

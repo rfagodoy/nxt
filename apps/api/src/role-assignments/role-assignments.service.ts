@@ -20,7 +20,11 @@ export class RoleAssignmentsService {
   constructor(private readonly prisma: PrismaService) {}
 
   /** Responsáveis de uma entidade (ou globais, quando entityId ausente = ORG). */
-  async listByEntity(organizationId: string, entityType: string, entityId?: string): Promise<HydratedAssignment[]> {
+  async listByEntity(
+    organizationId: string,
+    entityType: string,
+    entityId?: string,
+  ): Promise<HydratedAssignment[]> {
     const rows = await this.prisma.roleAssignment.findMany({
       where: { organizationId, entityType, entityId: entityId ?? null },
       orderBy: { createdAt: 'asc' },
@@ -52,12 +56,17 @@ export class RoleAssignmentsService {
         where: { organizationId, entityType, entityId: entityId ?? null },
       }),
       ...(clean.length
-        ? [this.prisma.roleAssignment.createMany({
-            data: clean.map((i) => ({
-              organizationId, entityType, entityId: entityId ?? null,
-              papelId: i.papelId, userId: i.userId,
-            })),
-          })]
+        ? [
+            this.prisma.roleAssignment.createMany({
+              data: clean.map((i) => ({
+                organizationId,
+                entityType,
+                entityId: entityId ?? null,
+                papelId: i.papelId,
+                userId: i.userId,
+              })),
+            }),
+          ]
         : []),
     ])
 
@@ -77,17 +86,23 @@ export class RoleAssignmentsService {
     if (entityId) {
       const onde = { where: { id: entityId, organizationId } }
       const contagem =
-        entityType === 'CONTRATO' ? await this.prisma.contract.count(onde)
-        : entityType === 'PARCEIRO' ? await this.prisma.partner.count(onde)
-        : entityType === 'EMPRESA' ? await this.prisma.groupCompany.count(onde)
-        : entityType === 'UNIDADE' ? await this.prisma.orgUnit.count(onde)
-        : 0
+        entityType === 'CONTRATO'
+          ? await this.prisma.contract.count(onde)
+          : entityType === 'PARCEIRO'
+            ? await this.prisma.partner.count(onde)
+            : entityType === 'EMPRESA'
+              ? await this.prisma.groupCompany.count(onde)
+              : entityType === 'UNIDADE'
+                ? await this.prisma.orgUnit.count(onde)
+                : 0
       if (contagem === 0) throw new NotFoundException('Cadastro não encontrado.')
     }
 
     const userIds = [...new Set(items.map((i) => i.userId))]
     if (userIds.length) {
-      const daOrganizacao = await this.prisma.user.count({ where: { id: { in: userIds }, organizationId } })
+      const daOrganizacao = await this.prisma.user.count({
+        where: { id: { in: userIds }, organizationId },
+      })
       if (daOrganizacao !== userIds.length) {
         throw new BadRequestException('Há responsável que não é usuário desta organização.')
       }
@@ -126,15 +141,28 @@ export class RoleAssignmentsService {
     const papelLabels = await this.papelLabels(organizationId)
     const userIds = [...new Set([...added, ...removed].map((a) => a.userId))]
     const users = userIds.length
-      ? await this.prisma.user.findMany({ where: { organizationId, id: { in: userIds } }, select: { id: true, name: true } })
+      ? await this.prisma.user.findMany({
+          where: { organizationId, id: { in: userIds } },
+          select: { id: true, name: true },
+        })
       : []
     const userName = new Map(users.map((u) => [u.id, u.name]))
     const desc = (a: { papelId: string; userId: string }) =>
       `${papelLabels.get(a.papelId) ?? a.papelId} · ${userName.get(a.userId) ?? '(usuário)'}`
 
     const changes: AuditChange[] = [
-      ...added.map((a) => ({ field: `responsavel.${key(a)}`, label: 'Responsável incluído', before: '—', after: desc(a) })),
-      ...removed.map((a) => ({ field: `responsavel.${key(a)}`, label: 'Responsável removido', before: desc(a), after: '—' })),
+      ...added.map((a) => ({
+        field: `responsavel.${key(a)}`,
+        label: 'Responsável incluído',
+        before: '—',
+        after: desc(a),
+      })),
+      ...removed.map((a) => ({
+        field: `responsavel.${key(a)}`,
+        label: 'Responsável removido',
+        before: desc(a),
+        after: '—',
+      })),
     ]
 
     const data = {
@@ -166,7 +194,11 @@ export class RoleAssignmentsService {
 
   /** Catálogo COMPLETO de papéis (com referência e origem) — a ativação do workflow
    *  confere se o papel de pessoa do executor combina com o stakeholder escolhido. */
-  async catalogoDePapeis(organizationId: string): Promise<Array<{ id: string; label: string; origem?: string; referencia?: string; active?: boolean }>> {
+  async catalogoDePapeis(
+    organizationId: string,
+  ): Promise<
+    Array<{ id: string; label: string; origem?: string; referencia?: string; active?: boolean }>
+  > {
     const row = await this.prisma.appSetting.findUnique({
       where: { organizationId_userId_key: { organizationId, userId: '', key: PAPEIS_KEY } },
     })
@@ -175,7 +207,12 @@ export class RoleAssignmentsService {
 
   /** Resolve os usuários responsáveis por um PAPEL numa entidade — usado pelo motor de
    *  workflow (Fase 3) para rotear a tarefa à(s) pessoa(s) certa(s). */
-  async resolveUsers(organizationId: string, papelId: string, entityType: string, entityId?: string): Promise<string[]> {
+  async resolveUsers(
+    organizationId: string,
+    papelId: string,
+    entityType: string,
+    entityId?: string,
+  ): Promise<string[]> {
     const rows = await this.prisma.roleAssignment.findMany({
       where: { organizationId, papelId, entityType, entityId: entityId ?? null },
       select: { userId: true },

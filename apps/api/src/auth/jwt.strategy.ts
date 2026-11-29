@@ -31,10 +31,19 @@ export interface JwtPayload {
 }
 
 /** Lê do banco só o que a conferência da sessão precisa. */
-export async function carregarEstadoDaSessao(prisma: PrismaService, userId: string): Promise<EstadoDaSessao | null> {
+export async function carregarEstadoDaSessao(
+  prisma: PrismaService,
+  userId: string,
+): Promise<EstadoDaSessao | null> {
   const u = await prisma.user.findFirst({
     where: { id: userId },
-    select: { sessionVersion: true, status: true, role: true, organizationId: true, mustChangePassword: true },
+    select: {
+      sessionVersion: true,
+      status: true,
+      role: true,
+      organizationId: true,
+      mustChangePassword: true,
+    },
   })
   if (!u) return null
   return {
@@ -68,7 +77,9 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
      cada requisição (com cache de poucos segundos) — S-14, S-15, S-16. */
   async validate(payload: JwtPayload): Promise<JwtPayload> {
     if (!payload?.sub) throw new UnauthorizedException('Token sem subject')
-    const estado = await cacheDeSessao.obter(payload.sub, () => carregarEstadoDaSessao(this.prisma, payload.sub))
+    const estado = await cacheDeSessao.obter(payload.sub, () =>
+      carregarEstadoDaSessao(this.prisma, payload.sub),
+    )
     if (motivoDeRecusa(payload, estado, new Date(), SESSION_MAX_HOURS)) {
       throw new UnauthorizedException('Sessão encerrada. Entre novamente.')
     }

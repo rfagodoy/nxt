@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server'
 import { urlDaApi, cabecalhoDeIp } from '@/lib/api-interna'
 import { recusaOutraOrigem } from '@/lib/mesma-origem'
 
-
 /**
  * Aplica a nova senha a partir do token do e-mail.
  *
@@ -32,7 +31,10 @@ export async function POST(req: Request) {
 
   if (!res.ok) {
     const data = (await res.json().catch(() => null)) as { message?: string } | null
-    return NextResponse.json({ error: data?.message ?? 'Não foi possível redefinir a senha.' }, { status: res.status })
+    return NextResponse.json(
+      { error: data?.message ?? 'Não foi possível redefinir a senha.' },
+      { status: res.status },
+    )
   }
   return NextResponse.json({ ok: true })
 }

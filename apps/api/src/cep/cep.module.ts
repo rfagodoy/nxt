@@ -4,6 +4,6 @@ import { CepService } from './cep.service'
 
 @Module({
   controllers: [CepController],
-  providers:   [CepService],
+  providers: [CepService],
 })
 export class CepModule {}

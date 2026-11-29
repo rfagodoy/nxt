@@ -5,7 +5,9 @@ export function senhaDoSmoke() {
   const senha = process.env.SMOKE_PASS
   if (!senha) {
     console.error('Defina SMOKE_PASS com a senha do admin do banco de teste.')
-    console.error('Banco novo (senha provisória do seed)? Rode antes: node tools/smoke/preparar-admin.mjs')
+    console.error(
+      'Banco novo (senha provisória do seed)? Rode antes: node tools/smoke/preparar-admin.mjs',
+    )
     process.exit(2)
   }
   return senha

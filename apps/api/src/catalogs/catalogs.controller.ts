@@ -28,7 +28,12 @@ export class CatalogsController {
   @ApiOperation({ summary: 'Resolve descrição de CNAEs por lista de códigos' })
   @ApiQuery({ name: 'codes', required: false, description: 'Códigos separados por vírgula' })
   cnaeByCodes(@Query('codes') codes?: string) {
-    return this.service.cnaeByCodes((codes ?? '').split(',').map((s) => s.trim()).filter(Boolean))
+    return this.service.cnaeByCodes(
+      (codes ?? '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+    )
   }
 
   @Get('natureza-juridica')

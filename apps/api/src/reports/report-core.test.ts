@@ -1,5 +1,13 @@
 import { describe, it, expect } from 'vitest'
-import { partesPorPapel, derivarLinha, dentroDoPeriodo, filtrar, ordenar, totalizar, type LinhaRelatorio } from './report-core'
+import {
+  partesPorPapel,
+  derivarLinha,
+  dentroDoPeriodo,
+  filtrar,
+  ordenar,
+  totalizar,
+  type LinhaRelatorio,
+} from './report-core'
 
 /* O motivo deste módulo existir: "Vencido" NÃO existe no banco — é derivado. Um
    relatório que filtrasse situacao='VENCIDO' no SQL devolveria zero linhas para sempre,
@@ -8,19 +16,46 @@ import { partesPorPapel, derivarLinha, dentroDoPeriodo, filtrar, ordenar, totali
 
 const HOJE = '2026-07-27'
 
-const bruto = (over: Record<string, unknown> = {}) => ({
-  id: 'c1', numero: 'CCT-001', titulo: 'Contrato', tipo: 'Serviços', natureza: 'DESPESA',
-  situacao: 'VIGENTE', inicioVigencia: '2024-01-01', terminoVigencia: '2026-12-31',
-  prazoIndeterminado: false, moeda: 'BRL', valorTotal: 1000,
-  aditivos: [], renovacoes: [], reajustes: [], reajustesRealizados: [],
-  pagamentos: [], recebimentos: [], partes: [{ nome: 'Acme LTDA' }],
-  ...over,
-}) as never
+const bruto = (over: Record<string, unknown> = {}) =>
+  ({
+    id: 'c1',
+    numero: 'CCT-001',
+    titulo: 'Contrato',
+    tipo: 'Serviços',
+    natureza: 'DESPESA',
+    situacao: 'VIGENTE',
+    inicioVigencia: '2024-01-01',
+    terminoVigencia: '2026-12-31',
+    prazoIndeterminado: false,
+    moeda: 'BRL',
+    valorTotal: 1000,
+    aditivos: [],
+    renovacoes: [],
+    reajustes: [],
+    reajustesRealizados: [],
+    pagamentos: [],
+    recebimentos: [],
+    partes: [{ nome: 'Acme LTDA' }],
+    ...over,
+  }) as never
 
 const linha = (over: Partial<LinhaRelatorio> = {}): LinhaRelatorio => ({
-  id: 'x', numero: 'N', titulo: 'T', tipo: '', natureza: '', situacao: 'VIGENTE',
-  inicioVigencia: '2024-01-01', terminoVigencia: '2026-12-31', prazoIndeterminado: false,
-  valor: 0, moeda: 'BRL', parceiros: '', contratada: '', contratante: '', diasParaTerminar: null, ...over,
+  id: 'x',
+  numero: 'N',
+  titulo: 'T',
+  tipo: '',
+  natureza: '',
+  situacao: 'VIGENTE',
+  inicioVigencia: '2024-01-01',
+  terminoVigencia: '2026-12-31',
+  prazoIndeterminado: false,
+  valor: 0,
+  moeda: 'BRL',
+  parceiros: '',
+  contratada: '',
+  contratante: '',
+  diasParaTerminar: null,
+  ...over,
 })
 
 describe('derivarLinha', () => {
@@ -40,8 +75,12 @@ describe('derivarLinha', () => {
   })
 
   it('não mexe em quem já saiu do jogo', () => {
-    expect(derivarLinha(bruto({ situacao: 'ENCERRADO', terminoVigencia: '2020-01-01' }), HOJE).situacao).toBe('ENCERRADO')
-    expect(derivarLinha(bruto({ situacao: 'CANCELADO', terminoVigencia: '2020-01-01' }), HOJE).situacao).toBe('CANCELADO')
+    expect(
+      derivarLinha(bruto({ situacao: 'ENCERRADO', terminoVigencia: '2020-01-01' }), HOJE).situacao,
+    ).toBe('ENCERRADO')
+    expect(
+      derivarLinha(bruto({ situacao: 'CANCELADO', terminoVigencia: '2020-01-01' }), HOJE).situacao,
+    ).toBe('CANCELADO')
   })
 
   it('normaliza situação do modelo antigo', () => {
@@ -66,8 +105,8 @@ describe('dentroDoPeriodo', () => {
   })
 
   it('entra quem esteve em vigor em ALGUM momento da janela', () => {
-    expect(dentroDoPeriodo(l, '2025-01-01', '2025-12-31')).toBe(true)   // atravessa a janela
-    expect(dentroDoPeriodo(l, '2026-12-01', '2027-01-31')).toBe(true)   // termina dentro
+    expect(dentroDoPeriodo(l, '2025-01-01', '2025-12-31')).toBe(true) // atravessa a janela
+    expect(dentroDoPeriodo(l, '2026-12-01', '2027-01-31')).toBe(true) // termina dentro
   })
 
   it('fica de fora quem começou depois da janela', () => {
@@ -75,7 +114,9 @@ describe('dentroDoPeriodo', () => {
   })
 
   it('fica de fora quem terminou antes da janela', () => {
-    expect(dentroDoPeriodo(linha({ terminoVigencia: '2023-01-01' }), '2024-01-01', '2024-12-31')).toBe(false)
+    expect(
+      dentroDoPeriodo(linha({ terminoVigencia: '2023-01-01' }), '2024-01-01', '2024-12-31'),
+    ).toBe(false)
   })
 
   it('prazo indeterminado entra sempre que já começou', () => {
@@ -86,9 +127,30 @@ describe('dentroDoPeriodo', () => {
 
 describe('filtrar', () => {
   const linhas = [
-    linha({ id: 'a', numero: 'A-1', situacao: 'VIGENTE', natureza: 'DESPESA', tipo: 'Serviços', parceiros: 'Acme' }),
-    linha({ id: 'b', numero: 'B-2', situacao: 'VENCIDO', natureza: 'RECEITA', tipo: 'Locação', parceiros: 'Beta' }),
-    linha({ id: 'c', numero: 'C-3', situacao: 'ENCERRADO', natureza: 'DESPESA', tipo: 'Serviços', parceiros: 'Gama' }),
+    linha({
+      id: 'a',
+      numero: 'A-1',
+      situacao: 'VIGENTE',
+      natureza: 'DESPESA',
+      tipo: 'Serviços',
+      parceiros: 'Acme',
+    }),
+    linha({
+      id: 'b',
+      numero: 'B-2',
+      situacao: 'VENCIDO',
+      natureza: 'RECEITA',
+      tipo: 'Locação',
+      parceiros: 'Beta',
+    }),
+    linha({
+      id: 'c',
+      numero: 'C-3',
+      situacao: 'ENCERRADO',
+      natureza: 'DESPESA',
+      tipo: 'Serviços',
+      parceiros: 'Gama',
+    }),
   ]
 
   it('filtra por VENCIDO — a situação que não existe no banco', () => {
@@ -101,7 +163,11 @@ describe('filtrar', () => {
   })
 
   it('combina filtros (e não soma)', () => {
-    expect(filtrar(linhas, { naturezas: ['DESPESA'], tipos: ['Serviços'], situacoes: ['VIGENTE'] }).map((l) => l.id)).toEqual(['a'])
+    expect(
+      filtrar(linhas, { naturezas: ['DESPESA'], tipos: ['Serviços'], situacoes: ['VIGENTE'] }).map(
+        (l) => l.id,
+      ),
+    ).toEqual(['a'])
   })
 
   it('busca por número, título e parceiro', () => {
@@ -110,7 +176,11 @@ describe('filtrar', () => {
   })
 
   it('filtra por parceiro usando o mapa de vínculos', () => {
-    const mapa = new Map([['a', ['p1']], ['b', ['p2']], ['c', ['p1', 'p3']]])
+    const mapa = new Map([
+      ['a', ['p1']],
+      ['b', ['p2']],
+      ['c', ['p1', 'p3']],
+    ])
     expect(filtrar(linhas, { parceiroIds: ['p1'] }, mapa).map((l) => l.id)).toEqual(['a', 'c'])
   })
 
@@ -175,10 +245,15 @@ describe('partesPorPapel', () => {
     { papel: 'Unidade gestora', nome: 'TI - Sistemas' },
   ]
   it('separa contratada e contratante, com a unidade ao lado da contratante', () => {
-    expect(partesPorPapel(partes)).toEqual({ contratada: 'GOLDNET TI S/A', contratante: 'RECORD TV · TI - Sistemas' })
+    expect(partesPorPapel(partes)).toEqual({
+      contratada: 'GOLDNET TI S/A',
+      contratante: 'RECORD TV · TI - Sistemas',
+    })
   })
   it('lista de nomes não repete a mesma unidade', () => {
-    expect(derivarLinha(bruto({ partes } as never), HOJE).parceiros).toBe('RECORD TV, GOLDNET TI S/A, TI - Sistemas')
+    expect(derivarLinha(bruto({ partes } as never), HOJE).parceiros).toBe(
+      'RECORD TV, GOLDNET TI S/A, TI - Sistemas',
+    )
   })
   it('sem partes, fica vazio', () => {
     expect(partesPorPapel(undefined)).toEqual({ contratada: '', contratante: '' })

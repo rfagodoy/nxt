@@ -65,7 +65,8 @@ function hashDescartavelDoLogin(): Promise<string> {
   return hashDescartavel
 }
 
-const MENSAGEM_BLOQUEIO = 'Conta temporariamente bloqueada por tentativas. Tente novamente mais tarde.'
+const MENSAGEM_BLOQUEIO =
+  'Conta temporariamente bloqueada por tentativas. Tente novamente mais tarde.'
 const FALHAS_QUE_CONTAM = ['user_not_found', 'bad_password', 'inactive']
 
 function publicUser(u: UserRow | AuthUser): AuthUser {
@@ -89,7 +90,10 @@ export class AuthService {
     // Throttle por IP (defesa adicional contra força bruta distribuída).
     if (ctx.ip && !this.ipThrottle.check(ctx.ip)) {
       await this.audit(norm, false, 'ip_throttled', ctx)
-      throw new HttpException('Muitas tentativas. Tente novamente em instantes.', HttpStatus.TOO_MANY_REQUESTS)
+      throw new HttpException(
+        'Muitas tentativas. Tente novamente em instantes.',
+        HttpStatus.TOO_MANY_REQUESTS,
+      )
     }
 
     // Quem tenta descobrir se um e-mail tem conta compara a resposta e o tempo. Por
@@ -98,7 +102,10 @@ export class AuthService {
     // histórico de login) e a resposta é a mesma nos dois casos.
     const invalid = new UnauthorizedException('Credenciais inválidas')
     const user = await this.usuarioPorEmail(norm)
-    const ok = await verifyPassword(password, user?.passwordHash ?? (await hashDescartavelDoLogin()))
+    const ok = await verifyPassword(
+      password,
+      user?.passwordHash ?? (await hashDescartavelDoLogin()),
+    )
 
     const bloqueado = user
       ? !!user.lockedUntil && user.lockedUntil > new Date()
@@ -150,13 +157,16 @@ export class AuthService {
    *  que já estava no banco antes da regra. */
   async usuarioPorEmail(email: string): Promise<UserRow | null> {
     const achados = (await this.prisma.user.findMany({ where: { email }, take: 2 })) as UserRow[]
-    if (achados.length > 1) this.logger.warn(`e-mail presente em mais de uma organização; entrada recusada: ${email}`)
+    if (achados.length > 1)
+      this.logger.warn(`e-mail presente em mais de uma organização; entrada recusada: ${email}`)
     return achados.length === 1 ? achados[0] : null
   }
 
   private async registerFailure(user: UserRow): Promise<void> {
     const attempts = user.failedLoginAttempts + 1
-    const data: { failedLoginAttempts: number; lockedUntil?: Date } = { failedLoginAttempts: attempts }
+    const data: { failedLoginAttempts: number; lockedUntil?: Date } = {
+      failedLoginAttempts: attempts,
+    }
     if (attempts >= MAX_FAILED_ATTEMPTS) {
       data.lockedUntil = new Date(Date.now() + LOCK_MINUTES * 60_000)
       data.failedLoginAttempts = 0 // reinicia o contador ao aplicar o bloqueio
@@ -169,7 +179,9 @@ export class AuthService {
     const invalid = new UnauthorizedException('Sessão inválida')
     if (!refreshToken) throw invalid
 
-    const rec = await this.prisma.refreshToken.findUnique({ where: { tokenHash: hashToken(refreshToken) } })
+    const rec = await this.prisma.refreshToken.findUnique({
+      where: { tokenHash: hashToken(refreshToken) },
+    })
     if (!rec) throw invalid
 
     // Token já revogado sendo reutilizado → possível roubo: revoga a família toda.
@@ -182,7 +194,10 @@ export class AuthService {
     // Teto absoluto (S-17): a rotação renova o refresh a cada uso, então sem teto a
     // sessão de quem não fecha o navegador nunca acabaria. Passou, entra de novo.
     if (passouDoTeto(rec.sessionStartedAt, new Date(), SESSION_MAX_HOURS)) {
-      await this.prisma.refreshToken.update({ where: { id: rec.id }, data: { revokedAt: new Date() } })
+      await this.prisma.refreshToken.update({
+        where: { id: rec.id },
+        data: { revokedAt: new Date() },
+      })
       throw invalid
     }
 
@@ -190,7 +205,10 @@ export class AuthService {
     if (!user || user.status !== 'ATIVO') throw invalid
 
     // Rotação: revoga o atual e emite um novo par, mantendo o início da sessão.
-    await this.prisma.refreshToken.update({ where: { id: rec.id }, data: { revokedAt: new Date() } })
+    await this.prisma.refreshToken.update({
+      where: { id: rec.id },
+      data: { revokedAt: new Date() },
+    })
     const tokens = await this.issueTokens(user, ctx, rec.sessionStartedAt)
     return { ...tokens, user: publicUser(user) }
   }
@@ -208,7 +226,10 @@ export class AuthService {
   /** Derruba TODAS as sessões do usuário na hora: incrementa a versão da sessão (o
    *  access token em uso deixa de valer na próxima requisição) e revoga os refresh. */
   async encerrarSessoes(userId: string): Promise<void> {
-    await this.prisma.user.update({ where: { id: userId }, data: { sessionVersion: { increment: 1 } } })
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { sessionVersion: { increment: 1 } },
+    })
     await this.prisma.refreshToken.updateMany({
       where: { userId, revokedAt: null },
       data: { revokedAt: new Date() },
@@ -331,7 +352,9 @@ export class AuthService {
     })
     if (!tokenUtilizavel(rec)) throw invalido
 
-    const user = (await this.prisma.user.findFirst({ where: { id: rec!.userId } })) as UserRow | null
+    const user = (await this.prisma.user.findFirst({
+      where: { id: rec!.userId },
+    })) as UserRow | null
     if (!user || user.status !== 'ATIVO') throw invalido
 
     assertStrongPassword(novaSenha, user.email)
@@ -349,7 +372,10 @@ export class AuthService {
         mustChangePassword: false,
       },
     })
-    await this.prisma.passwordResetToken.update({ where: { id: rec!.id }, data: { usedAt: new Date() } })
+    await this.prisma.passwordResetToken.update({
+      where: { id: rec!.id },
+      data: { usedAt: new Date() },
+    })
 
     // Se a senha foi trocada porque a conta pode ter sido comprometida, deixar as
     // sessões antigas vivas anularia a troca.

@@ -13,7 +13,14 @@
      EIXO e todo nó é centrado nele, para a seta entre formas de alturas diferentes
      (losango de 56px × cartão de ~130px) sair reta. */
 
-export type FlowNodeType = 'start' | 'end' | 'userTask' | 'serviceTask' | 'exclusiveGateway' | 'parallelGateway' | 'inclusiveGateway'
+export type FlowNodeType =
+  | 'start'
+  | 'end'
+  | 'userTask'
+  | 'serviceTask'
+  | 'exclusiveGateway'
+  | 'parallelGateway'
+  | 'inclusiveGateway'
 
 /** `lane` = RAIA (swimlane) do nó: o papel de quem executa. Quem calcula é o editor
  *  (só ele conhece executor/papel); aqui ela só posiciona. Vazia em evento/gateway —
@@ -21,17 +28,54 @@ export type FlowNodeType = 'start' | 'end' | 'userTask' | 'serviceTask' | 'exclu
 /** `metaLines` = quantas linhas de rodapé a atividade mostra (executor, unidade, prazo).
  *  Varia por cartão, então a ALTURA acompanha — sem isto, ou o cartão sobra espaço vazio
  *  quando há pouca informação, ou corta a última linha quando há muita. */
-export interface FlowNode { id: string; type: FlowNodeType; name?: string; lane?: string; metaLines?: number }
-export interface FlowEdge { id: string; from: string; to: string; condition?: string; isDefault?: boolean; label?: string }
-export interface FlowGraph { nodes: FlowNode[]; edges: FlowEdge[]; startId: string }
+export interface FlowNode {
+  id: string
+  type: FlowNodeType
+  name?: string
+  lane?: string
+  metaLines?: number
+}
+export interface FlowEdge {
+  id: string
+  from: string
+  to: string
+  condition?: string
+  isDefault?: boolean
+  label?: string
+}
+export interface FlowGraph {
+  nodes: FlowNode[]
+  edges: FlowEdge[]
+  startId: string
+}
 
-export interface PositionedNode { id: string; x: number; y: number; w: number; h: number; rank: number; lane: number; band?: string }
+export interface PositionedNode {
+  id: string
+  x: number
+  y: number
+  w: number
+  h: number
+  rank: number
+  lane: number
+  band?: string
+}
 /** Banda horizontal de uma raia, já posicionada (a tela e o exportador só desenham). */
-export interface LaneBand { key: string; label: string; y: number; h: number; atividades: number }
-export interface LayoutResult { nodes: Record<string, PositionedNode>; width: number; height: number; lanes?: LaneBand[] }
+export interface LaneBand {
+  key: string
+  label: string
+  y: number
+  h: number
+  atividades: number
+}
+export interface LayoutResult {
+  nodes: Record<string, PositionedNode>
+  width: number
+  height: number
+  lanes?: LaneBand[]
+}
 
-const COL_GAP = 72          // espaço horizontal entre colunas
-const BRANCH_GAP = 168      // distância vertical entre faixas (≥ altura do card MAIS ALTO + folga)
+const COL_GAP = 72 // espaço horizontal entre colunas
+const BRANCH_GAP = 168 // distância vertical entre faixas (≥ altura do card MAIS ALTO + folga)
 const MARGIN = 40
 
 /* ─── Raias ────────────────────────────────────────────────────────────────────
@@ -45,7 +89,7 @@ const MARGIN = 40
  *  canvas escalado — só assim o nome fica legível em qualquer zoom e não some ao rolar
  *  o desenho para a direita. Por isso o layout não reserva mais espaço para ela. */
 export const LANE_HEADER_W = 132
-export const LANE_PAD = 16       // folga interna da banda
+export const LANE_PAD = 16 // folga interna da banda
 /** Raia das atividades ainda sem executor. Durante a autoria é a maioria — ver o bloco
  *  crescer é diagnóstico de configuração incompleta, não estorvo. */
 export const LANE_SEM_RESPONSAVEL = 'Sem responsável'
@@ -57,9 +101,9 @@ export const LANE_SEM_RESPONSAVEL = 'Sem responsável'
 const TASK_W = 190
 const TITLE_CHARS_PER_LINE = 20 // ~largura útil do título (170px) / ~8.5px por char (13px semibold)
 const TITLE_MAX_LINES = 3
-const CARD_SHELL_H = 68         // acento + ícone/rótulo + paddings (sem título e sem meta)
-const CARD_LINE_H = 17          // altura de cada linha do título
-const CARD_META_H = 14          // altura de cada linha de meta (executor, unidade, prazo)
+const CARD_SHELL_H = 68 // acento + ícone/rótulo + paddings (sem título e sem meta)
+const CARD_LINE_H = 17 // altura de cada linha do título
+const CARD_META_H = 14 // altura de cada linha de meta (executor, unidade, prazo)
 export const CARD_META_PADRAO = 2 // quantas linhas de meta um cartão tem por padrão
 
 /** Nº de linhas que a descrição da atividade ocupa no card (1..MAX). Compartilhado
@@ -72,13 +116,17 @@ export function titleLineCount(name: string | undefined): number {
 /* Eventos e gateways seguem a NOTAÇÃO BPMN: forma de tamanho fixo (círculo / losango) com
    o nome FORA dela, embaixo — como no Bizagi. Por isso o fork ("Decisão") e a junção têm
    exatamente a mesma caixa: o que distingue os dois é o rótulo, não o tamanho. */
-export const SYMBOL = 56   // lado do círculo (evento) e do losango (gateway)
+export const SYMBOL = 56 // lado do círculo (evento) e do losango (gateway)
 export const LABEL_W = 120 // largura do rótulo que fica FORA da forma
-export const LABEL_H = 34  // 2 linhas + folga
+export const LABEL_H = 34 // 2 linhas + folga
 
 /** Dimensões de cada tipo de nó. A caixa é a FORMA — o rótulo externo não entra nela
  *  (senão as setas deixariam de encostar na ponta do losango / na borda do círculo). */
-export function nodeSize(node: FlowNode, _outDeg: number, _inDeg: number): { w: number; h: number } {
+export function nodeSize(
+  node: FlowNode,
+  _outDeg: number,
+  _inDeg: number,
+): { w: number; h: number } {
   switch (node.type as string) {
     case 'start':
     case 'end':
@@ -91,7 +139,10 @@ export function nodeSize(node: FlowNode, _outDeg: number, _inDeg: number): { w: 
     case 'subProcess': // o subprocesso é uma caixa como a tarefa
       return {
         w: TASK_W,
-        h: CARD_SHELL_H + titleLineCount(node.name) * CARD_LINE_H + (node.metaLines ?? CARD_META_PADRAO) * CARD_META_H,
+        h:
+          CARD_SHELL_H +
+          titleLineCount(node.name) * CARD_LINE_H +
+          (node.metaLines ?? CARD_META_PADRAO) * CARD_META_H,
       }
     default:
       /* evento intermediário e losango baseado em evento: símbolos */
@@ -102,24 +153,43 @@ export function nodeSize(node: FlowNode, _outDeg: number, _inDeg: number): { w: 
 /** Quanto o RÓTULO EXTERNO transborda a caixa (só eventos/gateways com nome). Entra apenas
  *  na extensão do desenho — a caixa (e as âncoras das setas) continua sendo a forma. */
 function labelOverflow(node: FlowNode): { x: number; y: number } {
-  if (node.type === 'userTask' || node.type === 'serviceTask' || (node.type as string) === 'subProcess' || !node.name) return { x: 0, y: 0 }
+  if (
+    node.type === 'userTask' ||
+    node.type === 'serviceTask' ||
+    (node.type as string) === 'subProcess' ||
+    !node.name
+  )
+    return { x: 0, y: 0 }
   return { x: Math.max(0, (LABEL_W - SYMBOL) / 2), y: LABEL_H }
 }
 
 /** Raia de CADA nó. Atividade traz a sua; evento e gateway HERDAM — primeiro do
  *  antecessor (ordem topológica), depois do sucessor. Assim o losango fica na banda
  *  de quem decide, em vez de atravessar o desenho para uma faixa neutra. */
-function resolveBands(nodes: FlowNode[], topo: string[], inEdges: Record<string, FlowEdge[]>, outEdges: Record<string, FlowEdge[]>): Record<string, string> {
+function resolveBands(
+  nodes: FlowNode[],
+  topo: string[],
+  inEdges: Record<string, FlowEdge[]>,
+  outEdges: Record<string, FlowEdge[]>,
+): Record<string, string> {
   const band: Record<string, string> = {}
   for (const n of nodes) if (n.lane) band[n.id] = n.lane
   for (const id of topo) {
     if (band[id]) continue
-    for (const e of inEdges[id] ?? []) if (band[e.from]) { band[id] = band[e.from]; break }
+    for (const e of inEdges[id] ?? [])
+      if (band[e.from]) {
+        band[id] = band[e.from]
+        break
+      }
   }
   for (let i = topo.length - 1; i >= 0; i--) {
     const id = topo[i]
     if (band[id]) continue
-    for (const e of outEdges[id] ?? []) if (band[e.to]) { band[id] = band[e.to]; break }
+    for (const e of outEdges[id] ?? [])
+      if (band[e.to]) {
+        band[id] = band[e.to]
+        break
+      }
   }
   // fluxo ainda sem nenhuma atividade (só início/fim): tudo numa banda só
   for (const n of nodes) band[n.id] ??= LANE_SEM_RESPONSAVEL
@@ -135,8 +205,14 @@ export function layoutGraph(
   const swimlanes = !!options?.swimlanes
   const outEdges: Record<string, FlowEdge[]> = {}
   const inEdges: Record<string, FlowEdge[]> = {}
-  for (const n of nodes) { outEdges[n.id] = []; inEdges[n.id] = [] }
-  for (const e of edges) { if (outEdges[e.from]) outEdges[e.from].push(e); if (inEdges[e.to]) inEdges[e.to].push(e) }
+  for (const n of nodes) {
+    outEdges[n.id] = []
+    inEdges[n.id] = []
+  }
+  for (const e of edges) {
+    if (outEdges[e.from]) outEdges[e.from].push(e)
+    if (inEdges[e.to]) inEdges[e.to].push(e)
+  }
 
   /* ── arestas de RETORNO fora do posicionamento ────────────────────────────────
      Devolver para uma etapa anterior é recurso do motor, e cria CICLO no grafo. Kahn
@@ -150,7 +226,10 @@ export function layoutGraph(
     const visit = (u: string) => {
       state[u] = 1
       for (const e of outEdges[u] ?? []) {
-        if (state[e.to] === 1) { backEdge.add(e.id); continue } // destino na pilha = volta
+        if (state[e.to] === 1) {
+          backEdge.add(e.id)
+          continue
+        } // destino na pilha = volta
         if (!state[e.to]) visit(e.to)
       }
       state[u] = 2
@@ -198,13 +277,19 @@ export function layoutGraph(
   const edgeOffset: Record<string, number> = {}
   for (const n of nodes) {
     const outs = fwdOut[n.id]
-    if (outs.length <= 1) { for (const e of outs) edgeOffset[e.id] = 0; continue }
+    if (outs.length <= 1) {
+      for (const e of outs) edgeOffset[e.id] = 0
+      continue
+    }
     if (n.type === 'exclusiveGateway' || n.type === 'inclusiveGateway') {
       // saída PADRÃO (default, ou sem condição) segue reto; condicionais abrem ±
       const def = outs.find((e) => e.isDefault) ?? outs.find((e) => !e.condition) ?? outs[0]
       let k = 1
       for (const e of outs) {
-        if (e === def) { edgeOffset[e.id] = 0; continue }
+        if (e === def) {
+          edgeOffset[e.id] = 0
+          continue
+        }
         edgeOffset[e.id] = k % 2 === 1 ? Math.ceil(k / 2) : -Math.ceil(k / 2) // +1,-1,+2,-2…
         k++
       }
@@ -218,9 +303,15 @@ export function layoutGraph(
   const lane: Record<string, number> = {}
   lane[startId] = 0
   for (const id of topo) {
-    if (id === startId) { lane[id] = 0; continue }
+    if (id === startId) {
+      lane[id] = 0
+      continue
+    }
     const ins = fwdIn[id]
-    if (ins.length === 0) { lane[id] = 0; continue }
+    if (ins.length === 0) {
+      lane[id] = 0
+      continue
+    }
     if (ins.length === 1) {
       const e = ins[0]
       lane[id] = (lane[e.from] ?? 0) + (edgeOffset[e.id] ?? 0)
@@ -240,7 +331,8 @@ export function layoutGraph(
   // Com raias o conflito é por (coluna, RAIA): dois nós na mesma coluna e em bandas
   // diferentes já não se tocam — separá-los aqui só inflaria a altura das bandas.
   const byRank: Record<string, string[]> = {}
-  for (const n of nodes) (byRank[swimlanes ? `${rank[n.id]}|${band[n.id]}` : `${rank[n.id]}`] ??= []).push(n.id)
+  for (const n of nodes)
+    (byRank[swimlanes ? `${rank[n.id]}|${band[n.id]}` : `${rank[n.id]}`] ??= []).push(n.id)
   for (const ids of Object.values(byRank)) {
     const used = new Set<number>()
     ids.sort((a, b) => (lane[a] ?? 0) - (lane[b] ?? 0))
@@ -273,7 +365,8 @@ export function layoutGraph(
   // x de cada nó — precisa vir ANTES do y, porque com raias a linha depende de quem
   // ocupa qual trecho horizontal dentro da banda.
   const xOf: Record<string, number> = {}
-  for (const n of nodes) xOf[n.id] = MARGIN + colLeft[rank[n.id]] + (colW[rank[n.id]] - size[n.id].w) / 2
+  for (const n of nodes)
+    xOf[n.id] = MARGIN + colLeft[rank[n.id]] + (colW[rank[n.id]] - size[n.id].w) / 2
 
   /* Com RAIAS o y é de duas dimensões: a banda decide o bloco e a LINHA decide onde
      dentro dele. A linha NÃO vem da faixa de ramificação: essa faixa é um offset global
@@ -333,7 +426,10 @@ export function layoutGraph(
       const h = Math.max(1, fimDaLinha.length) * bandRowH[key] + LANE_PAD * 2
       bandTop[key] = top
       bandList.push({
-        key, label: key, y: top, h,
+        key,
+        label: key,
+        y: top,
+        h,
         atividades: daBanda.filter((n) => n.type === 'userTask' || n.type === 'serviceTask').length,
       })
       top += h
@@ -353,7 +449,16 @@ export function layoutGraph(
       ? bandTop[b] + LANE_PAD + (rowOfNode[n.id] + 0.5) * bandRowH[b]
       : MARGIN + rowH / 2 + (lane[n.id] - minLane) * BRANCH_GAP // eixo da faixa
     const y = axis - s.h / 2
-    positioned[n.id] = { id: n.id, x, y, w: s.w, h: s.h, rank: r, lane: lane[n.id] ?? 0, band: swimlanes ? b : undefined }
+    positioned[n.id] = {
+      id: n.id,
+      x,
+      y,
+      w: s.w,
+      h: s.h,
+      rank: r,
+      lane: lane[n.id] ?? 0,
+      band: swimlanes ? b : undefined,
+    }
     maxX = Math.max(maxX, x + s.w + over.x)
     maxY = Math.max(maxY, y + s.h + over.y)
   }
@@ -381,7 +486,8 @@ export function layoutGraph(
         p.y = Math.max(MARGIN, m.y)
       }
     }
-    maxX = 0; maxY = 0
+    maxX = 0
+    maxY = 0
     for (const n of nodes) {
       const p = positioned[n.id]
       const over = labelOverflow(n)
@@ -397,7 +503,12 @@ export function layoutGraph(
     maxY = Math.max(maxY, ultima.y + ultima.h)
   }
 
-  return { nodes: positioned, width: maxX + MARGIN, height: maxY + MARGIN, lanes: swimlanes ? bandList : undefined }
+  return {
+    nodes: positioned,
+    width: maxX + MARGIN,
+    height: maxY + MARGIN,
+    lanes: swimlanes ? bandList : undefined,
+  }
 }
 
 /** Offsets simétricos ao redor do eixo para k saídas: k par → ±1,±2…; k ímpar → 0,±1,±2… */

@@ -64,7 +64,9 @@ export class DiagnosticoService {
 
   private versao(): string {
     try {
-      const pkg = JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf8')) as { version?: string }
+      const pkg = JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf8')) as {
+        version?: string
+      }
       return pkg.version ?? 'desconhecida'
     } catch {
       return 'desconhecida'
@@ -78,18 +80,36 @@ export class DiagnosticoService {
       const ms = Date.now() - t0
       /* 500ms num SELECT 1 não é "lento": é sinal de rede ou instância sofrendo, e
          costuma ser a causa real de "o sistema está travando". */
-      if (ms > 500) return { item: 'Banco de dados', estado: 'atencao', detalhe: `Respondeu em ${ms}ms — acima do esperado.`, acao: 'Verifique a rede até o SQL Server e a carga da instância.' }
+      if (ms > 500)
+        return {
+          item: 'Banco de dados',
+          estado: 'atencao',
+          detalhe: `Respondeu em ${ms}ms — acima do esperado.`,
+          acao: 'Verifique a rede até o SQL Server e a carga da instância.',
+        }
       return { item: 'Banco de dados', estado: 'ok', detalhe: `Respondeu em ${ms}ms.` }
     } catch (e) {
-      return { item: 'Banco de dados', estado: 'falha', detalhe: `Sem resposta: ${e instanceof Error ? e.message : String(e)}`, acao: 'Confira a DATABASE_URL e se a instância está no ar.' }
+      return {
+        item: 'Banco de dados',
+        estado: 'falha',
+        detalhe: `Sem resposta: ${e instanceof Error ? e.message : String(e)}`,
+        acao: 'Confira a DATABASE_URL e se a instância está no ar.',
+      }
     }
   }
 
   private async migracoes(): Promise<ItemDiagnostico> {
     try {
       const disco = migrationsNoDisco()
-      if (!disco) return { item: 'Migrações', estado: 'atencao', detalhe: 'Pasta de migrações não encontrada neste empacotamento.' }
-      const aplicadas = await this.prisma.$queryRaw<Array<{ migration_name: string; finished_at: Date | null }>>`
+      if (!disco)
+        return {
+          item: 'Migrações',
+          estado: 'atencao',
+          detalhe: 'Pasta de migrações não encontrada neste empacotamento.',
+        }
+      const aplicadas = await this.prisma.$queryRaw<
+        Array<{ migration_name: string; finished_at: Date | null }>
+      >`
         SELECT migration_name, finished_at FROM _prisma_migrations`
       const { pendentes } = compararMigrations(disco, aplicadas)
       if (pendentes.length > 0) {
@@ -100,9 +120,17 @@ export class DiagnosticoService {
           acao: 'Rode "npm run db:deploy". (A API não sobe assim — se você está lendo isto, o banco mudou depois do boot.)',
         }
       }
-      return { item: 'Migrações', estado: 'ok', detalhe: `${disco.length} aplicada(s), banco na versão do código.` }
+      return {
+        item: 'Migrações',
+        estado: 'ok',
+        detalhe: `${disco.length} aplicada(s), banco na versão do código.`,
+      }
     } catch (e) {
-      return { item: 'Migrações', estado: 'atencao', detalhe: `Não foi possível conferir: ${e instanceof Error ? e.message : String(e)}` }
+      return {
+        item: 'Migrações',
+        estado: 'atencao',
+        detalhe: `Não foi possível conferir: ${e instanceof Error ? e.message : String(e)}`,
+      }
     }
   }
 
@@ -117,9 +145,18 @@ export class DiagnosticoService {
           acao: 'Configure em Configurações → E-mail, se os avisos devem sair por e-mail.',
         }
       }
-      return { item: 'Envio de e-mail', estado: 'ok', detalhe: `Configurado (${cfg.host}:${cfg.port}).` }
+      return {
+        item: 'Envio de e-mail',
+        estado: 'ok',
+        detalhe: `Configurado (${cfg.host}:${cfg.port}).`,
+      }
     } catch (e) {
-      return { item: 'Envio de e-mail', estado: 'atencao', detalhe: `Configuração ilegível: ${e instanceof Error ? e.message : String(e)}`, acao: 'Reconfigure em Configurações → E-mail.' }
+      return {
+        item: 'Envio de e-mail',
+        estado: 'atencao',
+        detalhe: `Configuração ilegível: ${e instanceof Error ? e.message : String(e)}`,
+        acao: 'Reconfigure em Configurações → E-mail.',
+      }
     }
   }
 
@@ -145,11 +182,31 @@ export class DiagnosticoService {
       const gb = (n: number) => (n / 1024 ** 3).toFixed(1)
       /* Anexo é upload de usuário: disco cheio não derruba a API, só faz o próximo
          documento sumir com um erro que ninguém relaciona a espaço. */
-      if (pctLivre < 5) return { item: 'Disco (anexos)', estado: 'falha', detalhe: `${gb(livre)} GB livres de ${gb(total)} GB (${pctLivre.toFixed(1)}%).`, acao: 'Libere espaço agora: novos anexos vão falhar.' }
-      if (pctLivre < 15) return { item: 'Disco (anexos)', estado: 'atencao', detalhe: `${gb(livre)} GB livres de ${gb(total)} GB (${pctLivre.toFixed(1)}%).`, acao: 'Programe limpeza ou expansão.' }
-      return { item: 'Disco (anexos)', estado: 'ok', detalhe: `${gb(livre)} GB livres de ${gb(total)} GB.` }
+      if (pctLivre < 5)
+        return {
+          item: 'Disco (anexos)',
+          estado: 'falha',
+          detalhe: `${gb(livre)} GB livres de ${gb(total)} GB (${pctLivre.toFixed(1)}%).`,
+          acao: 'Libere espaço agora: novos anexos vão falhar.',
+        }
+      if (pctLivre < 15)
+        return {
+          item: 'Disco (anexos)',
+          estado: 'atencao',
+          detalhe: `${gb(livre)} GB livres de ${gb(total)} GB (${pctLivre.toFixed(1)}%).`,
+          acao: 'Programe limpeza ou expansão.',
+        }
+      return {
+        item: 'Disco (anexos)',
+        estado: 'ok',
+        detalhe: `${gb(livre)} GB livres de ${gb(total)} GB.`,
+      }
     } catch {
-      return { item: 'Disco (anexos)', estado: 'atencao', detalhe: `Não foi possível medir o espaço em ${alvo}.` }
+      return {
+        item: 'Disco (anexos)',
+        estado: 'atencao',
+        detalhe: `Não foi possível medir o espaço em ${alvo}.`,
+      }
     }
   }
 
@@ -164,9 +221,25 @@ export class DiagnosticoService {
     const teto = getHeapStatistics().heap_size_limit
     const pct = teto > 0 ? (heapUsed / teto) * 100 : 0
 
-    if (pct > 90) return { item: 'Memória', estado: 'falha', detalhe: `${mb(heapUsed)} MB de ${mb(teto)} MB do limite do Node (${pct.toFixed(0)}%). RSS ${mb(rss)} MB.`, acao: 'Risco de o processo ser encerrado por falta de memória. Reinicie e investigue.' }
-    if (pct > 75) return { item: 'Memória', estado: 'atencao', detalhe: `${mb(heapUsed)} MB de ${mb(teto)} MB do limite do Node (${pct.toFixed(0)}%). RSS ${mb(rss)} MB.`, acao: 'Acompanhe: se subir sem voltar, é vazamento.' }
-    return { item: 'Memória', estado: 'ok', detalhe: `${mb(heapUsed)} MB em uso, limite do Node ${mb(teto)} MB · RSS ${mb(rss)} MB.` }
+    if (pct > 90)
+      return {
+        item: 'Memória',
+        estado: 'falha',
+        detalhe: `${mb(heapUsed)} MB de ${mb(teto)} MB do limite do Node (${pct.toFixed(0)}%). RSS ${mb(rss)} MB.`,
+        acao: 'Risco de o processo ser encerrado por falta de memória. Reinicie e investigue.',
+      }
+    if (pct > 75)
+      return {
+        item: 'Memória',
+        estado: 'atencao',
+        detalhe: `${mb(heapUsed)} MB de ${mb(teto)} MB do limite do Node (${pct.toFixed(0)}%). RSS ${mb(rss)} MB.`,
+        acao: 'Acompanhe: se subir sem voltar, é vazamento.',
+      }
+    return {
+      item: 'Memória',
+      estado: 'ok',
+      detalhe: `${mb(heapUsed)} MB em uso, limite do Node ${mb(teto)} MB · RSS ${mb(rss)} MB.`,
+    }
   }
 
   private async agendador(): Promise<ItemDiagnostico> {
@@ -175,19 +248,42 @@ export class DiagnosticoService {
          foi criado nos últimos dias e existem tarefas abertas com prazo, ou não há o
          que avisar, ou o agendador parou. Vale como indício, não como prova. */
       const [ultimoAviso, tarefasAbertas] = await Promise.all([
-        this.prisma.notification.findFirst({ orderBy: { createdAt: 'desc' }, select: { createdAt: true } }),
+        this.prisma.notification.findFirst({
+          orderBy: { createdAt: 'desc' },
+          select: { createdAt: true },
+        }),
         this.prisma.workflowTask.count({ where: { status: 'PENDING' } }),
       ])
       if (!ultimoAviso) {
-        return { item: 'Agendador de avisos', estado: 'ok', detalhe: tarefasAbertas > 0 ? 'Nenhum aviso ainda; há tarefas abertas.' : 'Nenhum aviso e nenhuma tarefa aberta.' }
+        return {
+          item: 'Agendador de avisos',
+          estado: 'ok',
+          detalhe:
+            tarefasAbertas > 0
+              ? 'Nenhum aviso ainda; há tarefas abertas.'
+              : 'Nenhum aviso e nenhuma tarefa aberta.',
+        }
       }
       const dias = Math.floor((Date.now() - ultimoAviso.createdAt.getTime()) / 86_400_000)
       if (dias > 7 && tarefasAbertas > 0) {
-        return { item: 'Agendador de avisos', estado: 'atencao', detalhe: `Último aviso há ${dias} dia(s), com ${tarefasAbertas} tarefa(s) aberta(s).`, acao: 'Confira se o serviço ficou fora do ar ou se os avisos estão desligados.' }
+        return {
+          item: 'Agendador de avisos',
+          estado: 'atencao',
+          detalhe: `Último aviso há ${dias} dia(s), com ${tarefasAbertas} tarefa(s) aberta(s).`,
+          acao: 'Confira se o serviço ficou fora do ar ou se os avisos estão desligados.',
+        }
       }
-      return { item: 'Agendador de avisos', estado: 'ok', detalhe: `Último aviso há ${dias} dia(s).` }
+      return {
+        item: 'Agendador de avisos',
+        estado: 'ok',
+        detalhe: `Último aviso há ${dias} dia(s).`,
+      }
     } catch (e) {
-      return { item: 'Agendador de avisos', estado: 'atencao', detalhe: `Não foi possível conferir: ${e instanceof Error ? e.message : String(e)}` }
+      return {
+        item: 'Agendador de avisos',
+        estado: 'atencao',
+        detalhe: `Não foi possível conferir: ${e instanceof Error ? e.message : String(e)}`,
+      }
     }
   }
 }

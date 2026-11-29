@@ -21,7 +21,9 @@ export async function apiFetch(path: string, init: RequestInit = {}): Promise<Re
   const res = await fetch(`/bff${path}`, { ...init, headers })
 
   if (res.status === 401 && typeof window !== 'undefined') {
-    const back = encodeURIComponent(destinoInterno(window.location.pathname + window.location.search))
+    const back = encodeURIComponent(
+      destinoInterno(window.location.pathname + window.location.search),
+    )
     window.location.href = `/sign-in?callbackUrl=${back}`
   }
   return res
@@ -34,7 +36,9 @@ export async function motivoDoErro(res: Response, padrao: string): Promise<strin
   let corpo: unknown = null
   try {
     corpo = await res.clone().json()
-  } catch { /* resposta sem JSON: fica só o status */ }
+  } catch {
+    /* resposta sem JSON: fica só o status */
+  }
   return textoDoErro(res.status, corpo, res.headers.get('x-request-id'), padrao)
 }
 
@@ -58,6 +62,9 @@ export async function apiJson<T>(path: string, init: RequestInit = {}): Promise<
  *  A API usa isso para aplicar a tela e as travas DAQUELA etapa — sem os cabeçalhos,
  *  vale a tela padrão do tipo. A API confere tudo (tarefa pendente, quem pode agir,
  *  registro do processo, tela da etapa); mandar errado só faz valer a tela padrão. */
-export interface OrigemDaTarefa { tarefaId: string; telaId: string }
+export interface OrigemDaTarefa {
+  tarefaId: string
+  telaId: string
+}
 export const cabecalhosDaTarefa = (o?: OrigemDaTarefa | null): Record<string, string> =>
   o ? { 'x-nxt-tarefa': o.tarefaId, 'x-nxt-tela': o.telaId } : {}

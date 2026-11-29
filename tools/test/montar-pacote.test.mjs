@@ -3,10 +3,26 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { LAYOUT, deveCopiar, sha256DoArquivo, linhaSha256, nomeDoPacote, proibidosNoPacote } from '../montar-pacote.mjs'
+import {
+  LAYOUT,
+  deveCopiar,
+  sha256DoArquivo,
+  linhaSha256,
+  nomeDoPacote,
+  proibidosNoPacote,
+} from '../montar-pacote.mjs'
 
 test('layout é o mesmo que o instalador copia (deploy/windows/install-nxt.ps1)', () => {
-  assert.deepEqual(LAYOUT, ['apps/api', 'apps/web', 'packages', 'deploy', 'tools', 'node_modules', 'package.json', 'package-lock.json'])
+  assert.deepEqual(LAYOUT, [
+    'apps/api',
+    'apps/web',
+    'packages',
+    'deploy',
+    'tools',
+    'node_modules',
+    'package.json',
+    'package-lock.json',
+  ])
 })
 
 for (const caminho of [
@@ -58,7 +74,9 @@ test('SHA-256 de conteúdo conhecido e linha no formato do sha256sum', async () 
     const hash = await sha256DoArquivo(arq)
     assert.equal(hash, 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')
     assert.equal(linhaSha256(hash, 'x.zip'), `${hash}  x.zip\n`)
-  } finally { rmSync(pasta, { recursive: true, force: true }) }
+  } finally {
+    rmSync(pasta, { recursive: true, force: true })
+  }
 })
 
 test('nome do pacote leva versão e plataforma', () => {
@@ -67,6 +85,9 @@ test('nome do pacote leva versão e plataforma', () => {
 })
 
 test('ferramentas de desenvolvimento no node_modules do pacote são problema', () => {
-  assert.deepEqual(proibidosNoPacote(['vitest', 'eslint', '@nestjs/cli', 'turbo', 'next', 'prisma']), ['vitest', 'eslint', '@nestjs/cli', 'turbo'])
+  assert.deepEqual(
+    proibidosNoPacote(['vitest', 'eslint', '@nestjs/cli', 'turbo', 'next', 'prisma']),
+    ['vitest', 'eslint', '@nestjs/cli', 'turbo'],
+  )
   assert.deepEqual(proibidosNoPacote(['next', 'prisma', '@prisma/client']), [])
 })

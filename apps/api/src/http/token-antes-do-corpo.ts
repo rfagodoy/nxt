@@ -8,7 +8,11 @@ import { JWT_ISSUER } from '../auth/jwt.constants'
  * Nest: sem isto, qualquer um — sem login — fazia a API ler e montar na memória 12 MB
  * por requisição antes de ouvir o 401. Aqui só a assinatura é conferida (barato e sem
  * banco); o guard de sempre continua decidindo o resto depois do parser. */
-export function tokenValido(authorization: string | undefined, segredo: string | undefined, emissor: string): boolean {
+export function tokenValido(
+  authorization: string | undefined,
+  segredo: string | undefined,
+  emissor: string,
+): boolean {
   const m = /^Bearer\s+(\S+)$/.exec(authorization ?? '')
   if (!m || !segredo) return false
   try {
@@ -21,7 +25,13 @@ export function tokenValido(authorization: string | undefined, segredo: string |
 
 export function tokenAntesDoCorpo(req: Request, res: Response, next: NextFunction): void {
   const authorization = req.headers.authorization
-  if (tokenValido(typeof authorization === 'string' ? authorization : undefined, process.env.AUTH_JWT_SECRET, JWT_ISSUER)) {
+  if (
+    tokenValido(
+      typeof authorization === 'string' ? authorization : undefined,
+      process.env.AUTH_JWT_SECRET,
+      JWT_ISSUER,
+    )
+  ) {
     next()
     return
   }

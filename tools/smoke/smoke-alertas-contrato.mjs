@@ -14,21 +14,36 @@ const API = `${process.env.SMOKE_API ?? 'http://localhost:3001'}/api`
 import { senhaDoSmoke } from './ambiente.mjs'
 const PASS = senhaDoSmoke()
 
-let pass = 0, fail = 0
+let pass = 0,
+  fail = 0
 const check = (ok, label, extra = '') => {
-  if (ok) { pass++; console.log(`  OK   ${label}`) } else { fail++; console.log(`  FALHA ${label} ${extra}`) }
+  if (ok) {
+    pass++
+    console.log(`  OK   ${label}`)
+  } else {
+    fail++
+    console.log(`  FALHA ${label} ${extra}`)
+  }
 }
 
 const emDias = (n) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10)
 
 const run = async () => {
   const r = await fetch(`${API}/auth/login`, {
-    method: 'POST', headers: { 'content-type': 'application/json' },
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ email: 'admin@nxt.local', password: PASS }),
   })
   const token = (await r.json()).accessToken
   const A = async (path, init = {}) => {
-    const res = await fetch(`${API}${path}`, { ...init, headers: { 'content-type': 'application/json', authorization: `Bearer ${token}`, ...(init.headers || {}) } })
+    const res = await fetch(`${API}${path}`, {
+      ...init,
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${token}`,
+        ...(init.headers || {}),
+      },
+    })
     const t = await res.text()
     return { ok: res.ok, status: res.status, body: t ? JSON.parse(t) : null }
   }
@@ -41,27 +56,40 @@ const run = async () => {
     where: { situacao: 'VIGENTE', prazoIndeterminado: false },
     select: { id: true, numero: true, terminoVigencia: true, acaoTermino: true, reajustes: true },
   })
-  const alvo = candidatos.find((c) => !((c.reajustes ?? []).length)) ?? candidatos[0]
-  if (!alvo) { console.log('  SEM CONTRATO ELEGÍVEL — rode o seed de demonstração primeiro'); process.exitCode = 1; return }
+  const alvo = candidatos.find((c) => !(c.reajustes ?? []).length) ?? candidatos[0]
+  if (!alvo) {
+    console.log('  SEM CONTRATO ELEGÍVEL — rode o seed de demonstração primeiro')
+    process.exitCode = 1
+    return
+  }
   console.log(`  contrato-cobaia: ${alvo.numero}`)
 
   const original = { terminoVigencia: alvo.terminoVigencia, acaoTermino: alvo.acaoTermino }
   const dedupKey = `vigencia:${alvo.id}`
-  const lerAviso = () => p.notification.findFirst({
-    where: { dedupKey }, select: { severidade: true, emailedAt: true, titulo: true },
-  })
+  const lerAviso = () =>
+    p.notification.findFirst({
+      where: { dedupKey },
+      select: { severidade: true, emailedAt: true, titulo: true },
+    })
 
   try {
     // acaoTermino MANUAL: o motor não pode renovar/encerrar a cobaia no meio do teste
     const mover = async (dias) => {
-      await p.contract.update({ where: { id: alvo.id }, data: { terminoVigencia: emDias(dias), acaoTermino: 'MANUAL' } })
+      await p.contract.update({
+        where: { id: alvo.id },
+        data: { terminoVigencia: emDias(dias), acaoTermino: 'MANUAL' },
+      })
       await A('/notifications/run', { method: 'POST' })
     }
 
     // ── 1) faixa mais folgada (45 dias → INFO, dentro da faixa de 60) ──
     await mover(45)
     let aviso = await lerAviso()
-    check(aviso?.severidade === 'INFO', 'aviso nasce INFO a 45 dias do término', JSON.stringify(aviso))
+    check(
+      aviso?.severidade === 'INFO',
+      'aviso nasce INFO a 45 dias do término',
+      JSON.stringify(aviso),
+    )
     check(aviso?.emailedAt === null, 'aviso novo nasce pendente de e-mail')
 
     // ── 2) e-mail já saiu; nada mudou → NÃO pode sair de novo ──
@@ -80,7 +108,11 @@ const run = async () => {
     await p.notification.updateMany({ where: { dedupKey }, data: { emailedAt: new Date() } })
     await mover(5)
     aviso = await lerAviso()
-    check(aviso?.severidade === 'CRITICO', 'aviso sobe para CRITICO a 5 dias', JSON.stringify(aviso))
+    check(
+      aviso?.severidade === 'CRITICO',
+      'aviso sobe para CRITICO a 5 dias',
+      JSON.stringify(aviso),
+    )
     check(aviso?.emailedAt === null, 'segunda escalada reabre o envio')
 
     // ── 5) MELHORAR não reenvia (renovou, voltou para 45 dias) ──
@@ -91,7 +123,7 @@ const run = async () => {
     check(aviso?.emailedAt !== null, 'aviso que MELHORA não reenvia e-mail')
   } finally {
     await p.contract.update({ where: { id: alvo.id }, data: original })
-    await A('/notifications/run', { method: 'POST' })  // devolve as notificações ao estado real
+    await A('/notifications/run', { method: 'POST' }) // devolve as notificações ao estado real
   }
 
   console.log(`\n  ${pass} OK, ${fail} falha(s)`)

@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { cspComNonce, CSP_SEM_PAGINA, novoNonce } from './csp'
 
-const diretiva = (csp: string, nome: string) => csp.split(';').map((d) => d.trim()).find((d) => d.startsWith(nome + ' ')) ?? ''
+const diretiva = (csp: string, nome: string) =>
+  csp
+    .split(';')
+    .map((d) => d.trim())
+    .find((d) => d.startsWith(nome + ' ')) ?? ''
 
 describe('cspComNonce (S-26)', () => {
   it('script só com o nonce da requisição, sem unsafe-inline', () => {
@@ -21,21 +25,33 @@ describe('cspComNonce (S-26)', () => {
 
   it('mantém as barreiras de antes', () => {
     const csp = cspComNonce('n', false)
-    for (const d of ["default-src 'self'", "object-src 'none'", "frame-ancestors 'none'", "base-uri 'self'", "form-action 'self'", "connect-src 'self'"]) {
+    for (const d of [
+      "default-src 'self'",
+      "object-src 'none'",
+      "frame-ancestors 'none'",
+      "base-uri 'self'",
+      "form-action 'self'",
+      "connect-src 'self'",
+    ]) {
       expect(csp).toContain(d)
     }
   })
 
   it('o Next acha o nonce no cabeçalho (mesma regra do getScriptNonceFromHeader)', () => {
     const script = diretiva(cspComNonce('Zm9vYmFy', false), 'script-src')
-    const achado = script.split(/\s+/).slice(1).map((s) => /^'nonce-([^']+)'$/.exec(s)?.[1]).find(Boolean)
+    const achado = script
+      .split(/\s+/)
+      .slice(1)
+      .map((s) => /^'nonce-([^']+)'$/.exec(s)?.[1])
+      .find(Boolean)
     expect(achado).toBe('Zm9vYmFy')
   })
 })
 
 describe('novoNonce', () => {
   it('muda a cada chamada e é base64 de 16 bytes', () => {
-    const a = novoNonce(), b = novoNonce()
+    const a = novoNonce(),
+      b = novoNonce()
     expect(a).not.toBe(b)
     expect(a).toMatch(/^[A-Za-z0-9+/]{22}==$/)
   })

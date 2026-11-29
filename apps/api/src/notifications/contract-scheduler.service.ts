@@ -1,9 +1,16 @@
 import { ConflictException, Injectable, Logger, OnModuleInit } from '@nestjs/common'
 import {
-  daysBetween, todayISO,
-  terminoVigente, valorVigente, consumo,
-  proximaDataReajuste, planejarReajuste, pagasAlcancadas, acumuladoPeriodo,
-  campoRenovacao, avancarContrato as avancarContratoCore,
+  daysBetween,
+  todayISO,
+  terminoVigente,
+  valorVigente,
+  consumo,
+  proximaDataReajuste,
+  planejarReajuste,
+  pagasAlcancadas,
+  acumuladoPeriodo,
+  campoRenovacao,
+  avancarContrato as avancarContratoCore,
 } from '@nxt/contracts-core'
 import type { CoreReajusteRealizado } from '@nxt/contracts-core'
 import type { MotivoNaoAplicar } from '@nxt/contracts-core'
@@ -30,11 +37,11 @@ const INDICE_VALORES_KEY = 'nxt:settings:contratos:indice-valores'
 export { NOTIF_PARAMS_KEY } from './notification-params'
 
 interface Params {
-  vigencia: { enabled: boolean; dias: number[] }        // faixas de antecedência (ex.: [60,30,7])
-  reajuste: { enabled: boolean; dias: number }          // apenas o AVISO de reajuste
-  consumo:  { enabled: boolean; percentuais: number[] } // limites (ex.: [80,100])
-  renovacaoAutomatica: boolean                          // liga/desliga a renovação global
-  indicesAutoImport: boolean                            // import diário dos valores de índice do BCB
+  vigencia: { enabled: boolean; dias: number[] } // faixas de antecedência (ex.: [60,30,7])
+  reajuste: { enabled: boolean; dias: number } // apenas o AVISO de reajuste
+  consumo: { enabled: boolean; percentuais: number[] } // limites (ex.: [80,100])
+  renovacaoAutomatica: boolean // liga/desliga a renovação global
+  indicesAutoImport: boolean // import diário dos valores de índice do BCB
   /* FREIO DE EMERGÊNCIA, não configuração. Quem decide se um reajuste é automático é a
      linha do contrato (aplicacao=AUTOMATICA) — interruptor único, no lugar onde a decisão
      tem contexto e consequência conhecida. Este campo existe para parar o motor de uma vez
@@ -45,7 +52,7 @@ interface Params {
 export const DEFAULT_PARAMS: Params = {
   vigencia: { enabled: true, dias: [60, 30, 7] },
   reajuste: { enabled: true, dias: 15 },
-  consumo:  { enabled: true, percentuais: [80, 100] },
+  consumo: { enabled: true, percentuais: [80, 100] },
   renovacaoAutomatica: true,
   indicesAutoImport: true,
   reajustePausado: false,
@@ -58,9 +65,17 @@ const fmtBR = (iso: string) => (iso ? iso.slice(0, 10).split('-').reverse().join
 const fmtMesAno = (iso: string) => (iso ? iso.slice(0, 7).split('-').reverse().join('/') : '') // mm/aaaa (data base de reajuste)
 const label = (c: any) => c.titulo || `Contrato ${c.numero}`
 
-const aMoney = (n: number) => (Number(n) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const aMoney = (n: number) =>
+  (Number(n) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
-interface Upsert { dedupKey: string; contractId: string; tipo: string; severidade: string; titulo: string; mensagem: string }
+interface Upsert {
+  dedupKey: string
+  contractId: string
+  tipo: string
+  severidade: string
+  titulo: string
+  mensagem: string
+}
 
 /** O que o motor fez (ou, no dry-run, faria) com UM contrato. */
 interface Evolucao {
@@ -77,14 +92,17 @@ interface Evolucao {
  *  (`planejarReajuste`); os dois últimos são decisões desta camada. */
 export type MotivoPendente =
   | MotivoNaoAplicar
-  | 'PAUSADO'        // o core aplicaria, mas um administrador acionou o freio de emergência
-  | 'INTERROMPIDO'   // o laço parou antes (renovação não pôde avançar) e travou o reajuste
+  | 'PAUSADO' // o core aplicaria, mas um administrador acionou o freio de emergência
+  | 'INTERROMPIDO' // o laço parou antes (renovação não pôde avançar) e travou o reajuste
 
 /** Um reajuste devido que o motor deixou de aplicar. Existe para que a execução nunca
  *  devolva "0 reajustes" sem dizer o motivo: um silêncio custa mais tempo de quem opera
  *  do que qualquer erro que a tela consiga mostrar. */
 export interface ReajustePendente {
-  contratoId: string; numero: string; reajusteId: string; indice: string
+  contratoId: string
+  numero: string
+  reajusteId: string
+  indice: string
   /** competência devida ('yyyy-mm-01'); '' quando a linha não tem agenda */
   competencia: string
   /** % que seria aplicado, quando calculável — 0 quando o índice não permite saber */
@@ -94,10 +112,18 @@ export interface ReajustePendente {
 
 /** Um reajuste que o motor aplicou (ou, no dry-run, aplicaria). */
 export interface ReajusteAplicado {
-  contratoId: string; numero: string; reajusteId: string; indice: string
-  competencia: string; percentual: number; base: 'total' | 'parcela'
-  valorAnterior: number; valorNovo: number
-  parcelaAnterior: number; parcelaNova: number; parcelasReajustadas: number
+  contratoId: string
+  numero: string
+  reajusteId: string
+  indice: string
+  competencia: string
+  percentual: number
+  base: 'total' | 'parcela'
+  valorAnterior: number
+  valorNovo: number
+  parcelaAnterior: number
+  parcelaNova: number
+  parcelasReajustadas: number
   /** parcelas já pagas alcançadas pela competência — o motor NÃO as reprecifica */
   pagasAlcancadas: number
   /** quanto deixaria de ser cobrado nessas parcelas; decisão humana, não do motor */
@@ -107,7 +133,14 @@ export interface ReajusteAplicado {
 @Injectable()
 export class ContractSchedulerService implements OnModuleInit {
   private readonly logger = new Logger('ContractScheduler')
-  constructor(private readonly prisma: PrismaService, private readonly settings: SettingsService, private readonly contracts: ContractsService, private readonly storage: StorageService, private readonly realtime: RealtimeService, private readonly trava: TravaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly settings: SettingsService,
+    private readonly contracts: ContractsService,
+    private readonly storage: StorageService,
+    private readonly realtime: RealtimeService,
+    private readonly trava: TravaService,
+  ) {}
 
   /* Trava ENTRE INSTÂNCIAS do motor. Liberada ao terminar: rodar de novo no mesmo dia é
      inofensivo (o motor é idempotente); o que duplica auditoria é rodar AO MESMO TEMPO.
@@ -122,11 +155,15 @@ export class ContractSchedulerService implements OnModuleInit {
       const next = new Date(now)
       next.setHours(3, 0, 0, 0)
       if (next <= now) next.setDate(next.getDate() + 1)
-      setTimeout(() => { void this.runAll().finally(scheduleNext) }, next.getTime() - now.getTime())
+      setTimeout(() => {
+        void this.runAll().finally(scheduleNext)
+      }, next.getTime() - now.getTime())
     }
     scheduleNext()
     /* varredura no boot (com atraso) para não deixar pendências acumuladas */
-    setTimeout(() => { void this.runAll() }, 20_000)
+    setTimeout(() => {
+      void this.runAll()
+    }, 20_000)
   }
 
   /** Trava anti-concorrência: o boot (+20s) pode coincidir com o agendamento das 3h ou
@@ -134,22 +171,38 @@ export class ContractSchedulerService implements OnModuleInit {
   private running = false
 
   private async runAll() {
-    if (this.running) { this.logger.warn('runAll já em execução — ignorando disparo concorrente'); return }
+    if (this.running) {
+      this.logger.warn('runAll já em execução — ignorando disparo concorrente')
+      return
+    }
     this.running = true
     try {
       /* `running` segura o disparo duplo DENTRO deste processo; a trava segura ENTRE
          instâncias — as 3h e o boot de cada uma disparam juntos quando há mais de uma. */
-      const r = await this.trava.executar(ContractSchedulerService.TRAVA_MOTOR, ContractSchedulerService.DURACAO_MOTOR_MS, async () => {
-        const orgs = await this.prisma.contract.findMany({ distinct: ['organizationId'], select: { organizationId: true } })
-        for (const { organizationId } of orgs) {
-          await this.importIndices(organizationId)  // atualiza valores de índice (BCB) antes das notificações
-          await this.runForOrg(organizationId)
-        }
-        await this.sweepOrphans()  // storage é global (a key carrega o prefixo da org) → varre uma vez só
-      })
-      if (!r.executou) this.logger.log('motor de datas já está rodando em outra instância — esta execução foi pulada')
-    } catch (e) { this.logger.error(`runAll falhou: ${String(e)}`) }
-    finally { this.running = false }
+      const r = await this.trava.executar(
+        ContractSchedulerService.TRAVA_MOTOR,
+        ContractSchedulerService.DURACAO_MOTOR_MS,
+        async () => {
+          const orgs = await this.prisma.contract.findMany({
+            distinct: ['organizationId'],
+            select: { organizationId: true },
+          })
+          for (const { organizationId } of orgs) {
+            await this.importIndices(organizationId) // atualiza valores de índice (BCB) antes das notificações
+            await this.runForOrg(organizationId)
+          }
+          await this.sweepOrphans() // storage é global (a key carrega o prefixo da org) → varre uma vez só
+        },
+      )
+      if (!r.executou)
+        this.logger.log(
+          'motor de datas já está rodando em outra instância — esta execução foi pulada',
+        )
+    } catch (e) {
+      this.logger.error(`runAll falhou: ${String(e)}`)
+    } finally {
+      this.running = false
+    }
   }
 
   /* FRENTE 2 — varredura de órfãos agendada. A Frente 1 (apagar no salvar) cobre remover/
@@ -164,7 +217,15 @@ export class ContractSchedulerService implements OnModuleInit {
          nada (formato de key mudou? base ilegível?). Na dúvida, não apaga.
       3. Janela de graça: só reapa blob comprovadamente mais velho que `graceHours`. Um upload
          recém-feito cujo contrato ainda não foi salvo fica protegido até o dono desistir. */
-  async sweepOrphans(graceHours = 48): Promise<{ blobs: number; referenciados: number; orfaos: number; apagados: number; protegidos: number }> {
+  async sweepOrphans(
+    graceHours = 48,
+  ): Promise<{
+    blobs: number
+    referenciados: number
+    orfaos: number
+    apagados: number
+    protegidos: number
+  }> {
     const vazio = { blobs: 0, referenciados: 0, orfaos: 0, apagados: 0, protegidos: 0 }
     try {
       const objetos = await this.storage.list()
@@ -173,43 +234,82 @@ export class ContractSchedulerService implements OnModuleInit {
       for (const c of contratos) collectAttachmentKeys(c, referenciadas)
 
       if (contratos.length > 0 && referenciadas.size === 0) {
-        this.logger.warn('varredura de órfãos ABORTADA: há contratos mas nenhuma referência reconhecida (scan quebrado?). Nada apagado.')
+        this.logger.warn(
+          'varredura de órfãos ABORTADA: há contratos mas nenhuma referência reconhecida (scan quebrado?). Nada apagado.',
+        )
         return { ...vazio, blobs: objetos.length }
       }
 
       const limite = Date.now() - graceHours * 3_600_000
-      let orfaos = 0, apagados = 0, protegidos = 0
+      let orfaos = 0,
+        apagados = 0,
+        protegidos = 0
       for (const o of objetos) {
         if (referenciadas.has(o.key)) continue
         orfaos++
         /* só apaga o que SABIDAMENTE já passou da janela de graça; idade desconhecida = protege */
         const velho = o.lastModified instanceof Date && o.lastModified.getTime() <= limite
-        if (!velho) { protegidos++; continue }
-        try { await this.storage.delete(o.key); apagados++ }
-        catch (e) { this.logger.warn(`varredura: falha ao apagar órfão ${o.key}: ${String(e)}`) }
+        if (!velho) {
+          protegidos++
+          continue
+        }
+        try {
+          await this.storage.delete(o.key)
+          apagados++
+        } catch (e) {
+          this.logger.warn(`varredura: falha ao apagar órfão ${o.key}: ${String(e)}`)
+        }
       }
-      if (orfaos) this.logger.log(`varredura de órfãos: ${objetos.length} blob(s), ${orfaos} órfão(s), ${apagados} apagado(s), ${protegidos} na janela de graça`)
-      return { blobs: objetos.length, referenciados: referenciadas.size, orfaos, apagados, protegidos }
-    } catch (e) { this.logger.warn(`varredura de órfãos falhou: ${String(e)}`); return vazio }
+      if (orfaos)
+        this.logger.log(
+          `varredura de órfãos: ${objetos.length} blob(s), ${orfaos} órfão(s), ${apagados} apagado(s), ${protegidos} na janela de graça`,
+        )
+      return {
+        blobs: objetos.length,
+        referenciados: referenciadas.size,
+        orfaos,
+        apagados,
+        protegidos,
+      }
+    } catch (e) {
+      this.logger.warn(`varredura de órfãos falhou: ${String(e)}`)
+      return vazio
+    }
   }
 
   /* Import diário dos valores de índice do BCB (Fase 3). Lê o catálogo de índices da org
      (com Código SGS) e mescla a série na tabela de valores. Primeira vez de um índice =
      série completa; depois, janela recente. Falha graciosa (offline/on-prem = no-op). */
-  async importIndices(organizationId: string): Promise<{ atualizados: number; ignorado?: boolean }> {
+  async importIndices(
+    organizationId: string,
+  ): Promise<{ atualizados: number; ignorado?: boolean }> {
     try {
       const params = await this.loadParams(organizationId)
       if (!params.indicesAutoImport) return { atualizados: 0, ignorado: true }
-      const catalogo = ((await this.settings.get(organizationId, INDICES_KEY)).value as Array<{ id: string; label: string; code?: string }> | null) ?? []
-      const comSgs = catalogo.filter(i => i.code && /^\d+$/.test(i.code))
+      const catalogo =
+        ((await this.settings.get(organizationId, INDICES_KEY)).value as Array<{
+          id: string
+          label: string
+          code?: string
+        }> | null) ?? []
+      const comSgs = catalogo.filter((i) => i.code && /^\d+$/.test(i.code))
       if (!comSgs.length) return { atualizados: 0 }
-      const valores = ((await this.settings.get(organizationId, INDICE_VALORES_KEY)).value as Record<string, Record<string, number>> | null) ?? {}
+      const valores =
+        ((await this.settings.get(organizationId, INDICE_VALORES_KEY)).value as Record<
+          string,
+          Record<string, number>
+        > | null) ?? {}
       let atualizados = 0
       for (const idx of comSgs) {
         try {
           const existente = valores[idx.id] ?? {}
           const primeira = Object.keys(existente).length === 0
-          const dados = await this.contracts.importBcb(idx.code as string, undefined, undefined, primeira)
+          const dados = await this.contracts.importBcb(
+            idx.code as string,
+            undefined,
+            undefined,
+            primeira,
+          )
           if (!dados.length) continue
           // NÃO sobrescreve competência já existente (valor manual é a fonte de verdade;
           // índice publicado é final). O import só PREENCHE as competências ausentes.
@@ -217,11 +317,16 @@ export class ContractSchedulerService implements OnModuleInit {
           for (const d of dados) if (!(d.competencia in merged)) merged[d.competencia] = d.valor
           valores[idx.id] = merged
           atualizados++
-        } catch (e) { this.logger.warn(`importIndices ${idx.label} (${idx.code}) falhou: ${String(e)}`) }
+        } catch (e) {
+          this.logger.warn(`importIndices ${idx.label} (${idx.code}) falhou: ${String(e)}`)
+        }
       }
       if (atualizados) await this.settings.put(organizationId, INDICE_VALORES_KEY, valores)
       return { atualizados }
-    } catch (e) { this.logger.warn(`importIndices org ${organizationId} falhou: ${String(e)}`); return { atualizados: 0 } }
+    } catch (e) {
+      this.logger.warn(`importIndices org ${organizationId} falhou: ${String(e)}`)
+      return { atualizados: 0 }
+    }
   }
 
   /** Execução sob demanda (endpoint /run, admin): espelha a rotina diária para UMA org —
@@ -236,13 +341,19 @@ export class ContractSchedulerService implements OnModuleInit {
     }
     /* Execução de verdade respeita a MESMA trava da rotina automática: o clique do admin
        não pode rodar por cima do motor das 3h (nesta ou em outra instância). */
-    const r = await this.trava.executar(ContractSchedulerService.TRAVA_MOTOR, ContractSchedulerService.DURACAO_MOTOR_MS, async () => {
-      const indices = await this.importIndices(organizationId)
-      const engine = await this.runForOrg(organizationId, false)
-      return { dryRun, indices: indices.ignorado ? 0 : indices.atualizados, ...engine }
-    })
+    const r = await this.trava.executar(
+      ContractSchedulerService.TRAVA_MOTOR,
+      ContractSchedulerService.DURACAO_MOTOR_MS,
+      async () => {
+        const indices = await this.importIndices(organizationId)
+        const engine = await this.runForOrg(organizationId, false)
+        return { dryRun, indices: indices.ignorado ? 0 : indices.atualizados, ...engine }
+      },
+    )
     if (!r.executou) {
-      throw new ConflictException('O motor de datas já está rodando (execução automática ou de outro administrador). Tente de novo em alguns minutos.')
+      throw new ConflictException(
+        'O motor de datas já está rodando (execução automática ou de outro administrador). Tente de novo em alguns minutos.',
+      )
     }
     return r.resultado
   }
@@ -252,10 +363,17 @@ export class ContractSchedulerService implements OnModuleInit {
     const params = await this.loadParams(organizationId)
     const today = todayISO()
     // arquivado (L-04) não evolui nem avisa
-    const contracts = await this.prisma.contract.findMany({ where: { organizationId, arquivadoEm: null } }) as any[]
-    const series = ((await this.settings.get(organizationId, INDICE_VALORES_KEY)).value as Record<string, Record<string, number>> | null) ?? {}
+    const contracts = (await this.prisma.contract.findMany({
+      where: { organizationId, arquivadoEm: null },
+    })) as any[]
+    const series =
+      ((await this.settings.get(organizationId, INDICE_VALORES_KEY)).value as Record<
+        string,
+        Record<string, number>
+      > | null) ?? {}
     const rotuloIndice = await this.loadIndiceLabels(organizationId)
-    let renovados = 0, encerrados = 0
+    let renovados = 0,
+      encerrados = 0
     const activeKeys: string[] = []
     const upserts: Upsert[] = []
     const reajustesAplicados: ReajusteAplicado[] = []
@@ -283,7 +401,7 @@ export class ContractSchedulerService implements OnModuleInit {
          Agora percorremos os reajustes JÁ APLICADOS e recalculamos: a parcela paga não é
          reprecificada, então seu previsto não muda e a conta é estável — o alerta persiste
          enquanto a diferença existir, e some se alguém estornar a parcela. */
-      for (const rr of ((c.reajustesRealizados as any[]) ?? [])) {
+      for (const rr of (c.reajustesRealizados as any[]) ?? []) {
         /* base 'total' não reprecifica parcela: não há diferença por parcela a cobrar */
         if (rr.base !== 'parcela') continue
         const pct = Number(rr.percentual) || 0
@@ -293,9 +411,14 @@ export class ContractSchedulerService implements OnModuleInit {
         if (!pagas.quantidade) continue
         const key = `reajuste-diferenca:${c.id}:${rr.reajusteId}:${competencia.slice(0, 7)}`
         activeKeys.push(key)
-        upserts.push({ dedupKey: key, contractId: c.id, tipo: 'REAJUSTE', severidade: 'ALERTA',
+        upserts.push({
+          dedupKey: key,
+          contractId: c.id,
+          tipo: 'REAJUSTE',
+          severidade: 'ALERTA',
           titulo: 'Diferença de reajuste não cobrada',
-          mensagem: `${label(c)}: o reajuste de ${fmtMesAno(competencia)} alcançou ${pagas.quantidade} parcela(s) já paga(s). Diferença não cobrada: ${aMoney(pagas.diferenca)}.` })
+          mensagem: `${label(c)}: o reajuste de ${fmtMesAno(competencia)} alcançou ${pagas.quantidade} parcela(s) já paga(s). Diferença não cobrada: ${aMoney(pagas.diferenca)}.`,
+        })
       }
 
       /* acaoTermino MANUAL não age aqui — entra na notificação de vigência abaixo */
@@ -309,31 +432,51 @@ export class ContractSchedulerService implements OnModuleInit {
         const dias = [...params.vigencia.dias].sort((a, b) => a - b)
         const maxT = dias[dias.length - 1] ?? 0
         if (dl >= 0 && dl <= maxT) {
-          const sev = dl <= (dias[0] ?? 0) ? 'CRITICO' : dl <= (dias[1] ?? dias[0] ?? 0) ? 'ALERTA' : 'INFO'
-          const key = `vigencia:${c.id}`; activeKeys.push(key)
-          upserts.push({ dedupKey: key, contractId: c.id, tipo: 'VIGENCIA', severidade: sev,
-            titulo: `Vigência: vence em ${dl} dia(s)`, mensagem: `${label(c)} vence em ${fmtBR(termino)} (${dl} dia(s)).` })
+          const sev =
+            dl <= (dias[0] ?? 0) ? 'CRITICO' : dl <= (dias[1] ?? dias[0] ?? 0) ? 'ALERTA' : 'INFO'
+          const key = `vigencia:${c.id}`
+          activeKeys.push(key)
+          upserts.push({
+            dedupKey: key,
+            contractId: c.id,
+            tipo: 'VIGENCIA',
+            severidade: sev,
+            titulo: `Vigência: vence em ${dl} dia(s)`,
+            mensagem: `${label(c)} vence em ${fmtBR(termino)} (${dl} dia(s)).`,
+          })
         }
       }
 
       // Reajuste (só contrato vigente; a próxima data é DERIVADA, ancorada no último reajuste aplicado)
       if (params.reajuste.enabled && c.situacao === 'VIGENTE') {
-        for (const r of ((c.reajustes as any[]) ?? [])) {
-          if (!r.indice) continue                     // linha incompleta: não há o que notificar
-          const nextDue = proximaDataReajuste(c, r)   // uma periodicidade após a última competência aplicada
+        for (const r of (c.reajustes as any[]) ?? []) {
+          if (!r.indice) continue // linha incompleta: não há o que notificar
+          const nextDue = proximaDataReajuste(c, r) // uma periodicidade após a última competência aplicada
           if (!nextDue) continue
           const key = `reajuste:${c.id}:${r.id}`
           if (nextDue <= today) {
             /* Fase 2: a data já passou e não há reajuste aplicado para ela → pendente (crítico) */
             activeKeys.push(key)
-            upserts.push({ dedupKey: key, contractId: c.id, tipo: 'REAJUSTE', severidade: 'CRITICO',
-              titulo: 'Reajuste pendente de aplicação', mensagem: `${label(c)}: reajuste pendente de aplicação desde ${fmtMesAno(nextDue)}.` })
+            upserts.push({
+              dedupKey: key,
+              contractId: c.id,
+              tipo: 'REAJUSTE',
+              severidade: 'CRITICO',
+              titulo: 'Reajuste pendente de aplicação',
+              mensagem: `${label(c)}: reajuste pendente de aplicação desde ${fmtMesAno(nextDue)}.`,
+            })
           } else {
             const dl = daysBetween(today, nextDue)
             if (dl >= 0 && dl <= params.reajuste.dias) {
               activeKeys.push(key)
-              upserts.push({ dedupKey: key, contractId: c.id, tipo: 'REAJUSTE', severidade: dl <= 3 ? 'ALERTA' : 'INFO',
-                titulo: `Reajuste em ${dl} dia(s)`, mensagem: `${label(c)}: reajuste previsto para ${fmtMesAno(nextDue)}.` })
+              upserts.push({
+                dedupKey: key,
+                contractId: c.id,
+                tipo: 'REAJUSTE',
+                severidade: dl <= 3 ? 'ALERTA' : 'INFO',
+                titulo: `Reajuste em ${dl} dia(s)`,
+                mensagem: `${label(c)}: reajuste previsto para ${fmtMesAno(nextDue)}.`,
+              })
             }
           }
         }
@@ -345,30 +488,46 @@ export class ContractSchedulerService implements OnModuleInit {
         if (valor > 0) {
           const pct = Math.round((consumo(c) / valor) * 100)
           const limites = [...params.consumo.percentuais].sort((a, b) => a - b)
-          const crossed = limites.filter(l => pct >= l)
+          const crossed = limites.filter((l) => pct >= l)
           if (crossed.length) {
             const maior = crossed[crossed.length - 1]
-            const key = `consumo:${c.id}`; activeKeys.push(key)
-            upserts.push({ dedupKey: key, contractId: c.id, tipo: 'CONSUMO', severidade: pct >= 100 ? 'CRITICO' : 'ALERTA',
-              titulo: `Consumo em ${pct}%`, mensagem: `${label(c)}: ${pct}% do valor consumido (limite ${maior}%).` })
+            const key = `consumo:${c.id}`
+            activeKeys.push(key)
+            upserts.push({
+              dedupKey: key,
+              contractId: c.id,
+              tipo: 'CONSUMO',
+              severidade: pct >= 100 ? 'CRITICO' : 'ALERTA',
+              titulo: `Consumo em ${pct}%`,
+              mensagem: `${label(c)}: ${pct}% do valor consumido (limite ${maior}%).`,
+            })
           }
         }
       }
     }
 
     if (dryRun) {
-      return { renovados, encerrados, notificacoes: activeKeys.length, resolvidas: 0,
-        reajustes: reajustesAplicados.length, detalhe: reajustesAplicados, pendentes: reajustesPendentes }
+      return {
+        renovados,
+        encerrados,
+        notificacoes: activeKeys.length,
+        resolvidas: 0,
+        reajustes: reajustesAplicados.length,
+        detalhe: reajustesAplicados,
+        pendentes: reajustesPendentes,
+      }
     }
 
     /* severidade ATUAL das notificações de contrato — para detectar ESCALADA logo abaixo.
        Busca por tipo (não por lista de dedupKey): uma base grande estouraria o limite de
        parâmetros do SQL Server num `IN` com milhares de chaves. */
     const severidadeAtual = new Map(
-      (await this.prisma.notification.findMany({
-        where: { organizationId, tipo: { in: ['VIGENCIA', 'REAJUSTE', 'CONSUMO'] } },
-        select: { dedupKey: true, severidade: true },
-      })).map(n => [n.dedupKey, n.severidade]),
+      (
+        await this.prisma.notification.findMany({
+          where: { organizationId, tipo: { in: ['VIGENCIA', 'REAJUSTE', 'CONSUMO'] } },
+          select: { dedupKey: true, severidade: true },
+        })
+      ).map((n) => [n.dedupKey, n.severidade]),
     )
 
     /* grava/atualiza notificações ativas */
@@ -378,11 +537,28 @@ export class ContractSchedulerService implements OnModuleInit {
          leu o aviso de 60 dias precisa ser avisada de novo quando faltarem 7. Enquanto a
          severidade não muda, o e-mail não se repete — insistir todo dia desliga o canal. */
       const anterior = severidadeAtual.get(u.dedupKey)
-      const escalou = anterior !== undefined && (SEVERIDADE_RANK[u.severidade] ?? 0) > (SEVERIDADE_RANK[anterior] ?? 0)
+      const escalou =
+        anterior !== undefined &&
+        (SEVERIDADE_RANK[u.severidade] ?? 0) > (SEVERIDADE_RANK[anterior] ?? 0)
       await this.prisma.notification.upsert({
-        where:  { organizationId_dedupKey: { organizationId, dedupKey: u.dedupKey } },
-        create: { organizationId, contractId: u.contractId, tipo: u.tipo, severidade: u.severidade, titulo: u.titulo, mensagem: u.mensagem, dedupKey: u.dedupKey },
-        update: { contractId: u.contractId, tipo: u.tipo, severidade: u.severidade, titulo: u.titulo, mensagem: u.mensagem, ...(escalou ? { emailedAt: null } : {}) },
+        where: { organizationId_dedupKey: { organizationId, dedupKey: u.dedupKey } },
+        create: {
+          organizationId,
+          contractId: u.contractId,
+          tipo: u.tipo,
+          severidade: u.severidade,
+          titulo: u.titulo,
+          mensagem: u.mensagem,
+          dedupKey: u.dedupKey,
+        },
+        update: {
+          contractId: u.contractId,
+          tipo: u.tipo,
+          severidade: u.severidade,
+          titulo: u.titulo,
+          mensagem: u.mensagem,
+          ...(escalou ? { emailedAt: null } : {}),
+        },
       })
     }
     /* resolve (remove) as que não valem mais — SÓ as de contrato. A tabela é
@@ -398,8 +574,15 @@ export class ContractSchedulerService implements OnModuleInit {
     /* O motor roda fora de requisição (3h da manhã, boot): sem este aviso, quem estiver com
        o painel aberto só veria a renovação/encerramento/aviso novo ao recarregar a página. */
     await this.realtime.emitir(organizationId, ['contracts', 'notifications'])
-    return { renovados, encerrados, notificacoes: activeKeys.length, resolvidas: resolved.count,
-      reajustes: reajustesAplicados.length, detalhe: reajustesAplicados, pendentes: reajustesPendentes }
+    return {
+      renovados,
+      encerrados,
+      notificacoes: activeKeys.length,
+      resolvidas: resolved.count,
+      reajustes: reajustesAplicados.length,
+      detalhe: reajustesAplicados,
+      pendentes: reajustesPendentes,
+    }
   }
 
   /** Avança a linha do tempo do contrato até hoje, EM MEMÓRIA. Devolve o que fez; quem chama
@@ -415,14 +598,33 @@ export class ContractSchedulerService implements OnModuleInit {
    *  Idempotência: `proximaDataReajuste` ancora na última competência já aplicada, e
    *  `terminoVigente` na última renovação. Rodar duas vezes no mesmo dia não repete nada.
    *  É a guarda mais importante daqui — um erro nela compõe juros diários sobre o contrato. */
-  private avancarContrato(c: any, params: Params, series: Record<string, Record<string, number>>, rotulo: Map<string, string>, today: string): Evolucao {
-    const ev: Evolucao = { reajustes: [], pendentes: [], renovados: 0, encerrados: 0, campoLanc: campoRenovacao(c.natureza), gerouParcelas: false }
+  private avancarContrato(
+    c: any,
+    params: Params,
+    series: Record<string, Record<string, number>>,
+    rotulo: Map<string, string>,
+    today: string,
+  ): Evolucao {
+    const ev: Evolucao = {
+      reajustes: [],
+      pendentes: [],
+      renovados: 0,
+      encerrados: 0,
+      campoLanc: campoRenovacao(c.natureza),
+      gerouParcelas: false,
+    }
     // encerrado, rescindido ou CANCELADO não avança no tempo: sem reajuste,
     // renovação ou encerramento automático.
     if (c.situacao !== 'VIGENTE') return ev
 
-    const anos = Number(c.renovacaoAnos) || 0, meses = Number(c.renovacaoMeses) || 0, dias = Number(c.renovacaoDias) || 0
-    const podeRenovarSempre = !c.prazoIndeterminado && c.acaoTermino === 'RENOVAR' && params.renovacaoAutomatica && !!(anos || meses || dias)
+    const anos = Number(c.renovacaoAnos) || 0,
+      meses = Number(c.renovacaoMeses) || 0,
+      dias = Number(c.renovacaoDias) || 0
+    const podeRenovarSempre =
+      !c.prazoIndeterminado &&
+      c.acaoTermino === 'RENOVAR' &&
+      params.renovacaoAutomatica &&
+      !!(anos || meses || dias)
 
     /* Intercalação (reajuste ↔ renovação) = implementação ÚNICA no core, a mesma que o
        botão "Renovar período" do front usa. Aqui ficam só as decisões desta camada:
@@ -430,17 +632,22 @@ export class ContractSchedulerService implements OnModuleInit {
        de pendências. O core MUTA `c` em memória; persistimos depois. */
     const seq = Date.now()
     const evo = avancarContratoCore(c, {
-      serie: (indice: string) => series[indice], today,
+      serie: (indice: string) => series[indice],
+      today,
       reajustePausado: params.reajustePausado,
-      campo: ev.campoLanc, prazo: { anos, meses, dias }, permitirRenovar: podeRenovarSempre,
+      campo: ev.campoLanc,
+      prazo: { anos, meses, dias },
+      permitirRenovar: podeRenovarSempre,
       indiceSnapshot: (indice: string) => rotulo.get(indice) ?? indice,
-      user: 'Sistema', observacao: 'Aplicado automaticamente pelo motor de datas.',
-      dataRegistro: today, createdAt: new Date().toISOString(),
-      makeReajusteId: n => `rr_${seq}_${n}`,
-      makeRenovacaoId: n => `${seq}_${n}`,
+      user: 'Sistema',
+      observacao: 'Aplicado automaticamente pelo motor de datas.',
+      dataRegistro: today,
+      createdAt: new Date().toISOString(),
+      makeReajusteId: (n) => `rr_${seq}_${n}`,
+      makeRenovacaoId: (n) => `${seq}_${n}`,
       makeParcelaId: (n, i) => `l_${seq}_${n}_${i + 1}`,
     })
-    ev.reajustes = evo.reajustes.map(rr => this.detalharReajuste(c, rr))
+    ev.reajustes = evo.reajustes.map((rr) => this.detalharReajuste(c, rr))
     ev.renovados = evo.renovacoes.length
     ev.gerouParcelas = evo.gerouParcelas
 
@@ -448,30 +655,43 @@ export class ContractSchedulerService implements OnModuleInit {
        final diz por quê. Um `plano.aplicar` verdadeiro AQUI significa que o core aplicaria
        e alguma coisa desta camada impediu — o interruptor global, ou um laço interrompido.
        NAO_VENCIDO é o estado saudável (a competência ainda está no futuro) e não é pendência. */
-    for (const r of ((c.reajustes as any[]) ?? [])) {
+    for (const r of (c.reajustes as any[]) ?? []) {
       const plano = planejarReajuste(c, r, series[r.indice], today)
       if (!plano.aplicar && plano.motivo === 'NAO_VENCIDO') continue
 
       const motivo: MotivoPendente = plano.aplicar
-        ? (params.reajustePausado ? 'PAUSADO' : 'INTERROMPIDO')
+        ? params.reajustePausado
+          ? 'PAUSADO'
+          : 'INTERROMPIDO'
         : (plano.motivo as MotivoNaoAplicar)
 
       /* MANUAL para antes de acumular o índice: recalculamos só para exibir o número —
          quem vai aplicar à mão merece ver quanto é, não só que está na hora. */
-      const percentual = plano.percentual || (plano.competencia
-        ? acumuladoPeriodo(series[r.indice], r.periodicidade, plano.competencia)?.percentual ?? 0
-        : 0)
+      const percentual =
+        plano.percentual ||
+        (plano.competencia
+          ? (acumuladoPeriodo(series[r.indice], r.periodicidade, plano.competencia)?.percentual ??
+            0)
+          : 0)
 
       ev.pendentes.push({
-        contratoId: c.id, numero: c.numero, reajusteId: r.id, indice: rotulo.get(r.indice) ?? r.indice ?? '—',
-        competencia: plano.competencia, percentual: Math.round(percentual * 100) / 100, motivo,
+        contratoId: c.id,
+        numero: c.numero,
+        reajusteId: r.id,
+        indice: rotulo.get(r.indice) ?? r.indice ?? '—',
+        competencia: plano.competencia,
+        percentual: Math.round(percentual * 100) / 100,
+        motivo,
       })
     }
 
     /* encerramento automático: só depois de esgotados reajuste e renovação */
     if (!c.prazoIndeterminado && c.acaoTermino === 'ENCERRAR') {
       const t = terminoVigente(c)
-      if (t && t < today) { c.situacao = 'ENCERRADO'; ev.encerrados++ }
+      if (t && t < today) {
+        c.situacao = 'ENCERRADO'
+        ev.encerrados++
+      }
     }
     return ev
   }
@@ -486,20 +706,35 @@ export class ContractSchedulerService implements OnModuleInit {
     const base = (rr.base === 'total' ? 'total' : 'parcela') as 'total' | 'parcela'
     const pagas = pagasAlcancadas(c, String(rr.competencia), percentual)
     return {
-      contratoId: c.id, numero: c.numero, reajusteId: rr.reajusteId, indice: rr.indiceSnapshot ?? '',
-      competencia: String(rr.competencia), percentual, base,
-      valorAnterior: Number(rr.valorAnterior) || 0, valorNovo: Number(rr.valorNovo) || 0,
-      parcelaAnterior: Number(rr.parcelaAnterior) || 0, parcelaNova: Number(rr.parcelaNova) || 0,
+      contratoId: c.id,
+      numero: c.numero,
+      reajusteId: rr.reajusteId,
+      indice: rr.indiceSnapshot ?? '',
+      competencia: String(rr.competencia),
+      percentual,
+      base,
+      valorAnterior: Number(rr.valorAnterior) || 0,
+      valorNovo: Number(rr.valorNovo) || 0,
+      parcelaAnterior: Number(rr.parcelaAnterior) || 0,
+      parcelaNova: Number(rr.parcelaNova) || 0,
       parcelasReajustadas: Number(rr.parcelasReajustadas) || 0,
-      pagasAlcancadas: pagas.quantidade, diferencaNaoCobrada: pagas.diferenca,
+      pagasAlcancadas: pagas.quantidade,
+      diferencaNaoCobrada: pagas.diferenca,
     }
   }
 
   /** Grava o estado já evoluído em memória + os logs de auditoria correspondentes. */
   private async persistirEvolucao(c: any, ev: Evolucao) {
     const data: any = {}
-    if (ev.reajustes.length) { data.reajustesRealizados = c.reajustesRealizados; data.pagamentos = c.pagamentos; data.recebimentos = c.recebimentos }
-    if (ev.renovados) { data.renovacoes = c.renovacoes; if (ev.gerouParcelas) data[ev.campoLanc] = c[ev.campoLanc] }
+    if (ev.reajustes.length) {
+      data.reajustesRealizados = c.reajustesRealizados
+      data.pagamentos = c.pagamentos
+      data.recebimentos = c.recebimentos
+    }
+    if (ev.renovados) {
+      data.renovacoes = c.renovacoes
+      if (ev.gerouParcelas) data[ev.campoLanc] = c[ev.campoLanc]
+    }
     if (ev.encerrados) data.situacao = 'ENCERRADO'
     /* estado evoluído + trilha na MESMA transação (B-10/L-05): sem rastro, nada muda;
        dinheiro gravado em texto decimal (B-04), como em toda gravação de contrato */
@@ -507,30 +742,55 @@ export class ContractSchedulerService implements OnModuleInit {
       await tx.contract.update({ where: { id: c.id }, data: dinheiroParaGravar(data) as never })
 
       if (ev.reajustes.length) {
-        await this.audit(tx, c.id, 'REAJUSTE', ev.reajustes.map(a => ({
-          field: `reajuste.${a.reajusteId}`, label: 'Reajuste aplicado automaticamente',
-          before: a.base === 'parcela' ? aMoney(a.parcelaAnterior) : aMoney(a.valorAnterior),
-          after: `${a.base === 'parcela' ? aMoney(a.parcelaNova) : aMoney(a.valorNovo)} · ${a.indice} ${a.percentual.toFixed(2)}% · ${fmtMesAno(a.competencia)}`,
-        })))
+        await this.audit(
+          tx,
+          c.id,
+          'REAJUSTE',
+          ev.reajustes.map((a) => ({
+            field: `reajuste.${a.reajusteId}`,
+            label: 'Reajuste aplicado automaticamente',
+            before: a.base === 'parcela' ? aMoney(a.parcelaAnterior) : aMoney(a.valorAnterior),
+            after: `${a.base === 'parcela' ? aMoney(a.parcelaNova) : aMoney(a.valorNovo)} · ${a.indice} ${a.percentual.toFixed(2)}% · ${fmtMesAno(a.competencia)}`,
+          })),
+        )
       }
       if (ev.renovados) {
-        await this.audit(tx, c.id, 'RENOVADO', [{ field: 'renovacao', label: 'Renovação automática', before: '—',
-          after: `vigência estendida até ${fmtBR(terminoVigente(c))}${ev.gerouParcelas ? ' + parcelas do período geradas' : ''}` }])
+        await this.audit(tx, c.id, 'RENOVADO', [
+          {
+            field: 'renovacao',
+            label: 'Renovação automática',
+            before: '—',
+            after: `vigência estendida até ${fmtBR(terminoVigente(c))}${ev.gerouParcelas ? ' + parcelas do período geradas' : ''}`,
+          },
+        ])
       }
       if (ev.encerrados) {
-        await this.audit(tx, c.id, 'ENCERRADO', [{ field: 'situacao', label: 'Situação', before: 'Vigente', after: 'Encerrado' }])
+        await this.audit(tx, c.id, 'ENCERRADO', [
+          { field: 'situacao', label: 'Situação', before: 'Vigente', after: 'Encerrado' },
+        ])
       }
     })
   }
 
   /** Catálogo de índices da org como mapa id → rótulo (p/ o indiceSnapshot do reajuste). */
   private async loadIndiceLabels(organizationId: string): Promise<Map<string, string>> {
-    const entries = ((await this.settings.get(organizationId, INDICES_KEY)).value as Array<{ id: string; label: string }> | null) ?? []
-    return new Map(entries.map(e => [e.id, e.label]))
+    const entries =
+      ((await this.settings.get(organizationId, INDICES_KEY)).value as Array<{
+        id: string
+        label: string
+      }> | null) ?? []
+    return new Map(entries.map((e) => [e.id, e.label]))
   }
 
-  private async audit(db: Pick<PrismaService, 'contractAuditLog'>, contractId: string, event: string, changes: any[]) {
-    await db.contractAuditLog.create({ data: { contractId, user: 'Sistema', event, changes: changes as never } })
+  private async audit(
+    db: Pick<PrismaService, 'contractAuditLog'>,
+    contractId: string,
+    event: string,
+    changes: any[],
+  ) {
+    await db.contractAuditLog.create({
+      data: { contractId, user: 'Sistema', event, changes: changes as never },
+    })
   }
   private async loadParams(organizationId: string): Promise<Params> {
     try {
@@ -544,13 +804,15 @@ export class ContractSchedulerService implements OnModuleInit {
       const { enabled, dias } = { ...DEFAULT_PARAMS.reajuste, ...v.reajuste }
       return {
         renovacaoAutomatica: v.renovacaoAutomatica ?? DEFAULT_PARAMS.renovacaoAutomatica,
-        indicesAutoImport:   v.indicesAutoImport ?? DEFAULT_PARAMS.indicesAutoImport,
-        reajustePausado:     v.reajustePausado ?? DEFAULT_PARAMS.reajustePausado,
+        indicesAutoImport: v.indicesAutoImport ?? DEFAULT_PARAMS.indicesAutoImport,
+        reajustePausado: v.reajustePausado ?? DEFAULT_PARAMS.reajustePausado,
         vigencia: { ...DEFAULT_PARAMS.vigencia, ...v.vigencia },
         reajuste: { enabled, dias },
-        consumo:  { ...DEFAULT_PARAMS.consumo,  ...v.consumo },
+        consumo: { ...DEFAULT_PARAMS.consumo, ...v.consumo },
       }
-    } catch { return DEFAULT_PARAMS }
+    } catch {
+      return DEFAULT_PARAMS
+    }
   }
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */

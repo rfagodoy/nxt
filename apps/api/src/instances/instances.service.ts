@@ -20,12 +20,24 @@ import { ativacaoAoConcluir, faltantesAoConcluir } from './obrigatorios-da-taref
  *  objeto, mas o tipo gerado diz string — aceita os dois. */
 function dadosDaTarefa(raw: unknown): Record<string, unknown> {
   if (raw && typeof raw === 'object') return raw as Record<string, unknown>
-  if (typeof raw === 'string' && raw) { try { const o = JSON.parse(raw); if (o && typeof o === 'object') return o } catch { /* texto solto */ } }
+  if (typeof raw === 'string' && raw) {
+    try {
+      const o = JSON.parse(raw)
+      if (o && typeof o === 'object') return o
+    } catch {
+      /* texto solto */
+    }
+  }
   return {}
 }
 import { RegrasDeInicio, parteForaDaRestricao, restricaoDaInstancia } from './regras-de-inicio'
 import { montarVariavelContrato, type ContratoParaVars } from './contract-vars'
-import { resolveContractId, resolvePartnerId, aditivoFromVars, applyInputMap } from './connector-helpers'
+import {
+  resolveContractId,
+  resolvePartnerId,
+  aditivoFromVars,
+  applyInputMap,
+} from './connector-helpers'
 import {
   startProcess,
   completeToken,
@@ -55,12 +67,22 @@ import { PartnersService } from '../partners/partners.service'
 import { RoleAssignmentsService } from '../role-assignments/role-assignments.service'
 import { SettingsService } from '../settings/settings.service'
 import { WorkflowCalendarService, type StoredCalendar } from './workflow-calendar.service'
-import { WorkflowNotifierService, type TaskNotice, type ProcessNotice } from '../notifications/workflow-notifier.service'
+import {
+  WorkflowNotifierService,
+  type TaskNotice,
+  type ProcessNotice,
+} from '../notifications/workflow-notifier.service'
 import { recipientsOf } from '../notifications/notification-rules'
 import { canCancelInstance, isCancelable } from './instance-access'
 import {
-  planContractCreate, describeRevert, isRevertible, isUntouched,
-  type ContractSnapshot, type EffectPlanItem, type EffectKind, type EntityType,
+  planContractCreate,
+  describeRevert,
+  isRevertible,
+  isUntouched,
+  type ContractSnapshot,
+  type EffectPlanItem,
+  type EffectKind,
+  type EntityType,
 } from './process-effects'
 import { NOTIF_PARAMS_KEY, tarefasParams } from '../notifications/notification-params'
 import { consultaDaListagem, type OpcoesDaListagem } from './consulta-da-listagem'
@@ -69,24 +91,38 @@ import { consultaDaListagem, type OpcoesDaListagem } from './consulta-da-listage
 const runtime: WfRuntime = { genId: () => randomUUID() }
 
 /** Resultado do motor (o que `settle` devolve) reduzido ao que decide a situação. */
-type ResultadoDoMotor = { errored?: string; completed: boolean; endedIncomplete?: 'sem-fim' | 'juncao-travada' }
+type ResultadoDoMotor = {
+  errored?: string
+  completed: boolean
+  endedIncomplete?: 'sem-fim' | 'juncao-travada'
+}
 
 /** Situação da instância no banco a partir do que o motor apurou.
  *  ENDED_INCOMPLETE = acabaram as atividades sem que nenhum caminho passasse pelo
  *  evento de fim (ou junção paralela travada): não é conclusão nem cancelamento, e
  *  não pode ficar como RUNNING — não sobrou nada para ninguém fazer. */
 export const situacaoDaInstancia = (s: ResultadoDoMotor): string =>
-  s.errored ? 'ERROR' : s.completed ? 'COMPLETED' : s.endedIncomplete ? 'ENDED_INCOMPLETE' : 'RUNNING'
+  s.errored
+    ? 'ERROR'
+    : s.completed
+      ? 'COMPLETED'
+      : s.endedIncomplete
+        ? 'ENDED_INCOMPLETE'
+        : 'RUNNING'
 
 /** A instância ENCERROU agora (concluída ou sem conclusão)? Carimba `completedAt`
  *  nos dois casos — é a data em que ela parou de correr, e é dela que a duração e
  *  os relatórios vivem. */
-export const encerrouAgora = (s: ResultadoDoMotor): boolean => !s.errored && (s.completed || !!s.endedIncomplete)
+export const encerrouAgora = (s: ResultadoDoMotor): boolean =>
+  !s.errored && (s.completed || !!s.endedIncomplete)
 
 /** A linha principal já passou pelo Fim e o processo segue em andamento por causa das linhas
  *  paralelas abertas (PO, 08/11/2026): quais atividades ele está aguardando. */
-export const aguardandoLinhas = (status: string, state: Pick<WfState, 'reachedEnd'> | null | undefined, abertas: string[]): string[] =>
-  status === 'RUNNING' && state?.reachedEnd ? [...new Set(abertas)] : []
+export const aguardandoLinhas = (
+  status: string,
+  state: Pick<WfState, 'reachedEnd'> | null | undefined,
+  abertas: string[],
+): string[] => (status === 'RUNNING' && state?.reachedEnd ? [...new Set(abertas)] : [])
 
 /** O que uma ação automática PRODUZIU no domínio. Guardado sempre (não só quando
  *  compensável): é o vínculo entre o processo e o contrato/parceiro que ele criou ou
@@ -108,7 +144,11 @@ interface ConnectorCtx {
 
 /** Linha de tarefa (com o processo junto) → o que o sininho precisa saber. */
 const toNotice = (t: {
-  id: string; name: string | null; assignees: string[] | string | null; assignee?: string | null; dueAt: Date | null
+  id: string
+  name: string | null
+  assignees: string[] | string | null
+  assignee?: string | null
+  dueAt: Date | null
   instance: { id: string; numero: number | null; processDefinition: { name: string } }
 }): TaskNotice => ({
   id: t.id,
@@ -139,7 +179,11 @@ export interface AssuntoTarefa {
 
 /** JSON que pode estar malformado no banco não pode derrubar a lista de tarefas. */
 function safeJson(txt: string): Record<string, unknown> | null {
-  try { return JSON.parse(txt) as Record<string, unknown> } catch { return null }
+  try {
+    return JSON.parse(txt) as Record<string, unknown>
+  } catch {
+    return null
+  }
 }
 
 @Injectable()
@@ -166,7 +210,11 @@ export class InstancesService {
   private readonly executores: ResolvedorDeExecutor
 
   /** "Testar com um contrato" do editor: para quem a atividade iria HOJE, sem gravar nada. */
-  async preverExecutor(organizationId: string, executor: NonNullable<WfNode['executor']>, contratoId: string) {
+  async preverExecutor(
+    organizationId: string,
+    executor: NonNullable<WfNode['executor']>,
+    contratoId: string,
+  ) {
     return this.executores.prever(executor, organizationId, contratoId)
   }
 
@@ -181,7 +229,8 @@ export class InstancesService {
     // minutos úteis entram como fração de hora (addBusinessTime acumula em minutos).
     const hours = (node.slaBusinessHours ?? 0) + (node.slaBusinessMinutes ?? 0) / 60
     if (days > 0 || hours > 0) return this.calendar.computeDue(new Date(), days, hours, cal)
-    if (node.slaMinutes && node.slaMinutes > 0) return new Date(Date.now() + node.slaMinutes * 60_000)
+    if (node.slaMinutes && node.slaMinutes > 0)
+      return new Date(Date.now() + node.slaMinutes * 60_000)
     return null
   }
 
@@ -192,18 +241,22 @@ export class InstancesService {
     prevState: WfState,
     organizationId: string,
   ): Promise<Record<string, unknown>> {
-    const contratoId = (data as { contratoId?: unknown }).contratoId ?? prevState.variables?.contratoId
+    const contratoId =
+      (data as { contratoId?: unknown }).contratoId ?? prevState.variables?.contratoId
     if (typeof contratoId !== 'string' || !contratoId) return data
     try {
       const [contrato, valores] = await Promise.all([
         this.prisma.contract.findFirst({ where: { id: contratoId, organizationId } }),
         this.prisma.screenFieldValue.findMany({
-          where:  { organizationId, subjectType: 'CONTRACT', subjectId: contratoId },
+          where: { organizationId, subjectType: 'CONTRACT', subjectId: contratoId },
           select: { fieldId: true, value: true },
         }),
       ])
       if (!contrato) return data
-      return { ...data, contrato: montarVariavelContrato(contrato as unknown as ContratoParaVars, valores) }
+      return {
+        ...data,
+        contrato: montarVariavelContrato(contrato as unknown as ContratoParaVars, valores),
+      }
     } catch {
       return data // condição sem `contrato` avalia false → saída padrão
     }
@@ -228,18 +281,29 @@ export class InstancesService {
     /* Aditivo e Encerramento nascem DE um contrato (decisão do PO, 04/10/2026): ele é
        escolhido ao iniciar e vira `contratoId` desde a partida. O id que o cliente manda é
        conferido aqui — contrato desta organização — e nunca aceito às cegas. */
-    const contratoId = typeof dto.variables?.contratoId === 'string' ? dto.variables.contratoId.trim() : ''
+    const contratoId =
+      typeof dto.variables?.contratoId === 'string' ? dto.variables.contratoId.trim() : ''
     if (nasceDeContrato(process.kind) && !contratoId) {
-      throw new BadRequestException(`Escolha o contrato: um workflow de ${process.kind === 'ADITIVO' ? 'aditivo' : 'encerramento'} nasce de um contrato existente.`)
+      throw new BadRequestException(
+        `Escolha o contrato: um workflow de ${process.kind === 'ADITIVO' ? 'aditivo' : 'encerramento'} nasce de um contrato existente.`,
+      )
     }
     if (contratoId) {
-      const existe = await this.prisma.contract.findFirst({ where: { id: contratoId, organizationId }, select: { id: true } })
+      const existe = await this.prisma.contract.findFirst({
+        where: { id: contratoId, organizationId },
+        select: { id: true },
+      })
       if (!existe) throw new NotFoundException('Contrato não encontrado')
     }
 
     /* QUEM PODE INICIAR (PO, 04/10/2026): a regra do workflow vale aqui, não só na lista do
        "Novo processo". Administrador sempre pode. */
-    const pode = await this.regrasDeInicio.avaliar(organizationId, actor, process, contratoId || null)
+    const pode = await this.regrasDeInicio.avaliar(
+      organizationId,
+      actor,
+      process,
+      contratoId || null,
+    )
     if (!pode.pode) throw new ForbiddenException(pode.motivo)
 
     /* Quem iniciou vai nas variáveis pelo SERVIDOR (o cliente não escolhe): é dele a tarefa
@@ -258,10 +322,15 @@ export class InstancesService {
       variables: { ...variaveis },
       joinCounts: {},
     }
-    const settled = await this.settle(graph, () => startProcess(graph, variaveis, runtime), {
-      organizationId,
-      actor,
-    }, baseState)
+    const settled = await this.settle(
+      graph,
+      () => startProcess(graph, variaveis, runtime),
+      {
+        organizationId,
+        actor,
+      },
+      baseState,
+    )
     const status = situacaoDaInstancia(settled)
 
     // Instância + tarefas criadas ATOMICAMENTE (se a criação de tarefas falhar, a
@@ -293,12 +362,22 @@ export class InstancesService {
           completedAt: encerrouAgora(settled) ? new Date() : null,
         },
       })
-      if (!settled.errored) createdTasks = await this.persistTasks(tx, created.id, settled.tasksToCreate, organizationId, settled.state.variables)
+      if (!settled.errored)
+        createdTasks = await this.persistTasks(
+          tx,
+          created.id,
+          settled.tasksToCreate,
+          organizationId,
+          settled.state.variables,
+        )
       await this.persistCompensations(tx, created.id, settled.compensations)
       return created
     })
 
-    await this.notifier.taskAssigned(organizationId, createdTasks, { name: process.name, numero: instance.numero })
+    await this.notifier.taskAssigned(organizationId, createdTasks, {
+      name: process.name,
+      numero: instance.numero,
+    })
 
     return {
       instance,
@@ -319,9 +398,20 @@ export class InstancesService {
     if (!task) throw new NotFoundException('Tarefa não encontrada')
     if (nasceDeContrato(task.instance.processDefinition.kind)) return []
     const fsInst = await formSchemaDaInstancia(this.prisma, task.instance)
-    const vars = ((task.instance.state as { variables?: Record<string, unknown> } | null)?.variables ?? {})
-    const r = await restricaoDaInstancia(this.prisma, this.roleAssignments, organizationId, fsInst as never, vars)
-    return (r?.restricoes ?? []).map((x) => ({ ...x, papel: r!.rotulo(x.papelId), parte: r!.rotulo(x.stakeholder) }))
+    const vars =
+      (task.instance.state as { variables?: Record<string, unknown> } | null)?.variables ?? {}
+    const r = await restricaoDaInstancia(
+      this.prisma,
+      this.roleAssignments,
+      organizationId,
+      fsInst as never,
+      vars,
+    )
+    return (r?.restricoes ?? []).map((x) => ({
+      ...x,
+      papel: r!.rotulo(x.papelId),
+      parte: r!.rotulo(x.stakeholder),
+    }))
   }
 
   // ── Vínculo da entidade gravada pela Tela, ANTES de concluir ──────────────────
@@ -329,7 +419,12 @@ export class InstancesService {
    *  id vivia só na memória da aba: fechar a aba (ou ter a conclusão recusada por escolha
    *  sem caminho) e reabrir mostrava o formulário vazio, e o novo "Salvar" criava um
    *  contrato DUPLICADO. Aqui o id vai para `task.data`, que a tela relê ao abrir. */
-  async linkTaskEntity(taskId: string, entityId: string, organizationId: string, actor?: CurrentUserData) {
+  async linkTaskEntity(
+    taskId: string,
+    entityId: string,
+    organizationId: string,
+    actor?: CurrentUserData,
+  ) {
     const task = await this.prisma.workflowTask.findFirst({
       where: { id: taskId, instance: { processDefinition: { organizationId } } },
       include: { instance: { include: { processDefinition: true } } },
@@ -342,26 +437,46 @@ export class InstancesService {
     }
     const fs = await formSchemaDaInstancia(this.prisma, task.instance)
     const step = (fs?.steps ?? []).find((s) => s.stepId === task.nodeId)
-    if (!step?.screenRef) throw new BadRequestException('Esta atividade não é dirigida por uma Tela')
+    if (!step?.screenRef)
+      throw new BadRequestException('Esta atividade não é dirigida por uma Tela')
     const idVar = screenIdVar(step)
-    const existe = idVar === 'contratoId'
-      ? await this.prisma.contract.findFirst({ where: { id: entityId, organizationId }, select: { id: true } })
-      : await this.prisma.partner.findFirst({ where: { id: entityId, organizationId }, select: { id: true } })
-    if (!existe) throw new NotFoundException(idVar === 'contratoId' ? 'Contrato não encontrado' : 'Parceiro não encontrado')
+    const existe =
+      idVar === 'contratoId'
+        ? await this.prisma.contract.findFirst({
+            where: { id: entityId, organizationId },
+            select: { id: true },
+          })
+        : await this.prisma.partner.findFirst({
+            where: { id: entityId, organizationId },
+            select: { id: true },
+          })
+    if (!existe)
+      throw new NotFoundException(
+        idVar === 'contratoId' ? 'Contrato não encontrado' : 'Parceiro não encontrado',
+      )
     const data = { ...dadosDaTarefa(task.data), [idVar]: entityId }
-    await this.prisma.workflowTask.updateMany({ where: { id: task.id, status: 'PENDING' }, data: { data: data as never } })
+    await this.prisma.workflowTask.updateMany({
+      where: { id: task.id, status: 'PENDING' },
+      data: { data: data as never },
+    })
     return { ok: true, [idVar]: entityId }
   }
 
   // ── Conclusão de uma tarefa (userTask) ───────────────────────────────────────
-  async completeTask(taskId: string, dto: CompleteTaskDto, organizationId: string, actor?: CurrentUserData) {
+  async completeTask(
+    taskId: string,
+    dto: CompleteTaskDto,
+    organizationId: string,
+    actor?: CurrentUserData,
+  ) {
     const task = await this.prisma.workflowTask.findFirst({
       where: { id: taskId, instance: { processDefinition: { organizationId } } },
       include: { instance: { include: { processDefinition: true } } },
     })
     if (!task) throw new NotFoundException('Tarefa não encontrada')
     if (task.status !== 'PENDING') throw new BadRequestException('Tarefa já concluída ou cancelada')
-    if (task.instance.status !== 'RUNNING') throw new BadRequestException('Instância não está em execução')
+    if (task.instance.status !== 'RUNNING')
+      throw new BadRequestException('Instância não está em execução')
 
     // RBAC: só o executor (responsável direto ou participante do papel), ou admin,
     // conclui a tarefa. Tarefa aberta (sem papel/responsável) qualquer um conclui.
@@ -385,15 +500,34 @@ export class InstancesService {
 
     /* Contrato NOVO ligado ao processo agora: a parte restrita a quem iniciou (PO, 04/10/2026)
        vale também aqui — um contrato criado fora da tarefa não fura a regra. */
-    const novoContrato = typeof data.contratoId === 'string' && data.contratoId && data.contratoId !== prevState.variables?.contratoId
-      ? data.contratoId : null
+    const novoContrato =
+      typeof data.contratoId === 'string' &&
+      data.contratoId &&
+      data.contratoId !== prevState.variables?.contratoId
+        ? data.contratoId
+        : null
     if (novoContrato && !nasceDeContrato(task.instance.processDefinition.kind)) {
       const fsInst = await formSchemaDaInstancia(this.prisma, task.instance)
-      const r = await restricaoDaInstancia(this.prisma, this.roleAssignments, organizationId, fsInst as never, prevState.variables ?? {})
+      const r = await restricaoDaInstancia(
+        this.prisma,
+        this.roleAssignments,
+        organizationId,
+        fsInst as never,
+        prevState.variables ?? {},
+      )
       if (r) {
-        const c = await this.prisma.contract.findFirst({ where: { id: novoContrato, organizationId }, select: { partes: true } })
+        const c = await this.prisma.contract.findFirst({
+          where: { id: novoContrato, organizationId },
+          select: { partes: true },
+        })
         const frase = c && parteForaDaRestricao(r.restricoes, c.partes, r.rotulo)
-        if (frase) throw new UnprocessableEntityException({ statusCode: 422, error: 'Unprocessable Entity', code: 'PARTE_RESTRITA', message: frase })
+        if (frase)
+          throw new UnprocessableEntityException({
+            statusCode: 422,
+            error: 'Unprocessable Entity',
+            code: 'PARTE_RESTRITA',
+            message: frase,
+          })
       }
     }
 
@@ -402,16 +536,23 @@ export class InstancesService {
        logo à frente decidiria o caminho com o campo em branco. A tarefa fica com a pessoa
        e o vínculo com o contrato já gravado não se perde com a recusa. */
     const fsDaTarefa = await formSchemaDaInstancia(this.prisma, task.instance)
-    const stepDaTarefa = (fsDaTarefa?.steps ?? []).find((s) => s.stepId === task.nodeId) as StepFormSchema | undefined
-    const faltantes = await faltantesAoConcluir(this.prisma, organizationId, stepDaTarefa, { ...prevState.variables, ...data })
+    const stepDaTarefa = (fsDaTarefa?.steps ?? []).find((s) => s.stepId === task.nodeId) as
+      StepFormSchema | undefined
+    const faltantes = await faltantesAoConcluir(this.prisma, organizationId, stepDaTarefa, {
+      ...prevState.variables,
+      ...data,
+    })
     if (faltantes.length) {
       await this.prisma.workflowTask.updateMany({
         where: { id: task.id, status: 'PENDING' },
         data: { data: { ...dadosDaTarefa(task.data), ...data } as never },
       })
       throw new UnprocessableEntityException({
-        statusCode: 422, error: 'Unprocessable Entity', code: 'CAMPOS_OBRIGATORIOS',
-        message: fraseDosFaltantes(faltantes, 'concluir'), campos: faltantes,
+        statusCode: 422,
+        error: 'Unprocessable Entity',
+        code: 'CAMPOS_OBRIGATORIOS',
+        message: fraseDosFaltantes(faltantes, 'concluir'),
+        campos: faltantes,
       })
     }
 
@@ -452,8 +593,11 @@ export class InstancesService {
           },
         })
         throw new UnprocessableEntityException({
-          statusCode: 422, error: 'Unprocessable Entity', code: 'SEM_CAMINHO',
-          message: e.message, escolha: e.pergunta ?? null,
+          statusCode: 422,
+          error: 'Unprocessable Entity',
+          code: 'SEM_CAMINHO',
+          message: e.message,
+          escolha: e.pergunta ?? null,
         })
       }
     }
@@ -462,18 +606,31 @@ export class InstancesService {
        Vigente, com os obrigatórios de ativação conferidos. Fica DEPOIS da simulação do motor
        (uma escolha sem caminho não deixa o contrato ativado com a tarefa ainda aberta) e
        ANTES da reivindicação (faltou campo, a tarefa continua com a pessoa). */
-    const ativacao = await ativacaoAoConcluir(this.prisma, organizationId, stepDaTarefa, { ...prevState.variables, ...data })
+    const ativacao = await ativacaoAoConcluir(this.prisma, organizationId, stepDaTarefa, {
+      ...prevState.variables,
+      ...data,
+    })
     if (ativacao?.faltantes.length) {
       await this.prisma.workflowTask.updateMany({
         where: { id: task.id, status: 'PENDING' },
         data: { data: { ...dadosDaTarefa(task.data), ...data } as never },
       })
       throw new UnprocessableEntityException({
-        statusCode: 422, error: 'Unprocessable Entity', code: 'CAMPOS_OBRIGATORIOS',
-        message: fraseDosFaltantes(ativacao.faltantes, 'ativar'), campos: ativacao.faltantes,
+        statusCode: 422,
+        error: 'Unprocessable Entity',
+        code: 'CAMPOS_OBRIGATORIOS',
+        message: fraseDosFaltantes(ativacao.faltantes, 'ativar'),
+        campos: ativacao.faltantes,
       })
     }
-    if (ativacao) await this.contracts.update(ativacao.contratoId, { situacao: 'VIGENTE' } as never, organizationId, actor?.name, actor?.sub)
+    if (ativacao)
+      await this.contracts.update(
+        ativacao.contratoId,
+        { situacao: 'VIGENTE' } as never,
+        organizationId,
+        actor?.name,
+        actor?.sub,
+      )
 
     // ── Anti-corrida (1/2): REIVINDICA a tarefa por CAS ANTES de rodar o motor. ──
     // Só um request troca PENDING→DONE; um duplo-submit (2 abas, duplo-clique) perde
@@ -519,10 +676,19 @@ export class InstancesService {
           },
         })
         if (upd.count === 0) {
-          throw new ConflictException('A instância foi alterada por outra ação simultânea. Recarregue e tente novamente.')
+          throw new ConflictException(
+            'A instância foi alterada por outra ação simultânea. Recarregue e tente novamente.',
+          )
         }
         // Em ERRO não se criam novas tarefas: o fluxo parou no serviceTask que falhou.
-        if (!settled.errored) createdTasks = await this.persistTasks(tx, task.instanceId, settled.tasksToCreate, organizationId, settled.state.variables)
+        if (!settled.errored)
+          createdTasks = await this.persistTasks(
+            tx,
+            task.instanceId,
+            settled.tasksToCreate,
+            organizationId,
+            settled.state.variables,
+          )
         await this.persistCompensations(tx, task.instanceId, settled.compensations)
       })
     } catch (e) {
@@ -540,7 +706,11 @@ export class InstancesService {
     await this.notifier.clearForTasks([task.id])
     // Encerrou (com ou sem conclusão): não há mais o que avisar nesta instância.
     if (encerrouAgora(settled)) await this.notifier.clearForInstance(task.instanceId)
-    await this.notifier.taskAssigned(organizationId, createdTasks, this.processNotice(task.instance))
+    await this.notifier.taskAssigned(
+      organizationId,
+      createdTasks,
+      this.processNotice(task.instance),
+    )
 
     return {
       instanceId: task.instanceId,
@@ -552,7 +722,10 @@ export class InstancesService {
   }
 
   /** Identificação do processo para as mensagens do sininho. */
-  private processNotice(instance: { numero: number | null; processDefinition: { name: string } }): ProcessNotice {
+  private processNotice(instance: {
+    numero: number | null
+    processDefinition: { name: string }
+  }): ProcessNotice {
     return { name: instance.processDefinition.name, numero: instance.numero }
   }
 
@@ -560,14 +733,19 @@ export class InstancesService {
 
   /** Carrega a tarefa + grafo congelado e confere quem pode agir. Compartilhado
    *  por tudo que age sobre uma tarefa pendente: devolver, consultar alvos, delegar. */
-  private async loadActionableTask(taskId: string, organizationId: string, actor?: CurrentUserData) {
+  private async loadActionableTask(
+    taskId: string,
+    organizationId: string,
+    actor?: CurrentUserData,
+  ) {
     const task = await this.prisma.workflowTask.findFirst({
       where: { id: taskId, instance: { processDefinition: { organizationId } } },
       include: { instance: { include: { processDefinition: true } } },
     })
     if (!task) throw new NotFoundException('Tarefa não encontrada')
     if (task.status !== 'PENDING') throw new BadRequestException('Tarefa já concluída ou cancelada')
-    if (task.instance.status !== 'RUNNING') throw new BadRequestException('Instância não está em execução')
+    if (task.instance.status !== 'RUNNING')
+      throw new BadRequestException('Instância não está em execução')
 
     const roleKeys = await this.roles.roleKeysForUser(organizationId, actor?.sub ?? '')
     if (!canActOnTask(task, actor?.sub ?? '', roleKeys, this.isAdmin(actor))) {
@@ -594,7 +772,9 @@ export class InstancesService {
          id do token, que não diz nada a quem usa. Qualquer outro é defeito: sobe para o
          filtro global, que responde a frase genérica com a referência (S-43). */
       if (e instanceof WfError) {
-        throw new BadRequestException('Esta tarefa não pode ser devolvida agora. Atualize a tela e tente de novo.')
+        throw new BadRequestException(
+          'Esta tarefa não pode ser devolvida agora. Atualize a tela e tente de novo.',
+        )
       }
       throw e
     }
@@ -603,8 +783,17 @@ export class InstancesService {
   /** Devolve o processo para uma etapa anterior: descarta o que estava em voo
    *  abaixo do alvo (inclusive ramos paralelos irmãos), recria a tarefa no alvo e
    *  registra a auditoria. Preserva as variáveis — a pessoa corrige o que já existe. */
-  async returnTask(taskId: string, dto: ReturnTaskDto, organizationId: string, actor?: CurrentUserData) {
-    const { task, graph, state: prevState } = await this.loadActionableTask(taskId, organizationId, actor)
+  async returnTask(
+    taskId: string,
+    dto: ReturnTaskDto,
+    organizationId: string,
+    actor?: CurrentUserData,
+  ) {
+    const {
+      task,
+      graph,
+      state: prevState,
+    } = await this.loadActionableTask(taskId, organizationId, actor)
     const prevRevision = task.instance.revision
     const reason = (dto.reason ?? '').trim()
     if (!reason) throw new BadRequestException('Informe o motivo da devolução')
@@ -627,7 +816,8 @@ export class InstancesService {
       if (e.kind === 'createTask') tasksToCreate.push({ token: e.token, node: e.node })
       // o token DESTA tarefa também é descartado, mas ela fica RETURNED (não CANCELED):
       // é o registro de que houve devolução, não de que a tarefa sumiu.
-      else if (e.kind === 'cancelTask' && e.token.id !== task.tokenId) tokensToCancel.push(e.token.id)
+      else if (e.kind === 'cancelTask' && e.token.id !== task.tokenId)
+        tokensToCancel.push(e.token.id)
     }
 
     // Anti-corrida (1/2): reivindica a tarefa por CAS antes de mexer na instância.
@@ -653,17 +843,22 @@ export class InstancesService {
     // compensadores são idempotentes, então uma repetição rara (lock otimístico abaixo)
     // não causa dano.
     const discarded = new Set(nodesReachableFrom(graph, dto.targetNodeId))
-    const comps = (await this.prisma.workflowCompensation.findMany({
-      // `compensable`: a DEVOLUÇÃO desfaz só o que o desenhista marcou (onReturn=
-      // COMPENSATE). O cancelamento é outra história — lá o processo inteiro é
-      // abortado e tudo que tem inversa é desfeito.
-      where: { instanceId: task.instanceId, undoneAt: null, compensable: true },
-      orderBy: { createdAt: 'desc' }, // desfaz o mais recente primeiro
-    })).filter((c) => discarded.has(c.nodeId))
+    const comps = (
+      await this.prisma.workflowCompensation.findMany({
+        // `compensable`: a DEVOLUÇÃO desfaz só o que o desenhista marcou (onReturn=
+        // COMPENSATE). O cancelamento é outra história — lá o processo inteiro é
+        // abortado e tudo que tem inversa é desfeito.
+        where: { instanceId: task.instanceId, undoneAt: null, compensable: true },
+        orderBy: { createdAt: 'desc' }, // desfaz o mais recente primeiro
+      })
+    ).filter((c) => discarded.has(c.nodeId))
 
     try {
       for (const c of comps) {
-        await this.runCompensator(c.undoData as unknown as Record<string, unknown>, { organizationId, actor })
+        await this.runCompensator(c.undoData as unknown as Record<string, unknown>, {
+          organizationId,
+          actor,
+        })
       }
     } catch (e) {
       // inversa falhou → devolve a tarefa a PENDING e recusa (nada foi devolvido)
@@ -671,7 +866,9 @@ export class InstancesService {
         where: { id: task.id, status: 'RETURNED' },
         data: { status: 'PENDING', completedBy: null, completedById: null, completedAt: null },
       })
-      throw new BadRequestException(`Não foi possível desfazer uma ação automática: ${e instanceof Error ? e.message : String(e)}`)
+      throw new BadRequestException(
+        `Não foi possível desfazer uma ação automática: ${e instanceof Error ? e.message : String(e)}`,
+      )
     }
 
     try {
@@ -681,19 +878,36 @@ export class InstancesService {
         // partiria de uma foto velha — melhor recusar e recarregar.
         const upd = await tx.processInstance.updateMany({
           where: { id: task.instanceId, revision: prevRevision },
-          data: { state: result.state as never, status: 'RUNNING', revision: { increment: 1 }, completedAt: null },
+          data: {
+            state: result.state as never,
+            status: 'RUNNING',
+            revision: { increment: 1 },
+            completedAt: null,
+          },
         })
         if (upd.count === 0) {
-          throw new ConflictException('A instância foi alterada por outra ação simultânea. Recarregue e tente novamente.')
+          throw new ConflictException(
+            'A instância foi alterada por outra ação simultânea. Recarregue e tente novamente.',
+          )
         }
         // ramos irmãos descartados saem da caixa de quem os tinha
         if (tokensToCancel.length > 0) {
           await tx.workflowTask.updateMany({
-            where: { instanceId: task.instanceId, tokenId: { in: tokensToCancel }, status: 'PENDING' },
+            where: {
+              instanceId: task.instanceId,
+              tokenId: { in: tokensToCancel },
+              status: 'PENDING',
+            },
             data: { status: 'CANCELED' },
           })
         }
-        reopened = await this.persistTasks(tx, task.instanceId, tasksToCreate, organizationId, result.state.variables)
+        reopened = await this.persistTasks(
+          tx,
+          task.instanceId,
+          tasksToCreate,
+          organizationId,
+          result.state.variables,
+        )
         // marca as compensações que rodaram como desfeitas (some da lista de ativas)
         if (comps.length > 0) {
           await tx.workflowCompensation.updateMany({
@@ -817,7 +1031,8 @@ export class InstancesService {
    *  não tem gente suficiente para a tarefa sair do lugar. */
   async delegateCandidatesAll(taskId: string, organizationId: string, actor?: CurrentUserData) {
     const { task } = await this.loadActionableTask(taskId, organizationId, actor)
-    if (!this.isAdmin(actor)) throw new ForbiddenException('Apenas administradores podem delegar fora do papel')
+    if (!this.isAdmin(actor))
+      throw new ForbiddenException('Apenas administradores podem delegar fora do papel')
     const atuais = new Set(Array.isArray(task.assignees) ? (task.assignees as string[]) : [])
     if (task.assignee) atuais.add(task.assignee)
     const lista = await this.prisma.user.findMany({
@@ -832,7 +1047,12 @@ export class InstancesService {
    *  por férias/desligamento é o modo mais banal de um workflow morrer: sem isto, a
    *  única saída seria um administrador editar o banco.
    *  Quem pode: o executor atual (repassa o que é seu) ou um administrador. */
-  async assignTask(taskId: string, dto: AssignTaskDto, organizationId: string, actor?: CurrentUserData) {
+  async assignTask(
+    taskId: string,
+    dto: AssignTaskDto,
+    organizationId: string,
+    actor?: CurrentUserData,
+  ) {
     const { task, graph } = await this.loadActionableTask(taskId, organizationId, actor)
     const reason = (dto.reason ?? '').trim()
     if (!reason) throw new BadRequestException('Informe o motivo da delegação')
@@ -842,7 +1062,8 @@ export class InstancesService {
       select: { id: true, name: true, status: true },
     })
     if (!target) throw new NotFoundException('Usuário não encontrado nesta organização')
-    if (target.status !== 'ATIVO') throw new BadRequestException('Usuário inativo não pode receber tarefas')
+    if (target.status !== 'ATIVO')
+      throw new BadRequestException('Usuário inativo não pode receber tarefas')
 
     /* A restrição ao papel vale no BACKEND, não só na tela: a lista filtrada é
        conveniência, isto é a regra. Sem esta checagem, qualquer chamada direta à API
@@ -851,11 +1072,15 @@ export class InstancesService {
     const ex = graph.nodes[task.nodeId]?.executor
     if (ex?.papelId && !this.isAdmin(actor)) {
       const state = task.instance.state as unknown as WfState
-      const pool = await this.resolveExecutor(graph.nodes[task.nodeId], organizationId, state?.variables ?? {})
+      const pool = await this.resolveExecutor(
+        graph.nodes[task.nodeId],
+        organizationId,
+        state?.variables ?? {},
+      )
       if (!pool.includes(target.id)) {
         throw new BadRequestException(
           'Esta atividade só pode ser delegada a quem ocupa o papel previsto no workflow. ' +
-          'Se a pessoa deveria estar na lista, cadastre-a no papel em Responsáveis.',
+            'Se a pessoa deveria estar na lista, cadastre-a no papel em Responsáveis.',
         )
       }
     }
@@ -868,7 +1093,9 @@ export class InstancesService {
     // Nome de quem estava com ela (snapshot para o histórico ler sem depender do
     // cadastro atual). Pool vazio = tarefa estava aberta, sem dono.
     const anteriores = pool.length
-      ? (await this.prisma.user.findMany({ where: { id: { in: pool } }, select: { name: true } })).map((u) => u.name)
+      ? (
+          await this.prisma.user.findMany({ where: { id: { in: pool } }, select: { name: true } })
+        ).map((u) => u.name)
       : []
     const fromUser = anteriores.length ? anteriores.join(', ') : null
 
@@ -901,7 +1128,13 @@ export class InstancesService {
     await this.notifier.clearForTasks([task.id])
     await this.notifier.taskDelegated(
       organizationId,
-      { id: task.id, name: task.name, instanceId: task.instanceId, assignees: [target.id], dueAt: task.dueAt },
+      {
+        id: task.id,
+        name: task.name,
+        instanceId: task.instanceId,
+        assignees: [target.id],
+        dueAt: task.dueAt,
+      },
       this.processNotice(task.instance),
       { toUserId: target.id, reason, by: actor?.name ?? 'Usuário do sistema' },
     )
@@ -913,7 +1146,10 @@ export class InstancesService {
    *  Base da transferência em massa e da pré-visualização que a antecede. */
   private async pendingTasksOf(organizationId: string, userId: string) {
     const rows = await this.prisma.workflowTask.findMany({
-      where: { status: 'PENDING', instance: { processDefinition: { organizationId }, status: 'RUNNING' } },
+      where: {
+        status: 'PENDING',
+        instance: { processDefinition: { organizationId }, status: 'RUNNING' },
+      },
       include: {
         instance: {
           select: { id: true, numero: true, processDefinition: { select: { name: true } } },
@@ -945,18 +1181,27 @@ export class InstancesService {
    *  caso banal que trava um workflow inteiro: férias, afastamento, desligamento.
    *  Só admin — é uma ação sobre o trabalho de terceiros, não sobre o próprio. */
   async transferTasks(dto: TransferTasksDto, organizationId: string, actor?: CurrentUserData) {
-    if (!this.isAdmin(actor)) throw new ForbiddenException('Só um administrador pode transferir tarefas em massa')
+    if (!this.isAdmin(actor))
+      throw new ForbiddenException('Só um administrador pode transferir tarefas em massa')
     const reason = (dto.reason ?? '').trim()
     if (!reason) throw new BadRequestException('Informe o motivo da transferência')
-    if (dto.fromUserId === dto.toUserId) throw new BadRequestException('Escolha usuários diferentes')
+    if (dto.fromUserId === dto.toUserId)
+      throw new BadRequestException('Escolha usuários diferentes')
 
     const [from, to] = await Promise.all([
-      this.prisma.user.findFirst({ where: { id: dto.fromUserId, organizationId }, select: { id: true, name: true } }),
-      this.prisma.user.findFirst({ where: { id: dto.toUserId, organizationId }, select: { id: true, name: true, status: true } }),
+      this.prisma.user.findFirst({
+        where: { id: dto.fromUserId, organizationId },
+        select: { id: true, name: true },
+      }),
+      this.prisma.user.findFirst({
+        where: { id: dto.toUserId, organizationId },
+        select: { id: true, name: true, status: true },
+      }),
     ])
     if (!from) throw new NotFoundException('Usuário de origem não encontrado nesta organização')
     if (!to) throw new NotFoundException('Usuário de destino não encontrado nesta organização')
-    if (to.status !== 'ATIVO') throw new BadRequestException('Usuário inativo não pode receber tarefas')
+    if (to.status !== 'ATIVO')
+      throw new BadRequestException('Usuário inativo não pode receber tarefas')
 
     const tarefas = await this.pendingTasksOf(organizationId, from.id)
     if (tarefas.length === 0) return { moved: 0, from: from.name, to: to.name }
@@ -1014,7 +1259,11 @@ export class InstancesService {
         processDefinition: { select: { name: true, kind: true } },
         tasks: { orderBy: { createdAt: 'asc' } },
         // último cancelamento e bloqueios de escolha: a lista precisa dizer POR QUE parou
-        events: { where: { event: { in: ['CANCELADO', 'SEM_CAMINHO'] } }, orderBy: { createdAt: 'desc' }, take: 20 },
+        events: {
+          where: { event: { in: ['CANCELADO', 'SEM_CAMINHO'] } },
+          orderBy: { createdAt: 'desc' },
+          take: 20,
+        },
         _count: { select: { returns: true } },
       },
     })
@@ -1027,18 +1276,30 @@ export class InstancesService {
        todas as linhas diziam só "Solicitação de contratos #N", e achar o processo de um
        contrato era abrir um por um. O assunto sai do mesmo resolvedor da caixa de tarefas;
        os nomes, de uma consulta só sobre quem responde pela etapa atual. */
-    const assuntos = await this.comAssunto(instances.map((i) => ({ instance: { state: i.state } })), organizationId)
+    const assuntos = await this.comAssunto(
+      instances.map((i) => ({ instance: { state: i.state } })),
+      organizationId,
+    )
     const idsDaEtapa = (t: { assignee: string | null; assignees: unknown }) => {
       const pool = Array.isArray(t.assignees) ? (t.assignees as string[]) : []
       return pool.length ? pool : t.assignee ? [t.assignee] : []
     }
-    const idsAtuais = [...new Set(instances.flatMap((i) => {
-      const atual = (i.tasks ?? []).find((t) => t.status === 'PENDING')
-      return atual ? idsDaEtapa(atual) : []
-    }))]
+    const idsAtuais = [
+      ...new Set(
+        instances.flatMap((i) => {
+          const atual = (i.tasks ?? []).find((t) => t.status === 'PENDING')
+          return atual ? idsDaEtapa(atual) : []
+        }),
+      ),
+    ]
     const nomePorId = new Map(
       idsAtuais.length
-        ? (await this.prisma.user.findMany({ where: { id: { in: idsAtuais } }, select: { id: true, name: true } })).map((u) => [u.id, u.name])
+        ? (
+            await this.prisma.user.findMany({
+              where: { id: { in: idsAtuais } },
+              select: { id: true, name: true },
+            })
+          ).map((u) => [u.id, u.name])
         : [],
     )
 
@@ -1048,25 +1309,38 @@ export class InstancesService {
       const vars = state?.variables ?? {}
       const error = (vars.__connectorError ?? vars.__engineError) as string | undefined
       // Etapa parada = token de serviceTask (o conector automático que falhou).
-      const stuck = state?.tokens?.map((t) => graph?.nodes?.[t.nodeId]).find((n) => n?.type === 'serviceTask')
+      const stuck = state?.tokens
+        ?.map((t) => graph?.nodes?.[t.nodeId])
+        .find((n) => n?.type === 'serviceTask')
 
       const tasks = inst.tasks ?? []
       const pending = tasks.filter((t) => t.status === 'PENDING')
       const cancelamento = inst.events?.find((e) => e.event === 'CANCELADO')
       /* Parado numa escolha sem caminho: a tentativa de concluir foi recusada e a tarefa
          continua pendente. Some sozinho quando ela é concluída (dados corrigidos) ou sai. */
-      const bloqueioEv = inst.status === 'RUNNING'
-        ? inst.events?.find((e) => e.event === 'SEM_CAMINHO' && pending.some((t) => t.id === e.taskId))
-        : undefined
+      const bloqueioEv =
+        inst.status === 'RUNNING'
+          ? inst.events?.find(
+              (e) => e.event === 'SEM_CAMINHO' && pending.some((t) => t.id === e.taskId),
+            )
+          : undefined
       const bloqueio = bloqueioEv
-        ? { mensagem: bloqueioEv.reason, escolha: bloqueioEv.detail ?? null, tarefa: pending.find((t) => t.id === bloqueioEv.taskId)?.name ?? null, por: bloqueioEv.user, em: bloqueioEv.createdAt }
+        ? {
+            mensagem: bloqueioEv.reason,
+            escolha: bloqueioEv.detail ?? null,
+            tarefa: pending.find((t) => t.id === bloqueioEv.taskId)?.name ?? null,
+            por: bloqueioEv.user,
+            em: bloqueioEv.createdAt,
+          }
         : null
       const done = tasks.filter((t) => t.status === 'DONE')
       const current = pending[0] // etapa atual (1ª pendente)
       const currentDueMs = ms(current?.dueAt)
       const currentOverdue = currentDueMs != null && currentDueMs < now
       // pontualidade: nenhuma concluída fora do prazo e nenhuma pendente vencida
-      const anyLate = done.some((t) => t.dueAt && t.completedAt && ms(t.completedAt)! > ms(t.dueAt)!)
+      const anyLate = done.some(
+        (t) => t.dueAt && t.completedAt && ms(t.completedAt)! > ms(t.dueAt)!,
+      )
       const hasSla = tasks.some((t) => t.dueAt)
       const startMs = ms(inst.startedAt)
       const endMs = ms(inst.completedAt)
@@ -1074,12 +1348,19 @@ export class InstancesService {
       // SLA DE PROCESSO (derivado): soma dos SLAs das atividades (userTask) do grafo
       // congelado, aplicada em dias/horas ÚTEIS a partir do início. Ramificação exclusiva
       // super-estima (soma todos os ramos → prazo mais folgado); documentado como escolha.
-      let slaDays = 0, slaHours = 0
+      let slaDays = 0,
+        slaHours = 0
       for (const n of Object.values(graph?.nodes ?? {})) {
-        if (n?.type === 'userTask') { slaDays += n.slaBusinessDays ?? 0; slaHours += (n.slaBusinessHours ?? 0) + (n.slaBusinessMinutes ?? 0) / 60 }
+        if (n?.type === 'userTask') {
+          slaDays += n.slaBusinessDays ?? 0
+          slaHours += (n.slaBusinessHours ?? 0) + (n.slaBusinessMinutes ?? 0) / 60
+        }
       }
       const hasProcessSla = slaDays > 0 || slaHours > 0
-      const processDueAt = hasProcessSla && startMs != null ? this.calendar.computeDue(new Date(startMs), slaDays, slaHours, cal) : null
+      const processDueAt =
+        hasProcessSla && startMs != null
+          ? this.calendar.computeDue(new Date(startMs), slaDays, slaHours, cal)
+          : null
       const processDueMs = ms(processDueAt)
       // Instância em ERRO ainda está VIVA (dá retry) e o prazo dela segue correndo —
       // por isso conta como em andamento aqui, e não como caso encerrado.
@@ -1091,10 +1372,13 @@ export class InstancesService {
          - CANCELADO → não se avalia (o front rotula "cancelado"): não houve entrega
            para julgar, e o prazo do processo não some por isso;
          - sem SLA configurado → não há o que medir. */
-      const processOnTime = !hasProcessSla ? null
-        : inst.status === 'COMPLETED' ? (endMs == null || processDueMs == null || endMs <= processDueMs)
-        : emCurso ? !processOverdue
-        : null
+      const processOnTime = !hasProcessSla
+        ? null
+        : inst.status === 'COMPLETED'
+          ? endMs == null || processDueMs == null || endMs <= processDueMs
+          : emCurso
+            ? !processOverdue
+            : null
 
       return {
         id: inst.id,
@@ -1112,7 +1396,11 @@ export class InstancesService {
         updatedAt: inst.updatedAt,
         // acompanhamento
         currentStep: current?.name ?? current?.nodeId ?? null,
-        aguardando: aguardandoLinhas(inst.status, state, pending.map((t) => t.name ?? t.nodeId)),
+        aguardando: aguardandoLinhas(
+          inst.status,
+          state,
+          pending.map((t) => t.name ?? t.nodeId),
+        ),
         currentDueAt: current?.dueAt ?? null,
         currentOverdue,
         totalSteps: tasks.length,
@@ -1139,7 +1427,11 @@ export class InstancesService {
         /** sobre o que é o processo: contrato (número — título) ou parceiro */
         assunto: assuntos[indice]?.assunto ?? null,
         /** quem responde pela etapa atual (vazio = papel, ninguém em particular) */
-        currentWith: current ? idsDaEtapa(current).map((id) => nomePorId.get(id)).filter((n): n is string => !!n) : [],
+        currentWith: current
+          ? idsDaEtapa(current)
+              .map((id) => nomePorId.get(id))
+              .filter((n): n is string => !!n)
+          : [],
         currentRole: current?.role ?? null,
       }
     })
@@ -1150,7 +1442,11 @@ export class InstancesService {
    *  Acompanhamento destacar onde o processo mais demora. */
   async stepMetrics(organizationId: string) {
     const tasks = await this.prisma.workflowTask.findMany({
-      where: { status: 'DONE', completedAt: { not: null }, instance: { processDefinition: { organizationId } } },
+      where: {
+        status: 'DONE',
+        completedAt: { not: null },
+        instance: { processDefinition: { organizationId } },
+      },
       select: { name: true, nodeId: true, createdAt: true, completedAt: true },
     })
     const byStep = new Map<string, { name: string; totalMs: number; count: number }>()
@@ -1159,7 +1455,8 @@ export class InstancesService {
       if (dur < 0) continue
       const key = t.name || t.nodeId
       const cur = byStep.get(key) ?? { name: key, totalMs: 0, count: 0 }
-      cur.totalMs += dur; cur.count += 1
+      cur.totalMs += dur
+      cur.count += 1
       byStep.set(key, cur)
     }
     const slowest = [...byStep.values()]
@@ -1191,13 +1488,22 @@ export class InstancesService {
     // Nomes dos responsáveis, RESOLVIDOS AO VIVO a partir dos ids (o banco guarda id;
     // o rótulo se resolve na leitura). Sem isto a tela mostraria o id cru de quem
     // recebeu a tarefa — visível assim que a delegação passou a gravar o usuário.
-    const userIds = [...new Set(instance.tasks.flatMap((t) => {
-      const pool = Array.isArray(t.assignees) ? (t.assignees as string[]) : []
-      return t.assignee ? [...pool, t.assignee] : pool
-    }))]
+    const userIds = [
+      ...new Set(
+        instance.tasks.flatMap((t) => {
+          const pool = Array.isArray(t.assignees) ? (t.assignees as string[]) : []
+          return t.assignee ? [...pool, t.assignee] : pool
+        }),
+      ),
+    ]
     const nameById = new Map(
       userIds.length
-        ? (await this.prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, name: true } })).map((u) => [u.id, u.name])
+        ? (
+            await this.prisma.user.findMany({
+              where: { id: { in: userIds } },
+              select: { id: true, name: true },
+            })
+          ).map((u) => [u.id, u.name])
         : [],
     )
 
@@ -1223,12 +1529,16 @@ export class InstancesService {
     const formSchema = await formSchemaDaInstancia(this.prisma, instance)
 
     return {
-      instance: { ...instance, tasks, processDefinition: { ...instance.processDefinition, formSchema } },
+      instance: {
+        ...instance,
+        tasks,
+        processDefinition: { ...instance.processDefinition, formSchema },
+      },
       state,
       graph: snap,
       pendingTasks: tasks.filter((t) => t.status === 'PENDING'),
       returns: instance.returns, // histórico de devoluções (F4) — de/para/motivo/autor/quando
-      events: instance.events,   // delegações e cancelamento — a outra metade do histórico
+      events: instance.events, // delegações e cancelamento — a outra metade do histórico
     }
   }
 
@@ -1249,7 +1559,9 @@ export class InstancesService {
 
     const tasks = await this.prisma.workflowTask.findMany({
       where: { status, instance: { processDefinition: { organizationId } } },
-      include: { instance: { include: { processDefinition: { select: { name: true, kind: true } } } } },
+      include: {
+        instance: { include: { processDefinition: { select: { name: true, kind: true } } } },
+      },
       orderBy: { createdAt: 'asc' },
     })
 
@@ -1259,7 +1571,10 @@ export class InstancesService {
     // tem a SUA caixa; a visão de tudo é o mine=false).
     const userId = opts.actor?.sub ?? ''
     const roleKeys = await this.roles.roleKeysForUser(organizationId, userId)
-    return this.comAssunto(tasks.filter((t) => canActOnTask(t, userId, roleKeys, false)), organizationId)
+    return this.comAssunto(
+      tasks.filter((t) => canActOnTask(t, userId, roleKeys, false)),
+      organizationId,
+    )
   }
 
   /** Anexa a cada tarefa o ASSUNTO: sobre o que ela é, com valor e contraparte.
@@ -1278,7 +1593,8 @@ export class InstancesService {
     const varsDe = (t: T): Record<string, unknown> => {
       const st = t.instance?.state
       const obj = typeof st === 'string' ? safeJson(st) : (st as Record<string, unknown> | null)
-      const vars = obj && typeof obj === 'object' ? (obj as { variables?: unknown }).variables : null
+      const vars =
+        obj && typeof obj === 'object' ? (obj as { variables?: unknown }).variables : null
       return vars && typeof vars === 'object' ? (vars as Record<string, unknown>) : {}
     }
 
@@ -1297,7 +1613,22 @@ export class InstancesService {
       contratoIds.size
         ? this.prisma.contract.findMany({
             where: { organizationId, id: { in: [...contratoIds] } },
-            select: { id: true, numero: true, titulo: true, valorTotal: true, moeda: true, partes: true, aditivos: true, renovacoes: true, reajustesRealizados: true, valorParcela: true, qtdParcelas: true, pagamentos: true, recebimentos: true, natureza: true },
+            select: {
+              id: true,
+              numero: true,
+              titulo: true,
+              valorTotal: true,
+              moeda: true,
+              partes: true,
+              aditivos: true,
+              renovacoes: true,
+              reajustesRealizados: true,
+              valorParcela: true,
+              qtdParcelas: true,
+              pagamentos: true,
+              recebimentos: true,
+              natureza: true,
+            },
           })
         : Promise.resolve([]),
       parceiroIds.size
@@ -1316,7 +1647,10 @@ export class InstancesService {
       if (contrato) {
         /* Contraparte = o lado EXTERNO (parte que é parceiro). A 1ª parte costuma ser a
            própria empresa ou uma unidade — mostrar isso no cartão não dizia nada. */
-        const partes = (Array.isArray(contrato.partes) ? contrato.partes : []) as Array<{ nome?: string; ref_tipo?: string } | null>
+        const partes = (Array.isArray(contrato.partes) ? contrato.partes : []) as Array<{
+          nome?: string
+          ref_tipo?: string
+        } | null>
         const externa = partes.find((x) => x?.ref_tipo === 'PARCEIRO' && x.nome)?.nome
         return {
           ...t,
@@ -1333,7 +1667,14 @@ export class InstancesService {
       }
       const parceiro = p ? porParceiro.get(p) : undefined
       if (parceiro) {
-        return { ...t, assunto: { tipo: 'PARCEIRO' as const, titulo: parceiro.razaoSocial, contraparte: parceiro.razaoSocial } }
+        return {
+          ...t,
+          assunto: {
+            tipo: 'PARCEIRO' as const,
+            titulo: parceiro.razaoSocial,
+            contraparte: parceiro.razaoSocial,
+          },
+        }
       }
       return t
     })
@@ -1347,7 +1688,8 @@ export class InstancesService {
       include: {
         instance: {
           select: {
-            id: true, numero: true,
+            id: true,
+            numero: true,
             processDefinition: { select: { name: true, organizationId: true } },
           },
         },
@@ -1357,7 +1699,9 @@ export class InstancesService {
 
   /** Agrupa por organização: as varreduras rodam globais (o agendador não tem
    *  tenant), mas notificação e parâmetros são por org. */
-  private byOrg<T extends { instance: { processDefinition: { organizationId: string } } }>(rows: T[]): Map<string, T[]> {
+  private byOrg<T extends { instance: { processDefinition: { organizationId: string } } }>(
+    rows: T[],
+  ): Map<string, T[]> {
     const map = new Map<string, T[]>()
     for (const r of rows) {
       const org = r.instance.processDefinition.organizationId
@@ -1416,8 +1760,11 @@ export class InstancesService {
       // sexta, um prazo de segunda às 10h está a 2 horas de trabalho — avisar por horas
       // de relógio mandaria o alerta no sábado, quando ninguém pode agir.
       const cal = await this.calendar.get(org)
-      const perto = rows.filter((t) =>
-        t.dueAt !== null && this.calendar.businessMinutesUntil(now, t.dueAt, cal) <= params.antecedenciaHoras * 60)
+      const perto = rows.filter(
+        (t) =>
+          t.dueAt !== null &&
+          this.calendar.businessMinutesUntil(now, t.dueAt, cal) <= params.antecedenciaHoras * 60,
+      )
       if (perto.length === 0) continue
       await this.notifier.taskDueSoon(org, perto.map(toNotice))
       avisadas += perto.length
@@ -1463,7 +1810,12 @@ export class InstancesService {
    *  tarefa pendente — o trabalho dessas pessoas para aqui, e elas não deveriam
    *  descobrir isso abrindo a caixa de tarefas e não achando mais nada.
    *  Quem pode: administrador ou quem iniciou o processo. */
-  async cancel(instanceId: string, organizationId: string, dto: CancelInstanceDto, actor?: CurrentUserData) {
+  async cancel(
+    instanceId: string,
+    organizationId: string,
+    dto: CancelInstanceDto,
+    actor?: CurrentUserData,
+  ) {
     const instance = await this.prisma.processInstance.findFirst({
       where: { id: instanceId, processDefinition: { organizationId } },
       include: { processDefinition: { select: { name: true } } },
@@ -1493,9 +1845,10 @@ export class InstancesService {
     const plano = await this.cancelPreview(instanceId, organizationId)
     if (plano.requerConfirmacao && !dto?.confirmar) {
       throw new ConflictException({
-        message: plano.dependentes.length > 0
-          ? 'Outros processos em andamento usam o que este produziu. Confirme para prosseguir.'
-          : 'Este processo produziu efeitos que precisam de confirmação para serem desfeitos.',
+        message:
+          plano.dependentes.length > 0
+            ? 'Outros processos em andamento usam o que este produziu. Confirme para prosseguir.'
+            : 'Este processo produziu efeitos que precisam de confirmação para serem desfeitos.',
         efeitos: plano.efeitos,
         dependentes: plano.dependentes,
       })
@@ -1516,7 +1869,11 @@ export class InstancesService {
           where: { id: e.id },
           data: {
             undoneAt: new Date(),
-            undoData: { ...(e.undoData as unknown as Record<string, unknown>), revertedFrom: r.before, revertedTo: r.after } as never,
+            undoData: {
+              ...(e.undoData as unknown as Record<string, unknown>),
+              revertedFrom: r.before,
+              revertedTo: r.after,
+            } as never,
           },
         })
         revertidos.push(e.id)
@@ -1579,13 +1936,19 @@ export class InstancesService {
    *  Os prazos voltam COMO ERAM (decisão do PO): se o cancelamento durou dias, a
    *  tarefa reaparece atrasada — que é a verdade, o relógio do negócio não parou.
    *  Quem pode: a mesma regra do cancelamento (admin ou quem iniciou). */
-  async uncancel(instanceId: string, dto: CancelInstanceDto, organizationId: string, actor?: CurrentUserData) {
+  async uncancel(
+    instanceId: string,
+    dto: CancelInstanceDto,
+    organizationId: string,
+    actor?: CurrentUserData,
+  ) {
     const instance = await this.prisma.processInstance.findFirst({
       where: { id: instanceId, processDefinition: { organizationId } },
       include: { processDefinition: { select: { name: true, status: true } } },
     })
     if (!instance) throw new NotFoundException('Instância não encontrada')
-    if (instance.status !== 'CANCELLED') throw new BadRequestException('Só é possível reabrir um processo cancelado')
+    if (instance.status !== 'CANCELLED')
+      throw new BadRequestException('Só é possível reabrir um processo cancelado')
     if (!canCancelInstance(instance, actor?.sub ?? '', this.isAdmin(actor))) {
       throw new ForbiddenException('Só um administrador ou quem iniciou o processo pode reabri-lo')
     }
@@ -1596,11 +1959,18 @@ export class InstancesService {
       where: { instanceId, event: 'CANCELADO' },
       orderBy: { createdAt: 'desc' },
     })
-    const snap = evento?.payload as unknown as { state?: WfState; taskIds?: string[]; status?: string; effectIds?: string[] } | null
+    const snap = evento?.payload as unknown as {
+      state?: WfState
+      taskIds?: string[]
+      status?: string
+      effectIds?: string[]
+    } | null
     if (!snap?.state) {
       // cancelamento anterior a esta feature: sem a foto, reabrir "adivinhando" o
       // estado colocaria o processo num ponto que ele nunca esteve.
-      throw new BadRequestException('Este cancelamento é anterior ao recurso de reabertura e não guardou o estado do processo.')
+      throw new BadRequestException(
+        'Este cancelamento é anterior ao recurso de reabertura e não guardou o estado do processo.',
+      )
     }
 
     const state: WfState = { ...snap.state, status: 'running' }
@@ -1619,8 +1989,14 @@ export class InstancesService {
       const conflitos: string[] = []
       for (const e of efeitos) {
         const r = await this.restoreEffect(e, { organizationId, actor })
-        if (!r.ok) { conflitos.push(r.conflito ?? 'entidade alterada'); continue }
-        await this.prisma.workflowCompensation.update({ where: { id: e.id }, data: { undoneAt: null } })
+        if (!r.ok) {
+          conflitos.push(r.conflito ?? 'entidade alterada')
+          continue
+        }
+        await this.prisma.workflowCompensation.update({
+          where: { id: e.id },
+          data: { undoneAt: null },
+        })
       }
       if (conflitos.length > 0) {
         throw new ConflictException(
@@ -1633,7 +2009,11 @@ export class InstancesService {
       this.prisma.processInstance.update({
         where: { id: instanceId },
         // volta ao status que tinha ANTES do cancelamento (RUNNING ou ERROR)
-        data: { status: snap.status === 'ERROR' ? 'ERROR' : 'RUNNING', state: state as never, revision: { increment: 1 } },
+        data: {
+          status: snap.status === 'ERROR' ? 'ERROR' : 'RUNNING',
+          state: state as never,
+          revision: { increment: 1 },
+        },
       }),
       this.prisma.workflowTask.updateMany({
         where: { id: { in: taskIds }, status: 'CANCELED' },
@@ -1659,7 +2039,11 @@ export class InstancesService {
 
     const reabertas = await this.prisma.workflowTask.findMany({
       where: { id: { in: taskIds }, status: 'PENDING' },
-      include: { instance: { select: { id: true, numero: true, processDefinition: { select: { name: true } } } } },
+      include: {
+        instance: {
+          select: { id: true, numero: true, processDefinition: { select: { name: true } } },
+        },
+      },
     })
     await this.notifier.taskResumed(organizationId, reabertas.map(toNotice), {
       reason,
@@ -1701,7 +2085,11 @@ export class InstancesService {
       graph,
       () => ({
         state,
-        effects: resting.map((t) => ({ kind: 'runService' as const, token: t, node: graph.nodes[t.nodeId] })),
+        effects: resting.map((t) => ({
+          kind: 'runService' as const,
+          token: t,
+          node: graph.nodes[t.nodeId],
+        })),
       }),
       { organizationId, actor },
       state,
@@ -1719,9 +2107,18 @@ export class InstancesService {
         },
       })
       if (upd.count === 0) {
-        throw new ConflictException('A instância foi alterada por outra ação simultânea. Recarregue e tente novamente.')
+        throw new ConflictException(
+          'A instância foi alterada por outra ação simultânea. Recarregue e tente novamente.',
+        )
       }
-      if (!settled.errored) await this.persistTasks(tx, instanceId, settled.tasksToCreate, organizationId, settled.state.variables)
+      if (!settled.errored)
+        await this.persistTasks(
+          tx,
+          instanceId,
+          settled.tasksToCreate,
+          organizationId,
+          settled.state.variables,
+        )
       await this.persistCompensations(tx, instanceId, settled.compensations)
     })
 
@@ -1745,7 +2142,15 @@ export class InstancesService {
   ): Promise<{
     state: WfState
     tasksToCreate: Array<{ token: { id: string; nodeId: string }; node: WfNode }>
-    compensations: Array<{ nodeId: string; connector: string; undoData: Record<string, unknown>; entityType?: string; entityId?: string; kind?: string; compensable?: boolean }>
+    compensations: Array<{
+      nodeId: string
+      connector: string
+      undoData: Record<string, unknown>
+      entityType?: string
+      entityId?: string
+      kind?: string
+      compensable?: boolean
+    }>
     completed: boolean
     /** Parou sem concluir: acabaram os tokens sem que nenhum caminho passasse pelo
      *  fim (ou junção paralela travada). Vira ENDED_INCOMPLETE — nem viva, nem
@@ -1755,7 +2160,15 @@ export class InstancesService {
   }> {
     let state: WfState = fallbackState
     const tasksToCreate: Array<{ token: { id: string; nodeId: string }; node: WfNode }> = []
-    const compensations: Array<{ nodeId: string; connector: string; undoData: Record<string, unknown>; entityType?: string; entityId?: string; kind?: string; compensable?: boolean }> = []
+    const compensations: Array<{
+      nodeId: string
+      connector: string
+      undoData: Record<string, unknown>
+      entityType?: string
+      entityId?: string
+      kind?: string
+      compensable?: boolean
+    }> = []
     const serviceQueue: Array<{ token: { id: string; nodeId: string }; node: WfNode }> = []
     let completed = false
     let endedIncomplete: 'sem-fim' | 'juncao-travada' | undefined
@@ -1853,7 +2266,11 @@ export class InstancesService {
         const created = await this.partners.create(
           {
             categoria: str(vars.categoria) ?? 'PJ_BR',
-            razaoSocial: str(vars.razaoSocial) ?? str(vars.nome) ?? str(vars.titulo) ?? 'Parceiro via processo',
+            razaoSocial:
+              str(vars.razaoSocial) ??
+              str(vars.nome) ??
+              str(vars.titulo) ??
+              'Parceiro via processo',
             documento: str(vars.documento),
             nomeFantasia: str(vars.nomeFantasia),
             email: str(vars.email),
@@ -1869,7 +2286,10 @@ export class InstancesService {
         return {
           outputs: { partnerId: created.id, partnerStatus: created.status },
           effect: {
-            connector: 'partners.create', entityType: 'PARTNER', entityId: created.id, kind: 'CREATE',
+            connector: 'partners.create',
+            entityType: 'PARTNER',
+            entityId: created.id,
+            kind: 'CREATE',
             undoData: { connector: 'partners.create', partnerId: created.id },
           },
         }
@@ -1895,8 +2315,15 @@ export class InstancesService {
         return {
           outputs: { contratoId: created.id, contratoNumero: created.numero },
           effect: {
-            connector: 'contracts.create', entityType: 'CONTRACT', entityId: created.id, kind: 'CREATE',
-            undoData: { connector: 'contracts.create', contratoId: created.id, numero: created.numero },
+            connector: 'contracts.create',
+            entityType: 'CONTRACT',
+            entityId: created.id,
+            kind: 'CREATE',
+            undoData: {
+              connector: 'contracts.create',
+              contratoId: created.id,
+              numero: created.numero,
+            },
           },
         }
       }
@@ -1906,7 +2333,8 @@ export class InstancesService {
         // vem de uma variável (contratoId), tipicamente selecionada numa atividade
         // anterior ou produzida por um contracts.create do mesmo fluxo.
         const contratoId = resolveContractId(vars)
-        if (!contratoId) throw new BadRequestException('Aditivo sem contrato-alvo (defina a variável contratoId)')
+        if (!contratoId)
+          throw new BadRequestException('Aditivo sem contrato-alvo (defina a variável contratoId)')
         const atual = await this.prisma.contract.findFirst({
           where: { id: contratoId, organizationId: ctx.organizationId },
           select: { aditivos: true },
@@ -1918,7 +2346,9 @@ export class InstancesService {
         // ATIVO por padrão → applyAditivos passa a refletir término/valor na vigência.
         const updated = await this.contracts.update(
           contratoId,
-          { aditivos: [...existentes, novo], motivo: str(vars.motivo) } as unknown as Parameters<ContractsService['update']>[1],
+          { aditivos: [...existentes, novo], motivo: str(vars.motivo) } as unknown as Parameters<
+            ContractsService['update']
+          >[1],
           ctx.organizationId,
           actorName,
           actorId,
@@ -1927,7 +2357,10 @@ export class InstancesService {
         return {
           outputs: { contratoId, aditivoId: novo.id, contratoSituacao: updated.situacao },
           effect: {
-            connector: 'contracts.aditivo', entityType: 'CONTRACT', entityId: contratoId, kind: 'ADITIVO',
+            connector: 'contracts.aditivo',
+            entityType: 'CONTRACT',
+            entityId: contratoId,
+            kind: 'ADITIVO',
             undoData: { connector: 'contracts.aditivo', contratoId, aditivoId: novo.id },
           },
         }
@@ -1937,7 +2370,8 @@ export class InstancesService {
         // Rescinde o contrato-alvo: transição de situação → RESCINDIDO (o motivo
         // acompanha a auditoria da transição). É o mesmo update() do domínio.
         const contratoId = resolveContractId(vars)
-        if (!contratoId) throw new BadRequestException('Distrato sem contrato-alvo (defina a variável contratoId)')
+        if (!contratoId)
+          throw new BadRequestException('Distrato sem contrato-alvo (defina a variável contratoId)')
         const motivo = str(vars.motivo) ?? str(vars.motivoDistrato) ?? str(vars.justificativa)
         // captura a situação ANTES para a compensação restaurá-la (não assumir VIGENTE)
         const prev = await this.prisma.contract.findFirst({
@@ -1946,7 +2380,9 @@ export class InstancesService {
         })
         const updated = await this.contracts.update(
           contratoId,
-          { situacao: 'RESCINDIDO', motivo } as unknown as Parameters<ContractsService['update']>[1],
+          { situacao: 'RESCINDIDO', motivo } as unknown as Parameters<
+            ContractsService['update']
+          >[1],
           ctx.organizationId,
           actorName,
           actorId,
@@ -1954,8 +2390,15 @@ export class InstancesService {
         return {
           outputs: { contratoId, contratoSituacao: updated.situacao },
           effect: {
-            connector: 'contracts.distrato', entityType: 'CONTRACT', entityId: contratoId, kind: 'DISTRATO',
-            undoData: { connector: 'contracts.distrato', contratoId, prevSituacao: prev?.situacao ?? 'VIGENTE' },
+            connector: 'contracts.distrato',
+            entityType: 'CONTRACT',
+            entityId: contratoId,
+            kind: 'DISTRATO',
+            undoData: {
+              connector: 'contracts.distrato',
+              contratoId,
+              prevSituacao: prev?.situacao ?? 'VIGENTE',
+            },
           },
         }
       }
@@ -1964,7 +2407,8 @@ export class InstancesService {
         // Aprova/ativa o parceiro-alvo (onboarding): status → ATIVO. Alvo por variável
         // (partnerId), normalmente produzida por um partners.create anterior no fluxo.
         const partnerId = resolvePartnerId(vars)
-        if (!partnerId) throw new BadRequestException('Ativação sem parceiro-alvo (defina a variável partnerId)')
+        if (!partnerId)
+          throw new BadRequestException('Ativação sem parceiro-alvo (defina a variável partnerId)')
         // captura o status ANTES para a compensação restaurá-lo
         const prevP = await this.prisma.partner.findFirst({
           where: { id: partnerId, organizationId: ctx.organizationId },
@@ -1972,7 +2416,9 @@ export class InstancesService {
         })
         const updated = await this.partners.update(
           partnerId,
-          { status: 'ATIVO', motivo: str(vars.motivo) } as unknown as Parameters<PartnersService['update']>[1],
+          { status: 'ATIVO', motivo: str(vars.motivo) } as unknown as Parameters<
+            PartnersService['update']
+          >[1],
           ctx.organizationId,
           actorName,
           actorId,
@@ -1980,8 +2426,15 @@ export class InstancesService {
         return {
           outputs: { partnerId, partnerStatus: updated.status },
           effect: {
-            connector: 'partners.activate', entityType: 'PARTNER', entityId: partnerId, kind: 'ACTIVATE',
-            undoData: { connector: 'partners.activate', partnerId, prevStatus: prevP?.status ?? 'EM_CADASTRAMENTO' },
+            connector: 'partners.activate',
+            entityType: 'PARTNER',
+            entityId: partnerId,
+            kind: 'ACTIVATE',
+            undoData: {
+              connector: 'partners.activate',
+              partnerId,
+              prevStatus: prevP?.status ?? 'EM_CADASTRAMENTO',
+            },
           },
         }
       }
@@ -1993,31 +2446,55 @@ export class InstancesService {
 
   /** Conectores com INVERSA definida — os únicos que podem receber onReturn=COMPENSATE.
    *  A ativação valida contra esta lista; a devolução chama `runCompensator`. */
-  private static readonly COMPENSABLE = new Set(['contracts.aditivo', 'contracts.distrato', 'partners.activate'])
+  private static readonly COMPENSABLE = new Set([
+    'contracts.aditivo',
+    'contracts.distrato',
+    'partners.activate',
+  ])
 
   // ── Efeitos do processo sobre o domínio ─────────────────────────────────────
 
   /** Foto do contrato para decidir se dá para cancelá-lo sem perguntar. */
-  private async contractSnapshot(contratoId: string, organizationId: string): Promise<ContractSnapshot | null> {
+  private async contractSnapshot(
+    contratoId: string,
+    organizationId: string,
+  ): Promise<ContractSnapshot | null> {
     const c = await this.prisma.contract.findFirst({
       where: { id: contratoId, organizationId },
-      select: { situacao: true, aditivos: true, pagamentos: true, recebimentos: true, documentos: true },
+      select: {
+        situacao: true,
+        aditivos: true,
+        pagamentos: true,
+        recebimentos: true,
+        documentos: true,
+      },
     })
     if (!c) return null
     const tem = (v: unknown) => Array.isArray(v) && v.length > 0
     return {
       situacao: c.situacao,
-      temMovimento: tem(c.aditivos) || tem(c.pagamentos) || tem(c.recebimentos) || tem(c.documentos),
+      temMovimento:
+        tem(c.aditivos) || tem(c.pagamentos) || tem(c.recebimentos) || tem(c.documentos),
     }
   }
 
   /** Rótulo humano da entidade, para as telas de confirmação. */
-  private async labelOf(entityType: string, entityId: string, organizationId: string): Promise<string> {
+  private async labelOf(
+    entityType: string,
+    entityId: string,
+    organizationId: string,
+  ): Promise<string> {
     if (entityType === 'CONTRACT') {
-      const c = await this.prisma.contract.findFirst({ where: { id: entityId, organizationId }, select: { numero: true, titulo: true } })
-      return c ? (c.numero || c.titulo || entityId) : '(removido)'
+      const c = await this.prisma.contract.findFirst({
+        where: { id: entityId, organizationId },
+        select: { numero: true, titulo: true },
+      })
+      return c ? c.numero || c.titulo || entityId : '(removido)'
     }
-    const p = await this.prisma.partner.findFirst({ where: { id: entityId, organizationId }, select: { razaoSocial: true } })
+    const p = await this.prisma.partner.findFirst({
+      where: { id: entityId, organizationId },
+      select: { razaoSocial: true },
+    })
     return p?.razaoSocial ?? '(removido)'
   }
 
@@ -2035,7 +2512,14 @@ export class InstancesService {
       if (!kind || !entityType || !e.entityId) continue
       const rotulo = await this.labelOf(entityType, e.entityId, organizationId)
       if (!isRevertible(kind, entityType)) {
-        itens.push({ effectId: e.id, kind, entityType, entityId: e.entityId, descricao: describeRevert(kind, entityType, rotulo), requerConfirmacao: false })
+        itens.push({
+          effectId: e.id,
+          kind,
+          entityType,
+          entityId: e.entityId,
+          descricao: describeRevert(kind, entityType, rotulo),
+          requerConfirmacao: false,
+        })
         continue
       }
       let requerConfirmacao = false
@@ -2044,13 +2528,23 @@ export class InstancesService {
         const snap = await this.contractSnapshot(e.entityId, organizationId)
         if (snap) ({ requerConfirmacao, aviso } = planContractCreate(snap))
       }
-      itens.push({ effectId: e.id, kind, entityType, entityId: e.entityId, descricao: describeRevert(kind, entityType, rotulo), requerConfirmacao, aviso })
+      itens.push({
+        effectId: e.id,
+        kind,
+        entityType,
+        entityId: e.entityId,
+        descricao: describeRevert(kind, entityType, rotulo),
+        requerConfirmacao,
+        aviso,
+      })
     }
 
     // OUTROS processos vivos sobre as mesmas entidades. Sem isto, cancelar o processo
     // que criou o contrato podia CANCELAR um contrato que outro processo está usando
     // agora — e ninguém ficava sabendo.
-    const alvos = [...new Set(itens.filter((i) => isRevertible(i.kind, i.entityType)).map((i) => i.entityId))]
+    const alvos = [
+      ...new Set(itens.filter((i) => isRevertible(i.kind, i.entityType)).map((i) => i.entityId)),
+    ]
     const dependentes = await this.processosVivosSobre(alvos, organizationId, instanceId)
 
     return {
@@ -2067,7 +2561,11 @@ export class InstancesService {
    *  conta tanto quanto o que já lançou. A busca por variável usa LIKE no JSON do
    *  estado: não é elegante, mas é o único índice que temos sobre o conteúdo do
    *  estado, e o conjunto de instâncias vivas é pequeno por natureza. */
-  private async processosVivosSobre(entityIds: string[], organizationId: string, excetoInstanceId: string) {
+  private async processosVivosSobre(
+    entityIds: string[],
+    organizationId: string,
+    excetoInstanceId: string,
+  ) {
     if (entityIds.length === 0) return []
 
     const vivos = { in: ['RUNNING', 'ERROR'] }
@@ -2091,7 +2589,10 @@ export class InstancesService {
       }),
     ])
 
-    const ids = new Set<string>([...porEfeito.map((e) => e.instanceId), ...porVariavel.map((i) => i.id)])
+    const ids = new Set<string>([
+      ...porEfeito.map((e) => e.instanceId),
+      ...porVariavel.map((i) => i.id),
+    ])
     if (ids.size === 0) return []
 
     const instancias = await this.prisma.processInstance.findMany({
@@ -2115,7 +2616,13 @@ export class InstancesService {
   /** Desfaz UM efeito e devolve o estado em que a entidade ficou (a "foto" que a
    *  reabertura confere antes de restaurar). */
   private async revertEffect(
-    e: { id: string; kind: string | null; entityType: string | null; entityId: string | null; undoData: unknown },
+    e: {
+      id: string
+      kind: string | null
+      entityType: string | null
+      entityId: string | null
+      undoData: unknown
+    },
     ctx: ConnectorCtx,
   ): Promise<{ before?: string; after?: string } | null> {
     const undo = (e.undoData ?? {}) as Record<string, unknown>
@@ -2130,9 +2637,18 @@ export class InstancesService {
       case 'CREATE': {
         // contrato criado pelo processo → situação CANCELADO (não apaga: o número
         // já foi emitido e o histórico precisa explicar o que houve com ele)
-        const atual = await this.prisma.contract.findFirst({ where: { id: e.entityId, organizationId: ctx.organizationId }, select: { situacao: true } })
+        const atual = await this.prisma.contract.findFirst({
+          where: { id: e.entityId, organizationId: ctx.organizationId },
+          select: { situacao: true },
+        })
         if (!atual) return null
-        await this.contracts.update(e.entityId, { situacao: 'CANCELADO', motivo } as never, ctx.organizationId, actorName, actorId)
+        await this.contracts.update(
+          e.entityId,
+          { situacao: 'CANCELADO', motivo } as never,
+          ctx.organizationId,
+          actorName,
+          actorId,
+        )
         return { before: atual.situacao, after: 'CANCELADO' }
       }
       case 'ADITIVO': {
@@ -2140,31 +2656,60 @@ export class InstancesService {
         // e o núcleo já garante que rascunho não aplica efeito no contrato.
         const contratoId = String(undo.contratoId ?? e.entityId)
         const aditivoId = String(undo.aditivoId ?? '')
-        const c = await this.prisma.contract.findFirst({ where: { id: contratoId, organizationId: ctx.organizationId }, select: { aditivos: true } })
+        const c = await this.prisma.contract.findFirst({
+          where: { id: contratoId, organizationId: ctx.organizationId },
+          select: { aditivos: true },
+        })
         if (!c) return null
-        const lista = Array.isArray(c.aditivos) ? (c.aditivos as Array<Record<string, unknown>>) : []
+        const lista = Array.isArray(c.aditivos)
+          ? (c.aditivos as Array<Record<string, unknown>>)
+          : []
         const alvo = lista.find((a) => a?.id === aditivoId)
         if (!alvo) return null
         const before = String(alvo.situacao ?? 'ATIVO')
         if (before === 'RASCUNHO') return { before, after: 'RASCUNHO' }
         const novos = lista.map((a) => (a?.id === aditivoId ? { ...a, situacao: 'RASCUNHO' } : a))
-        await this.contracts.update(contratoId, { aditivos: novos, motivo } as never, ctx.organizationId, actorName, actorId)
+        await this.contracts.update(
+          contratoId,
+          { aditivos: novos, motivo } as never,
+          ctx.organizationId,
+          actorName,
+          actorId,
+        )
         return { before, after: 'RASCUNHO' }
       }
       case 'DISTRATO': {
         const contratoId = String(undo.contratoId ?? e.entityId)
         const prevSituacao = String(undo.prevSituacao ?? 'VIGENTE')
-        const atual = await this.prisma.contract.findFirst({ where: { id: contratoId, organizationId: ctx.organizationId }, select: { situacao: true } })
+        const atual = await this.prisma.contract.findFirst({
+          where: { id: contratoId, organizationId: ctx.organizationId },
+          select: { situacao: true },
+        })
         if (!atual) return null
-        await this.contracts.update(contratoId, { situacao: prevSituacao, motivo } as never, ctx.organizationId, actorName, actorId)
+        await this.contracts.update(
+          contratoId,
+          { situacao: prevSituacao, motivo } as never,
+          ctx.organizationId,
+          actorName,
+          actorId,
+        )
         return { before: atual.situacao, after: prevSituacao }
       }
       case 'ACTIVATE': {
         const partnerId = String(undo.partnerId ?? e.entityId)
         const prevStatus = String(undo.prevStatus ?? 'EM_CADASTRAMENTO')
-        const atual = await this.prisma.partner.findFirst({ where: { id: partnerId, organizationId: ctx.organizationId }, select: { status: true } })
+        const atual = await this.prisma.partner.findFirst({
+          where: { id: partnerId, organizationId: ctx.organizationId },
+          select: { status: true },
+        })
         if (!atual) return null
-        await this.partners.update(partnerId, { status: prevStatus, motivo } as never, ctx.organizationId, actorName, actorId)
+        await this.partners.update(
+          partnerId,
+          { status: prevStatus, motivo } as never,
+          ctx.organizationId,
+          actorName,
+          actorId,
+        )
         return { before: atual.status, after: prevStatus }
       }
       default:
@@ -2176,7 +2721,12 @@ export class InstancesService {
    *  cancelamento (não reexecuta o conector: reexecutar duplicaria aditivo).
    *  Recusa quando a entidade mudou por outra via nesse meio-tempo. */
   private async restoreEffect(
-    e: { kind: string | null; entityType: string | null; entityId: string | null; undoData: unknown },
+    e: {
+      kind: string | null
+      entityType: string | null
+      entityId: string | null
+      undoData: unknown
+    },
     ctx: ConnectorCtx,
   ): Promise<{ ok: boolean; conflito?: string }> {
     const undo = (e.undoData ?? {}) as Record<string, unknown>
@@ -2184,7 +2734,7 @@ export class InstancesService {
     const entityType = (e.entityType ?? '') as EntityType
     if (!e.entityId || !isRevertible(kind, entityType)) return { ok: true }
     const before = undo.revertedFrom as string | undefined // estado antes do cancelamento
-    const after = undo.revertedTo as string | undefined    // estado deixado pelo cancelamento
+    const after = undo.revertedTo as string | undefined // estado deixado pelo cancelamento
     if (!before) return { ok: true } // cancelamento anterior a esta feature: nada a refazer
     const actorName = ctx.actor?.name
     const actorId = ctx.actor?.sub
@@ -2193,35 +2743,71 @@ export class InstancesService {
     if (kind === 'ADITIVO') {
       const contratoId = String(undo.contratoId ?? e.entityId)
       const aditivoId = String(undo.aditivoId ?? '')
-      const c = await this.prisma.contract.findFirst({ where: { id: contratoId, organizationId: ctx.organizationId }, select: { aditivos: true } })
+      const c = await this.prisma.contract.findFirst({
+        where: { id: contratoId, organizationId: ctx.organizationId },
+        select: { aditivos: true },
+      })
       if (!c) return { ok: false, conflito: 'O contrato deste aditivo não existe mais.' }
       const lista = Array.isArray(c.aditivos) ? (c.aditivos as Array<Record<string, unknown>>) : []
       const alvo = lista.find((a) => a?.id === aditivoId)
       if (!alvo) return { ok: false, conflito: 'O aditivo foi removido depois do cancelamento.' }
       if (!isUntouched(String(alvo.situacao ?? ''), after)) {
-        return { ok: false, conflito: `O aditivo está como ${String(alvo.situacao)} — alguém o alterou depois do cancelamento.` }
+        return {
+          ok: false,
+          conflito: `O aditivo está como ${String(alvo.situacao)} — alguém o alterou depois do cancelamento.`,
+        }
       }
       const novos = lista.map((a) => (a?.id === aditivoId ? { ...a, situacao: before } : a))
-      await this.contracts.update(contratoId, { aditivos: novos, motivo } as never, ctx.organizationId, actorName, actorId)
+      await this.contracts.update(
+        contratoId,
+        { aditivos: novos, motivo } as never,
+        ctx.organizationId,
+        actorName,
+        actorId,
+      )
       return { ok: true }
     }
 
     if (entityType === 'CONTRACT') {
-      const atual = await this.prisma.contract.findFirst({ where: { id: e.entityId, organizationId: ctx.organizationId }, select: { situacao: true } })
+      const atual = await this.prisma.contract.findFirst({
+        where: { id: e.entityId, organizationId: ctx.organizationId },
+        select: { situacao: true },
+      })
       if (!atual) return { ok: false, conflito: 'O contrato não existe mais.' }
       if (!isUntouched(atual.situacao, after)) {
-        return { ok: false, conflito: `O contrato está ${atual.situacao} — alguém o alterou depois do cancelamento.` }
+        return {
+          ok: false,
+          conflito: `O contrato está ${atual.situacao} — alguém o alterou depois do cancelamento.`,
+        }
       }
-      await this.contracts.update(e.entityId, { situacao: before, motivo } as never, ctx.organizationId, actorName, actorId)
+      await this.contracts.update(
+        e.entityId,
+        { situacao: before, motivo } as never,
+        ctx.organizationId,
+        actorName,
+        actorId,
+      )
       return { ok: true }
     }
 
-    const atual = await this.prisma.partner.findFirst({ where: { id: e.entityId, organizationId: ctx.organizationId }, select: { status: true } })
+    const atual = await this.prisma.partner.findFirst({
+      where: { id: e.entityId, organizationId: ctx.organizationId },
+      select: { status: true },
+    })
     if (!atual) return { ok: false, conflito: 'O parceiro não existe mais.' }
     if (!isUntouched(atual.status, after)) {
-      return { ok: false, conflito: `O parceiro está ${atual.status} — alguém o alterou depois do cancelamento.` }
+      return {
+        ok: false,
+        conflito: `O parceiro está ${atual.status} — alguém o alterou depois do cancelamento.`,
+      }
     }
-    await this.partners.update(e.entityId, { status: before, motivo } as never, ctx.organizationId, actorName, actorId)
+    await this.partners.update(
+      e.entityId,
+      { status: before, motivo } as never,
+      ctx.organizationId,
+      actorName,
+      actorId,
+    )
     return { ok: true }
   }
 
@@ -2240,13 +2826,29 @@ export class InstancesService {
            mandar refazer do zero. Se a etapa rodar de novo, o aditivo volta a ATIVO. */
         const contratoId = String(undoData.contratoId ?? '')
         const aditivoId = String(undoData.aditivoId ?? '')
-        const atual = await this.prisma.contract.findFirst({ where: { id: contratoId, organizationId: ctx.organizationId }, select: { aditivos: true } })
+        const atual = await this.prisma.contract.findFirst({
+          where: { id: contratoId, organizationId: ctx.organizationId },
+          select: { aditivos: true },
+        })
         if (!atual) return // contrato sumiu → nada a desfazer
-        const existentes = Array.isArray(atual.aditivos) ? (atual.aditivos as Array<Record<string, unknown>>) : []
+        const existentes = Array.isArray(atual.aditivos)
+          ? (atual.aditivos as Array<Record<string, unknown>>)
+          : []
         const alvo = existentes.find((a) => a?.id === aditivoId)
         if (!alvo || alvo.situacao === 'RASCUNHO') return // já não vale (no-op)
-        const novos = existentes.map((a) => (a?.id === aditivoId ? { ...a, situacao: 'RASCUNHO' } : a))
-        await this.contracts.update(contratoId, { aditivos: novos, motivo: 'Compensação: devolução do processo' } as unknown as Parameters<ContractsService['update']>[1], ctx.organizationId, actorName, actorId)
+        const novos = existentes.map((a) =>
+          a?.id === aditivoId ? { ...a, situacao: 'RASCUNHO' } : a,
+        )
+        await this.contracts.update(
+          contratoId,
+          {
+            aditivos: novos,
+            motivo: 'Compensação: devolução do processo',
+          } as unknown as Parameters<ContractsService['update']>[1],
+          ctx.organizationId,
+          actorName,
+          actorId,
+        )
         return
       }
       case 'contracts.distrato': {
@@ -2254,7 +2856,16 @@ export class InstancesService {
         const contratoId = String(undoData.contratoId ?? '')
         const prevSituacao = String(undoData.prevSituacao ?? '')
         if (!contratoId || !prevSituacao) return
-        await this.contracts.update(contratoId, { situacao: prevSituacao, motivo: 'Compensação: devolução do processo' } as unknown as Parameters<ContractsService['update']>[1], ctx.organizationId, actorName, actorId)
+        await this.contracts.update(
+          contratoId,
+          {
+            situacao: prevSituacao,
+            motivo: 'Compensação: devolução do processo',
+          } as unknown as Parameters<ContractsService['update']>[1],
+          ctx.organizationId,
+          actorName,
+          actorId,
+        )
         return
       }
       case 'partners.activate': {
@@ -2262,7 +2873,16 @@ export class InstancesService {
         const partnerId = String(undoData.partnerId ?? '')
         const prevStatus = String(undoData.prevStatus ?? '')
         if (!partnerId || !prevStatus) return
-        await this.partners.update(partnerId, { status: prevStatus, motivo: 'Compensação: devolução do processo' } as unknown as Parameters<PartnersService['update']>[1], ctx.organizationId, actorName, actorId)
+        await this.partners.update(
+          partnerId,
+          {
+            status: prevStatus,
+            motivo: 'Compensação: devolução do processo',
+          } as unknown as Parameters<PartnersService['update']>[1],
+          ctx.organizationId,
+          actorName,
+          actorId,
+        )
         return
       }
       default:
@@ -2279,15 +2899,25 @@ export class InstancesService {
     client: Pick<PrismaService, 'workflowCompensation'>,
     instanceId: string,
     comps: Array<{
-      nodeId: string; connector: string; undoData: Record<string, unknown>
-      entityType?: string; entityId?: string; kind?: string; compensable?: boolean
+      nodeId: string
+      connector: string
+      undoData: Record<string, unknown>
+      entityType?: string
+      entityId?: string
+      kind?: string
+      compensable?: boolean
     }>,
   ) {
     if (comps.length === 0) return
     await client.workflowCompensation.createMany({
       data: comps.map((c) => ({
-        instanceId, nodeId: c.nodeId, connector: c.connector, undoData: c.undoData,
-        entityType: c.entityType ?? null, entityId: c.entityId ?? null, kind: c.kind ?? null,
+        instanceId,
+        nodeId: c.nodeId,
+        connector: c.connector,
+        undoData: c.undoData,
+        entityType: c.entityType ?? null,
+        entityId: c.entityId ?? null,
+        kind: c.kind ?? null,
         compensable: c.compensable ?? false,
       })) as never,
     })
@@ -2308,28 +2938,38 @@ export class InstancesService {
     // Calendário comercial da org (uma leitura por lote) para o prazo em dias/horas úteis.
     const cal = await this.calendar.get(organizationId)
     // Resolve o executor (papel+entidade → usuário[]) de cada tarefa ANTES de gravar.
-    const rows = await Promise.all(tasks.map(async ({ token, node }) => {
-      const ex: ExecutorResolvido = await this.executores.resolver(node, organizationId, variables)
-      return {
-        id: randomUUID(),
-        instanceId,
-        tokenId: token.id,
-        nodeId: node.id,
-        name: node.name ?? null,
-        role: node.role ?? null,
-        assignee: node.assignee ?? null,
-        assignees: ex.assignees,
-        // por que foi para quem foi (executor pelo contrato) e se ninguém foi achado
-        executorNota: ex.nota,
-        semExecutor: ex.semExecutor,
-        formRef: node.formRef ?? null,
-        dueAt: this.dueAtFor(node, cal),
-        status: 'PENDING',
-      }
-    }))
+    const rows = await Promise.all(
+      tasks.map(async ({ token, node }) => {
+        const ex: ExecutorResolvido = await this.executores.resolver(
+          node,
+          organizationId,
+          variables,
+        )
+        return {
+          id: randomUUID(),
+          instanceId,
+          tokenId: token.id,
+          nodeId: node.id,
+          name: node.name ?? null,
+          role: node.role ?? null,
+          assignee: node.assignee ?? null,
+          assignees: ex.assignees,
+          // por que foi para quem foi (executor pelo contrato) e se ninguém foi achado
+          executorNota: ex.nota,
+          semExecutor: ex.semExecutor,
+          formRef: node.formRef ?? null,
+          dueAt: this.dueAtFor(node, cal),
+          status: 'PENDING',
+        }
+      }),
+    )
     await client.workflowTask.createMany({ data: rows as never })
     return rows.map((r) => ({
-      id: r.id, name: r.name, instanceId, assignees: recipientsOf(r), dueAt: r.dueAt,
+      id: r.id,
+      name: r.name,
+      instanceId,
+      assignees: recipientsOf(r),
+      dueAt: r.dueAt,
     }))
   }
 

@@ -24,11 +24,19 @@ describe('senha inicial do admin (S-06, S-10)', () => {
   })
 
   it('com ADMIN_PASSWORD: cria com a senha do ambiente', () => {
-    expect(planoDoAdmin(null, 'Definida-pelo-instalador-1')).toEqual({ acao: 'criar', senha: 'Definida-pelo-instalador-1', gerada: false })
+    expect(planoDoAdmin(null, 'Definida-pelo-instalador-1')).toEqual({
+      acao: 'criar',
+      senha: 'Definida-pelo-instalador-1',
+      gerada: false,
+    })
   })
 
   it('admin já existe: não mexe em nada, nem em quem foi inativado ou rebaixado', () => {
-    expect(planoDoAdmin({ id: 'u1', role: 'user', status: 'INATIVO' }, 'outra-senha-qualquer')).toEqual({ acao: 'manter' })
-    expect(planoDoAdmin({ id: 'u1', role: 'admin', status: 'ATIVO' }, undefined)).toEqual({ acao: 'manter' })
+    expect(
+      planoDoAdmin({ id: 'u1', role: 'user', status: 'INATIVO' }, 'outra-senha-qualquer'),
+    ).toEqual({ acao: 'manter' })
+    expect(planoDoAdmin({ id: 'u1', role: 'admin', status: 'ATIVO' }, undefined)).toEqual({
+      acao: 'manter',
+    })
   })
 })

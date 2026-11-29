@@ -33,7 +33,9 @@ const ORG_SLUG = (process.env.ORG_SLUG ?? 'nxt').trim()
    workspace da API. Se um dia a lista mudar lá, muda aqui — são seis linhas. */
 const TLDS_MORTOS = new Set(['local', 'localhost', 'internal', 'invalid', 'test', 'example'])
 function emailEntregavel(e) {
-  const v = String(e ?? '').trim().toLowerCase()
+  const v = String(e ?? '')
+    .trim()
+    .toLowerCase()
   if (!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;.]+$/.test(v)) return false
   return !TLDS_MORTOS.has(v.slice(v.lastIndexOf('.') + 1))
 }
@@ -44,14 +46,27 @@ function emailEntregavel(e) {
 function exigirProducao() {
   if (process.env.NODE_ENV !== 'production') return
   const problemas = []
-  if (ADMIN_EMAIL === PADRAO_EMAIL) problemas.push('ADMIN_EMAIL não foi definido (o padrão é um endereço de exemplo que não recebe mensagens)')
-  else if (!emailEntregavel(ADMIN_EMAIL)) problemas.push(`ADMIN_EMAIL "${ADMIN_EMAIL}" nunca receberia mensagem (endereço inválido ou domínio inexistente fora da máquina)`)
-  if (ADMIN_PASSWORD !== undefined && ADMIN_PASSWORD.length < 10) problemas.push('ADMIN_PASSWORD tem menos de 10 caracteres (deixe em branco para o sistema gerar uma)')
+  if (ADMIN_EMAIL === PADRAO_EMAIL)
+    problemas.push(
+      'ADMIN_EMAIL não foi definido (o padrão é um endereço de exemplo que não recebe mensagens)',
+    )
+  else if (!emailEntregavel(ADMIN_EMAIL))
+    problemas.push(
+      `ADMIN_EMAIL "${ADMIN_EMAIL}" nunca receberia mensagem (endereço inválido ou domínio inexistente fora da máquina)`,
+    )
+  if (ADMIN_PASSWORD !== undefined && ADMIN_PASSWORD.length < 10)
+    problemas.push(
+      'ADMIN_PASSWORD tem menos de 10 caracteres (deixe em branco para o sistema gerar uma)',
+    )
   if (problemas.length === 0) return
-  console.error('\nInstalação recusada — o administrador inicial não pode nascer com os valores de exemplo:')
+  console.error(
+    '\nInstalação recusada — o administrador inicial não pode nascer com os valores de exemplo:',
+  )
   for (const p of problemas) console.error(`  ✗ ${p}`)
   console.error('\nDefina no ambiente antes de rodar o seed:')
-  console.error('  ADMIN_EMAIL="admin@empresa.com.br"   (ADMIN_PASSWORD é opcional: sem ela, a senha é gerada e mostrada uma vez)')
+  console.error(
+    '  ADMIN_EMAIL="admin@empresa.com.br"   (ADMIN_PASSWORD é opcional: sem ela, a senha é gerada e mostrada uma vez)',
+  )
   console.error('Opcionais: ORG_NAME, ORG_SLUG (nome da organização na instalação).\n')
   process.exit(1)
 }
@@ -80,7 +95,11 @@ async function main() {
   })
   const plano = planoDoAdmin(existente, ADMIN_PASSWORD)
   if (plano.acao === 'manter') {
-    console.log('Admin já existe:', ADMIN_EMAIL, '(nada foi alterado: senha, papel e status preservados)')
+    console.log(
+      'Admin já existe:',
+      ADMIN_EMAIL,
+      '(nada foi alterado: senha, papel e status preservados)',
+    )
   } else {
     await prisma.user.create({
       data: {
@@ -109,17 +128,30 @@ async function main() {
       console.log('')
     } else {
       // A senha veio do ambiente: ecoar deixaria o segredo no log do instalador.
-      console.log('Admin criado:', ADMIN_EMAIL, '(senha definida pelo ambiente; troca obrigatória no primeiro acesso)')
+      console.log(
+        'Admin criado:',
+        ADMIN_EMAIL,
+        '(senha definida pelo ambiente; troca obrigatória no primeiro acesso)',
+      )
     }
   }
 
   if (!emailEntregavel(ADMIN_EMAIL)) {
-    console.warn(`\n⚠️  "${ADMIN_EMAIL}" nunca receberá e-mail: o domínio não existe fora desta máquina.`)
-    console.warn('   O sistema NÃO tentará entregar avisos nesse endereço (evita quique e perda de reputação).')
-    console.warn('   Em Configurações → Usuários, troque por um endereço real antes de usar o e-mail para valer.\n')
+    console.warn(
+      `\n⚠️  "${ADMIN_EMAIL}" nunca receberá e-mail: o domínio não existe fora desta máquina.`,
+    )
+    console.warn(
+      '   O sistema NÃO tentará entregar avisos nesse endereço (evita quique e perda de reputação).',
+    )
+    console.warn(
+      '   Em Configurações → Usuários, troque por um endereço real antes de usar o e-mail para valer.\n',
+    )
   }
 }
 
 main()
-  .catch((e) => { console.error(e); process.exit(1) })
+  .catch((e) => {
+    console.error(e)
+    process.exit(1)
+  })
   .finally(() => prisma.$disconnect())

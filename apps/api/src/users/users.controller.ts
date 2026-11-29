@@ -34,7 +34,11 @@ export class UsersController {
   }
 
   @Post()
-  create(@CurrentOrg() organizationId: string, @Body() dto: CreateUserDto, @CurrentUser() autor: CurrentUserData) {
+  create(
+    @CurrentOrg() organizationId: string,
+    @Body() dto: CreateUserDto,
+    @CurrentUser() autor: CurrentUserData,
+  ) {
     return this.users.create(organizationId, dto, autor)
   }
 

@@ -1,4 +1,10 @@
-import { Injectable, Logger, type MessageEvent, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common'
+import {
+  Injectable,
+  Logger,
+  type MessageEvent,
+  type OnModuleDestroy,
+  type OnModuleInit,
+} from '@nestjs/common'
 import { Subject, filter, interval, map, merge, type Observable } from 'rxjs'
 import { PrismaService } from '../prisma.service'
 import { pertenceA, TODAS_AS_ORGANIZACOES, type Mudanca } from './topicos'
@@ -18,10 +24,10 @@ const PULSO_MS = 25_000
  * 102 nunca veria o 101. Relendo os últimos segundos e ignorando o que já foi visto,
  * a ordem de confirmação deixa de importar. A janela também absorve diferença pequena
  * entre os relógios dos servidores. */
-const LEITURA_MS  = 1_000
-const JANELA_MS   = 10_000
+const LEITURA_MS = 1_000
+const JANELA_MS = 10_000
 const RETENCAO_MS = 10 * 60_000
-const LIMPEZA_MS  = 5 * 60_000
+const LIMPEZA_MS = 5 * 60_000
 
 @Injectable()
 export class RealtimeService implements OnModuleInit, OnModuleDestroy {
@@ -52,7 +58,9 @@ export class RealtimeService implements OnModuleInit, OnModuleDestroy {
     try {
       /* `em` vem da aplicação, não do default do banco: o CURRENT_TIMESTAMP do SQL
          Server segue o fuso do servidor do cliente, e a janela de leitura compara em UTC. */
-      await this.prisma.realtimeEvent.create({ data: { organizationId, topicos: topicos.join(','), em: new Date() } })
+      await this.prisma.realtimeEvent.create({
+        data: { organizationId, topicos: topicos.join(','), em: new Date() },
+      })
     } catch (e) {
       this.logger.warn(`aviso de tempo real não gravado: ${String(e)}`)
     }
@@ -80,11 +88,16 @@ export class RealtimeService implements OnModuleInit, OnModuleDestroy {
         /* A primeira leitura só marca o que já existia: a instância acabou de subir e
            ninguém conectado nela precisa do que aconteceu antes. */
         if (this.preparado) {
-          this.mudancas.next({ organizationId: e.organizationId, topicos: e.topicos.split(',').filter(Boolean), em: e.em.toISOString() })
+          this.mudancas.next({
+            organizationId: e.organizationId,
+            topicos: e.topicos.split(',').filter(Boolean),
+            em: e.em.toISOString(),
+          })
         }
       }
       this.preparado = true
-      for (const [id, visto] of this.vistos) if (agora - visto > JANELA_MS * 3) this.vistos.delete(id)
+      for (const [id, visto] of this.vistos)
+        if (agora - visto > JANELA_MS * 3) this.vistos.delete(id)
     } catch (e) {
       this.logger.warn(`leitura dos avisos de tempo real falhou: ${String(e)}`)
     } finally {
@@ -95,7 +108,9 @@ export class RealtimeService implements OnModuleInit, OnModuleDestroy {
   /** Aviso só serve enquanto é novidade: apaga os antigos para a tabela não crescer. */
   async limpar(): Promise<void> {
     try {
-      await this.prisma.realtimeEvent.deleteMany({ where: { em: { lt: new Date(Date.now() - RETENCAO_MS) } } })
+      await this.prisma.realtimeEvent.deleteMany({
+        where: { em: { lt: new Date(Date.now() - RETENCAO_MS) } },
+      })
     } catch (e) {
       this.logger.warn(`limpeza dos avisos de tempo real falhou: ${String(e)}`)
     }
@@ -104,7 +119,7 @@ export class RealtimeService implements OnModuleInit, OnModuleDestroy {
   /** Fluxo SSE de UMA organização: só as mudanças dela (e as globais) + o pulso. */
   fluxo(organizationId: string, pulsoMs = PULSO_MS): Observable<MessageEvent> {
     const eventos = this.mudancas.pipe(
-      filter(m => pertenceA(m, organizationId)),
+      filter((m) => pertenceA(m, organizationId)),
       map((m): MessageEvent => ({ type: 'mudanca', data: { topicos: m.topicos, em: m.em } })),
     )
     const pulso = interval(pulsoMs).pipe(map((): MessageEvent => ({ type: 'pulso', data: {} })))

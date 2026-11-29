@@ -1,20 +1,50 @@
 import { describe, it, expect } from 'vitest'
 import {
-  blocosParaGrafo, grafoParaMotor, generateBpmn, compileBpmn, validarBlocos, lerFluxoBlocos,
-  startProcess, completeToken, returnToken, makeCounterRuntime, WfSemCaminho, temSenaoAntigo,
-  type FluxoBlocos, type WfState, type WfGraph,
+  blocosParaGrafo,
+  grafoParaMotor,
+  generateBpmn,
+  compileBpmn,
+  validarBlocos,
+  lerFluxoBlocos,
+  startProcess,
+  completeToken,
+  returnToken,
+  makeCounterRuntime,
+  WfSemCaminho,
+  temSenaoAntigo,
+  type FluxoBlocos,
+  type WfState,
+  type WfGraph,
 } from '../index'
 
 /* "Quem precisa analisar?" — todos os que servirem; depois, "Assinar". */
-const fluxo = (senao: FluxoBlocos['itens'] = [], extra: Partial<FluxoBlocos['itens'][number]> = {}): FluxoBlocos => ({
-  versao: 1, inicioId: 'start', fimId: 'end',
+const fluxo = (
+  senao: FluxoBlocos['itens'] = [],
+  extra: Partial<FluxoBlocos['itens'][number]> = {},
+): FluxoBlocos => ({
+  versao: 1,
+  inicioId: 'start',
+  fimId: 'end',
   itens: [
     { kind: 'atividade', id: 'preencher', tipo: 'userTask', nome: 'Preencher' },
     {
-      kind: 'escolha', id: 'quem', pergunta: 'Quem analisa?', modo: 'todos',
+      kind: 'escolha',
+      id: 'quem',
+      pergunta: 'Quem analisa?',
+      modo: 'todos',
       caminhos: [
-        { id: 'c_valor', condition: 'valor > 100000', itens: [{ kind: 'atividade', id: 'diretoria', tipo: 'userTask' }], fim: { tipo: 'segue' } },
-        { id: 'c_mo', condition: 'maoDeObra == true', itens: [{ kind: 'atividade', id: 'juridico', tipo: 'userTask' }], fim: { tipo: 'segue' } },
+        {
+          id: 'c_valor',
+          condition: 'valor > 100000',
+          itens: [{ kind: 'atividade', id: 'diretoria', tipo: 'userTask' }],
+          fim: { tipo: 'segue' },
+        },
+        {
+          id: 'c_mo',
+          condition: 'maoDeObra == true',
+          itens: [{ kind: 'atividade', id: 'juridico', tipo: 'userTask' }],
+          fim: { tipo: 'segue' },
+        },
       ],
       casoContrario: { id: 'c_senao', itens: senao, fim: { tipo: 'segue' } },
       ...extra,
@@ -42,7 +72,7 @@ describe('escolha "todos os que servirem"', () => {
     let s = ateAEscolha(g, { valor: 150000, maoDeObra: true })
     expect(ondeEsta(s)).toEqual(['diretoria', 'juridico'])
     s = concluir(g, s, 'juridico')
-    expect(ondeEsta(s)).toEqual(['diretoria'])           // ainda espera a diretoria
+    expect(ondeEsta(s)).toEqual(['diretoria']) // ainda espera a diretoria
     s = concluir(g, s, 'diretoria')
     expect(ondeEsta(s)).toEqual(['assinar'])
   })
@@ -56,7 +86,7 @@ describe('escolha "todos os que servirem"', () => {
 
   it('nenhum filtro (sem Senão) → o processo PARA com erro próprio, que diz qual escolha', () => {
     expect(() => ateAEscolha(g, { valor: 50000, maoDeObra: false })).toThrow(WfSemCaminho)
-    expect(() => ateAEscolha(g, { valor: 50000, maoDeObra: false })).toThrow("“Quem analisa?”")
+    expect(() => ateAEscolha(g, { valor: 50000, maoDeObra: false })).toThrow('“Quem analisa?”')
   })
 
   it('nenhum filtro com Senão → vai pelo Senão', () => {
@@ -83,7 +113,7 @@ describe('escolha "todos os que servirem"', () => {
     expect(r.effects.filter((e) => e.kind === 'cancelTask')).toHaveLength(2)
     s = r.state
     expect(ondeEsta(s)).toEqual(['preencher'])
-    s = concluir(g, s, 'preencher', { valor: 1, maoDeObra: true })   // agora só o jurídico serve
+    s = concluir(g, s, 'preencher', { valor: 1, maoDeObra: true }) // agora só o jurídico serve
     s = concluir(g, s, 'juridico')
     expect(ondeEsta(s)).toEqual(['assinar'])
   })
@@ -108,7 +138,9 @@ describe('validação e leitura', () => {
   })
   it('lerFluxoBlocos aceita o modo e recusa modo desconhecido', () => {
     expect(lerFluxoBlocos(JSON.parse(JSON.stringify(fluxo())))).not.toBeNull()
-    expect(lerFluxoBlocos(JSON.parse(JSON.stringify(fluxo([], { modo: 'alguns' } as never))))).toBeNull()
+    expect(
+      lerFluxoBlocos(JSON.parse(JSON.stringify(fluxo([], { modo: 'alguns' } as never)))),
+    ).toBeNull()
   })
 })
 
@@ -117,7 +149,12 @@ describe('validação e leitura', () => {
 describe('escolha "todos" com caminho vazio de filtro próprio', () => {
   const f = fluxo()
   const escolha = f.itens[1] as Extract<FluxoBlocos['itens'][number], { kind: 'escolha' }>
-  escolha.caminhos.push({ id: 'c_nenhum', condition: 'valor <= 100000 && maoDeObra != true', itens: [], fim: { tipo: 'segue' } })
+  escolha.caminhos.push({
+    id: 'c_nenhum',
+    condition: 'valor <= 100000 && maoDeObra != true',
+    itens: [],
+    fim: { tipo: 'segue' },
+  })
   const g = grafo(f)
 
   it('o desenho é aceito', () => {

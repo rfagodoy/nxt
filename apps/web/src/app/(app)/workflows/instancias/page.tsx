@@ -3,7 +3,14 @@
 import { useEffect, useState, useCallback } from 'react'
 import Link from 'next/link'
 import {
-  AlertTriangle, Loader2, RefreshCw, RotateCw, XCircle, CheckCircle2, ArrowLeft, ChevronRight,
+  AlertTriangle,
+  Loader2,
+  RefreshCw,
+  RotateCw,
+  XCircle,
+  CheckCircle2,
+  ArrowLeft,
+  ChevronRight,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { DENS_CEL, DENS_CAB, DENS_TABELA } from '@/lib/densidade'
@@ -25,7 +32,13 @@ interface ErrInstance {
 }
 
 const fmt = (iso: string) =>
-  new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+  new Date(iso).toLocaleString('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
 
 export default function InstanciasErroPage() {
   const [rows, setRows] = useState<ErrInstance[] | null>(null)
@@ -37,7 +50,9 @@ export default function InstanciasErroPage() {
     setRows(data ?? [])
   }, [])
 
-  useEffect(() => { load() }, [load])
+  useEffect(() => {
+    load()
+  }, [load])
 
   const retry = async (inst: ErrInstance) => {
     setBusy(inst.id)
@@ -69,12 +84,19 @@ export default function InstanciasErroPage() {
       <div className="flex items-center justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <Link href="/workflows" className="text-muted-foreground hover:text-foreground transition-colors" title="Voltar aos processos">
+            <Link
+              href="/workflows"
+              className="text-muted-foreground hover:text-foreground transition-colors"
+              title="Voltar aos processos"
+            >
               <ArrowLeft className="h-4 w-4" />
             </Link>
             <h1 className="text-base font-semibold tracking-tight">Instâncias com erro</h1>
           </div>
-          <p className="text-[11px] text-muted-foreground ml-6">Processos interrompidos numa etapa automática — reprocesse após corrigir a causa, ou cancele</p>
+          <p className="text-[11px] text-muted-foreground ml-6">
+            Processos interrompidos numa etapa automática — reprocesse após corrigir a causa, ou
+            cancele
+          </p>
         </div>
         <Button variant="outline" size="sm" onClick={load} title="Recarregar">
           <RefreshCw className="h-3.5 w-3.5" />
@@ -82,14 +104,24 @@ export default function InstanciasErroPage() {
       </div>
 
       {notice && (
-        <div className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-[12px] ${
-          notice.kind === 'ok'
-            ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200'
-            : 'border-red-300 bg-red-50 text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200'
-        }`}>
-          {notice.kind === 'ok' ? <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" /> : <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />}
+        <div
+          className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-[12px] ${
+            notice.kind === 'ok'
+              ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200'
+              : 'border-red-300 bg-red-50 text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200'
+          }`}
+        >
+          {notice.kind === 'ok' ? (
+            <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
+          ) : (
+            <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+          )}
           <span className="flex-1">{notice.text}</span>
-          <button onClick={() => setNotice(null)} className="shrink-0 hover:opacity-70" title="Dispensar">
+          <button
+            onClick={() => setNotice(null)}
+            className="shrink-0 hover:opacity-70"
+            title="Dispensar"
+          >
             <XCircle className="h-3.5 w-3.5" />
           </button>
         </div>
@@ -101,7 +133,12 @@ export default function InstanciasErroPage() {
             <Loader2 className="h-4 w-4 animate-spin mr-2" /> Carregando…
           </div>
         ) : rows.length === 0 ? (
-          <EmptyState icon={CheckCircle2} tone="success" title="Nenhuma instância com erro 🎉" description="Todos os processos em andamento estão saudáveis" />
+          <EmptyState
+            icon={CheckCircle2}
+            tone="success"
+            title="Nenhuma instância com erro 🎉"
+            description="Todos os processos em andamento estão saudáveis"
+          />
         ) : (
           <table className={cn('w-full', DENS_TABELA)}>
             <thead>
@@ -117,10 +154,16 @@ export default function InstanciasErroPage() {
               {rows.map((inst) => (
                 <tr key={inst.id} className="border-b last:border-0 align-top hover:bg-muted/30">
                   <td className={DENS_CEL}>
-                    <p className="font-medium">{inst.processName} <span className="text-[11px] text-muted-foreground font-normal">v{inst.version}</span></p>
+                    <p className="font-medium">
+                      {inst.processName}{' '}
+                      <span className="text-[11px] text-muted-foreground font-normal">
+                        v{inst.version}
+                      </span>
+                    </p>
                     {inst.stepName && (
                       <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground mt-0.5">
-                        <ChevronRight className="h-3 w-3" />{inst.stepName}
+                        <ChevronRight className="h-3 w-3" />
+                        {inst.stepName}
                       </span>
                     )}
                   </td>
@@ -130,18 +173,39 @@ export default function InstanciasErroPage() {
                       <span className="max-w-md">{inst.error || 'Erro não especificado'}</span>
                     </span>
                   </td>
-                  <td className={cn(DENS_CEL, 'text-muted-foreground text-[12px]')}>{inst.startedBy || '—'}</td>
-                  <td className={cn(DENS_CEL, 'text-muted-foreground text-[12px] whitespace-nowrap')}>{fmt(inst.updatedAt)}</td>
+                  <td className={cn(DENS_CEL, 'text-muted-foreground text-[12px]')}>
+                    {inst.startedBy || '—'}
+                  </td>
+                  <td
+                    className={cn(DENS_CEL, 'text-muted-foreground text-[12px] whitespace-nowrap')}
+                  >
+                    {fmt(inst.updatedAt)}
+                  </td>
                   <td className={DENS_CEL}>
                     <div className="flex items-center justify-end gap-1.5">
-                      <Button size="sm" disabled={busy === inst.id} onClick={() => retry(inst)} title="Reexecutar a etapa automática que falhou">
-                        {busy === inst.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCw className="h-3.5 w-3.5" />}
+                      <Button
+                        size="sm"
+                        disabled={busy === inst.id}
+                        onClick={() => retry(inst)}
+                        title="Reexecutar a etapa automática que falhou"
+                      >
+                        {busy === inst.id ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <RotateCw className="h-3.5 w-3.5" />
+                        )}
                         Reprocessar
                       </Button>
                       <CancelInstanceButton
                         instanceId={inst.id}
                         processName={inst.processName}
-                        onCancelled={() => { setNotice({ kind: 'ok', text: `Instância de "${inst.processName}" cancelada.` }); void load() }}
+                        onCancelled={() => {
+                          setNotice({
+                            kind: 'ok',
+                            text: `Instância de "${inst.processName}" cancelada.`,
+                          })
+                          void load()
+                        }}
                       />
                     </div>
                   </td>
@@ -152,7 +216,9 @@ export default function InstanciasErroPage() {
         )}
         {rows && rows.length > 0 && (
           <div className="flex items-center gap-3 border-t px-3 py-1.5 bg-muted/20 text-[11px] text-muted-foreground">
-            <span className="font-semibold text-foreground tabular-nums">{rows.length} {rows.length === 1 ? 'instância' : 'instâncias'} com erro</span>
+            <span className="font-semibold text-foreground tabular-nums">
+              {rows.length} {rows.length === 1 ? 'instância' : 'instâncias'} com erro
+            </span>
           </div>
         )}
       </div>

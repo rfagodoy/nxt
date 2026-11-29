@@ -33,11 +33,19 @@ export function canEncrypt(): boolean {
 /** Cifra um texto. Devolve `v1:<iv>:<tag>:<dados>` em base64. */
 export function encryptSecret(plain: string): string {
   const secret = encryptionSecret()
-  if (!secret) throw new Error('Sem chave de criptografia: defina MAIL_ENCRYPTION_KEY (ou AUTH_JWT_SECRET) no servidor.')
+  if (!secret)
+    throw new Error(
+      'Sem chave de criptografia: defina MAIL_ENCRYPTION_KEY (ou AUTH_JWT_SECRET) no servidor.',
+    )
   const iv = randomBytes(12)
   const cipher = createCipheriv('aes-256-gcm', keyFrom(secret), iv)
   const enc = Buffer.concat([cipher.update(plain, 'utf8'), cipher.final()])
-  return [PREFIX, iv.toString('base64'), cipher.getAuthTag().toString('base64'), enc.toString('base64')].join(':')
+  return [
+    PREFIX,
+    iv.toString('base64'),
+    cipher.getAuthTag().toString('base64'),
+    enc.toString('base64'),
+  ].join(':')
 }
 
 /** Decifra. Devolve null quando o valor não é decifrável (chave trocada, dado
@@ -53,7 +61,9 @@ export function decryptSecret(payload: string | null | undefined): string | null
     const [, iv, tag, data] = parts
     const decipher = createDecipheriv('aes-256-gcm', keyFrom(secret), Buffer.from(iv, 'base64'))
     decipher.setAuthTag(Buffer.from(tag, 'base64'))
-    return Buffer.concat([decipher.update(Buffer.from(data, 'base64')), decipher.final()]).toString('utf8')
+    return Buffer.concat([decipher.update(Buffer.from(data, 'base64')), decipher.final()]).toString(
+      'utf8',
+    )
   } catch {
     return null
   }

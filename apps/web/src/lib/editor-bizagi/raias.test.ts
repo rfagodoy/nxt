@@ -5,16 +5,22 @@ import { aplicarExecutorDasRaias, avisoDeRaia, herdaDaRaia, raiaDaForma } from '
 const EXEC_A = { papelId: 'papel-a', entityType: 'ORG', mode: 'FIXA' } as const
 const EXEC_B = { papelId: 'papel-b', entityType: 'ORG', mode: 'FIXA' } as const
 
-const desenho = (posY: number, raias: DesenhoV2['raias'] = [
-  { id: 'r1', nome: 'Jurídico', altura: 200, executor: { ...EXEC_A } },
-  { id: 'r2', nome: 'Comercial', altura: 200, executor: { ...EXEC_B } },
-]): DesenhoV2 => ({
-  versao: 2, formas: [], setas: [], raias,
+const desenho = (
+  posY: number,
+  raias: DesenhoV2['raias'] = [
+    { id: 'r1', nome: 'Jurídico', altura: 200, executor: { ...EXEC_A } },
+    { id: 'r2', nome: 'Comercial', altura: 200, executor: { ...EXEC_B } },
+  ],
+): DesenhoV2 => ({
+  versao: 2,
+  formas: [],
+  setas: [],
+  raias,
   posicoes: { t1: { x: 0, y: posY } },
 })
 const alturaDe = () => 80
 const passo = (p: Partial<StepFormSchema> = {}): StepFormSchema =>
-  ({ stepId: 't1', stepName: 'Tarefa', fields: [], stepType: 'userTask', ...p } as StepFormSchema)
+  ({ stepId: 't1', stepName: 'Tarefa', fields: [], stepType: 'userTask', ...p }) as StepFormSchema
 
 describe('herdaDaRaia', () => {
   it('herda quando não tem executor', () => {
@@ -52,7 +58,11 @@ describe('aplicarExecutorDasRaias', () => {
     expect(r.executor).toEqual(EXEC_B)
   })
   it('mover a forma para outra raia troca o executor', () => {
-    const [r] = aplicarExecutorDasRaias([passo({ executor: { ...EXEC_A } , executorDaRaia: true })], desenho(250), alturaDe)
+    const [r] = aplicarExecutorDasRaias(
+      [passo({ executor: { ...EXEC_A }, executorDaRaia: true })],
+      desenho(250),
+      alturaDe,
+    )
     expect(r.executor).toEqual(EXEC_B)
   })
   it('escolhida à mão não muda, e volta o mesmo objeto', () => {
@@ -71,31 +81,68 @@ describe('aplicarExecutorDasRaias', () => {
 })
 
 describe('avisoDeRaia', () => {
-  const raia = { nome: 'Solicitante', executor: { papelId: 'p1', entityType: 'ORG', mode: 'FIXA' } as const }
+  const raia = {
+    nome: 'Solicitante',
+    executor: { papelId: 'p1', entityType: 'ORG', mode: 'FIXA' } as const,
+  }
   const outro = { papelId: 'p2', entityType: 'ORG', mode: 'FIXA' } as const
   const nomes = { daRaia: 'Gestor', responsavel: 'Analista' }
-  const FRASE = 'Está na raia “Solicitante”, cujo executor padrão é Gestor, mas quem executa é Analista.'
+  const FRASE =
+    'Está na raia “Solicitante”, cujo executor padrão é Gestor, mas quem executa é Analista.'
 
   it('raia sem executor padrão não avisa', () => {
-    expect(avisoDeRaia({ nome: 'Solicitante' }, passo({ executorDaRaia: false, executor: { ...outro } }), nomes)).toBeNull()
-    expect(avisoDeRaia({ nome: 'Solicitante' }, passo({ executorDaRaia: false, executor: { papelId: '@iniciador', entityType: 'ORG', mode: 'FIXA' } }), nomes)).toBeNull()
+    expect(
+      avisoDeRaia(
+        { nome: 'Solicitante' },
+        passo({ executorDaRaia: false, executor: { ...outro } }),
+        nomes,
+      ),
+    ).toBeNull()
+    expect(
+      avisoDeRaia(
+        { nome: 'Solicitante' },
+        passo({
+          executorDaRaia: false,
+          executor: { papelId: '@iniciador', entityType: 'ORG', mode: 'FIXA' },
+        }),
+        nomes,
+      ),
+    ).toBeNull()
   })
   it('tarefa que herda não avisa', () => {
-    expect(avisoDeRaia(raia, passo({ executorDaRaia: true, executor: { ...outro } }), nomes)).toBeNull()
+    expect(
+      avisoDeRaia(raia, passo({ executorDaRaia: true, executor: { ...outro } }), nomes),
+    ).toBeNull()
   })
   it('mesmo executor não avisa', () => {
-    expect(avisoDeRaia(raia, passo({ executorDaRaia: false, executor: { ...raia.executor } }), nomes)).toBeNull()
+    expect(
+      avisoDeRaia(raia, passo({ executorDaRaia: false, executor: { ...raia.executor } }), nomes),
+    ).toBeNull()
   })
   it('tarefa automática não avisa', () => {
-    expect(avisoDeRaia(raia, passo({ stepType: 'serviceTask', executorDaRaia: false, executor: { ...outro } }), nomes)).toBeNull()
+    expect(
+      avisoDeRaia(
+        raia,
+        passo({ stepType: 'serviceTask', executorDaRaia: false, executor: { ...outro } }),
+        nomes,
+      ),
+    ).toBeNull()
   })
   it('sem etapa não avisa', () => {
     expect(avisoDeRaia(raia, undefined, nomes)).toBeNull()
   })
   it('outro papel avisa com a frase', () => {
-    expect(avisoDeRaia(raia, passo({ executorDaRaia: false, executor: { ...outro } }), nomes)).toBe(FRASE)
+    expect(avisoDeRaia(raia, passo({ executorDaRaia: false, executor: { ...outro } }), nomes)).toBe(
+      FRASE,
+    )
   })
   it('mesmo papel em outra entidade avisa', () => {
-    expect(avisoDeRaia(raia, passo({ executorDaRaia: false, executor: { ...raia.executor, entityId: 'e2' } }), nomes)).toBe(FRASE)
+    expect(
+      avisoDeRaia(
+        raia,
+        passo({ executorDaRaia: false, executor: { ...raia.executor, entityId: 'e2' } }),
+        nomes,
+      ),
+    ).toBe(FRASE)
   })
 })

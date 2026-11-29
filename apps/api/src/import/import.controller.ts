@@ -36,7 +36,12 @@ export class ImportController {
   @UseGuards(RolesGuard)
   @ApiOperation({ summary: 'Confere a planilha e diz o que aconteceria, sem gravar — admin' })
   conferir(@Param('tipo') tipo: string, @Body() body: CorpoImport, @CurrentOrg() org: string) {
-    return this.svc.avaliar(this.tipoValido(tipo), this.linhasValidas(body), org, body.modo ?? 'CRIAR')
+    return this.svc.avaliar(
+      this.tipoValido(tipo),
+      this.linhasValidas(body),
+      org,
+      body.modo ?? 'CRIAR',
+    )
   }
 
   /** Grava. Só depois de conferir — a tela obriga, e aqui a conferência roda de novo:
@@ -51,7 +56,14 @@ export class ImportController {
     @CurrentOrg() org: string,
     @CurrentUser() user: CurrentUserData,
   ) {
-    return this.svc.aplicar(this.tipoValido(tipo), this.linhasValidas(body), org, body.modo ?? 'CRIAR', this.autor(user), this.arquivoValido(body))
+    return this.svc.aplicar(
+      this.tipoValido(tipo),
+      this.linhasValidas(body),
+      org,
+      body.modo ?? 'CRIAR',
+      this.autor(user),
+      this.arquivoValido(body),
+    )
   }
 
   /** Importações feitas, para conferir e desfazer. */
@@ -67,8 +79,15 @@ export class ImportController {
   @Post('lotes/:id/desfazer')
   @Roles('admin')
   @UseGuards(RolesGuard)
-  @ApiOperation({ summary: 'Desfaz uma importação (arquiva o que criou, devolve o antes do que atualizou) — admin' })
-  desfazer(@Param('id') id: string, @CurrentOrg() org: string, @CurrentUser() user: CurrentUserData) {
+  @ApiOperation({
+    summary:
+      'Desfaz uma importação (arquiva o que criou, devolve o antes do que atualizou) — admin',
+  })
+  desfazer(
+    @Param('id') id: string,
+    @CurrentOrg() org: string,
+    @CurrentUser() user: CurrentUserData,
+  ) {
     return this.svc.desfazer(id, org, this.autor(user))
   }
 
@@ -78,9 +97,12 @@ export class ImportController {
 
   private arquivoValido(body: CorpoImport): { nome: string; sha256: string } {
     const nome = typeof body?.arquivo?.nome === 'string' ? body.arquivo.nome.trim() : ''
-    const sha256 = typeof body?.arquivo?.sha256 === 'string' ? body.arquivo.sha256.toLowerCase() : ''
+    const sha256 =
+      typeof body?.arquivo?.sha256 === 'string' ? body.arquivo.sha256.toLowerCase() : ''
     if (!nome || !ehSha256(sha256))
-      throw new BadRequestException('Envie o nome e o resumo (SHA-256) do arquivo importado. Recarregue a tela e importe de novo.')
+      throw new BadRequestException(
+        'Envie o nome e o resumo (SHA-256) do arquivo importado. Recarregue a tela e importe de novo.',
+      )
     return { nome, sha256 }
   }
 
@@ -94,7 +116,7 @@ export class ImportController {
     if (body.linhas.length > MAX_LINHAS) {
       throw new BadRequestException(
         `A planilha tem ${body.linhas.length} linhas e o limite por importação é ${MAX_LINHAS}. ` +
-        'Divida em partes — assim um erro de mapeamento aparece cedo, e não depois de milhares de linhas.',
+          'Divida em partes — assim um erro de mapeamento aparece cedo, e não depois de milhares de linhas.',
       )
     }
     return body.linhas

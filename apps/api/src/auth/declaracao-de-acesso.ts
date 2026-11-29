@@ -4,9 +4,7 @@ import { ROLES_KEY } from './roles.decorator'
 import { AUTENTICADO_KEY, SENHA_PROVISORIA_KEY } from './acesso.decorators'
 
 export type DeclaracaoDeAcesso =
-  | { tipo: 'publica' }
-  | { tipo: 'autenticado' }
-  | { tipo: 'papeis'; papeis: string[] }
+  { tipo: 'publica' } | { tipo: 'autenticado' } | { tipo: 'papeis'; papeis: string[] }
 
 /* eslint-disable-next-line @typescript-eslint/no-unsafe-function-type */
 type Alvo = Function
@@ -15,7 +13,8 @@ function doAlvo(alvo: Alvo | undefined): DeclaracaoDeAcesso | null {
   if (!alvo) return null
   if (Reflect.getMetadata(IS_PUBLIC_KEY, alvo) === true) return { tipo: 'publica' }
   const papeis = Reflect.getMetadata(ROLES_KEY, alvo) as unknown
-  if (Array.isArray(papeis) && papeis.length > 0) return { tipo: 'papeis', papeis: papeis as string[] }
+  if (Array.isArray(papeis) && papeis.length > 0)
+    return { tipo: 'papeis', papeis: papeis as string[] }
   if (Reflect.getMetadata(AUTENTICADO_KEY, alvo) === true) return { tipo: 'autenticado' }
   return null
 }

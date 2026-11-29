@@ -15,7 +15,8 @@
  */
 
 /** A identidade do CAMPO. Linha sem chave é anterior ao backfill: vale o próprio id. */
-export const chaveDoCampo = (f: { id: string; fieldKey?: string | null }): string => f.fieldKey ?? f.id
+export const chaveDoCampo = (f: { id: string; fieldKey?: string | null }): string =>
+  f.fieldKey ?? f.id
 
 export interface LinhaCatalogo {
   id: string
@@ -37,8 +38,11 @@ export function catalogoCanonico<T extends LinhaCatalogo>(linhas: readonly T[]):
     if (f.source !== 'CUSTOM') continue
     const k = chaveDoCampo(f)
     const atual = out.get(k)
-    if (!atual) { out.set(k, f); continue }
-    if (chaveDoCampo(atual) === atual.id) continue       // a canônica de verdade já está
+    if (!atual) {
+      out.set(k, f)
+      continue
+    }
+    if (chaveDoCampo(atual) === atual.id) continue // a canônica de verdade já está
     if (f.id === k || f.updatedAt > atual.updatedAt) out.set(k, f)
   }
   return out
@@ -56,5 +60,8 @@ export function catalogoCanonico<T extends LinhaCatalogo>(linhas: readonly T[]):
  * todas as telas do tipo); personalizada, pelo próprio id, que o construtor gera por tela.
  * Ver o porquê em saveChildren: o id que chega é determinístico e não serve de identidade.
  */
-export const chaveDaSecao = (s: { id: string; sectionKey?: string | null; nativeKey?: string | null }): string =>
-  s.nativeKey ?? s.sectionKey ?? s.id
+export const chaveDaSecao = (s: {
+  id: string
+  sectionKey?: string | null
+  nativeKey?: string | null
+}): string => s.nativeKey ?? s.sectionKey ?? s.id

@@ -45,7 +45,9 @@ export class HealthController {
   @Roles('admin')
   @UseGuards(RolesGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Estado da instalação: banco, migrações, e-mail, disco, memória, agendador — admin' })
+  @ApiOperation({
+    summary: 'Estado da instalação: banco, migrações, e-mail, disco, memória, agendador — admin',
+  })
   diagnosticar(@CurrentOrg() org: string) {
     return this.diagnostico.completo(org)
   }

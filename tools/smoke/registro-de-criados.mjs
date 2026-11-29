@@ -36,7 +36,10 @@ export function novoRegistro(nome, { pasta = PASTA_PADRAO } = {}) {
     salvar() {
       mkdirSync(pasta, { recursive: true })
       const dados = Object.fromEntries([...porModelo].map(([m, s]) => [m, [...s]]))
-      writeFileSync(arquivo, JSON.stringify({ nome, gravadoEm: new Date().toISOString(), ids: dados }, null, 2))
+      writeFileSync(
+        arquivo,
+        JSON.stringify({ nome, gravadoEm: new Date().toISOString(), ids: dados }, null, 2),
+      )
     },
     apagarArquivo: () => rmSync(arquivo, { force: true }),
   }
@@ -56,7 +59,8 @@ export function carregarRegistro(nome, opcoes = {}) {
  *  esbarrar numa chave estrangeira no meio da limpeza. */
 export async function apagarCriados(prisma, registro, ordem) {
   const fora = registro.modelos().filter((m) => !ordem.includes(m))
-  if (fora.length) throw new Error(`registro tem ${fora.join(', ')}, que não está na ordem de limpeza`)
+  if (fora.length)
+    throw new Error(`registro tem ${fora.join(', ')}, que não está na ordem de limpeza`)
   const apagados = {}
   for (const modelo of ordem) {
     const ids = registro.ids(modelo)

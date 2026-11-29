@@ -5,8 +5,9 @@ import type { StepFormSchema } from '@nxt/types'
 import type { LockContext } from './locks'
 
 /** Variável do processo que carrega o id da entidade criada pela etapa. */
-export const screenIdVar = (step: Pick<StepFormSchema, 'screenSubject'>): 'contratoId' | 'partnerId' =>
-  step.screenSubject === 'CONTRATO' ? 'contratoId' : 'partnerId'
+export const screenIdVar = (
+  step: Pick<StepFormSchema, 'screenSubject'>,
+): 'contratoId' | 'partnerId' => (step.screenSubject === 'CONTRATO' ? 'contratoId' : 'partnerId')
 
 /** Variável de onde LER a entidade-alvo ao abrir a etapa: SEMPRE a do registro do PROCESSO
  *  (`contratoId`/`partnerId`). EDIT e VIEW trabalham sobre o registro que uma etapa
@@ -14,26 +15,38 @@ export const screenIdVar = (step: Pick<StepFormSchema, 'screenSubject'>): 'contr
  *  (pedido do PO, 13/09/2026). `entityVar` gravado em desenhos antigos é ignorado.
  *  CREATE relê a mesma variável: se já tem valor, este processo já criou a entidade numa
  *  passagem anterior (devolução) e a etapa EDITA aquela, em vez de criar uma segunda. */
-export const screenTargetVar = (step: Pick<StepFormSchema, 'screenSubject'>): string => screenIdVar(step)
+export const screenTargetVar = (step: Pick<StepFormSchema, 'screenSubject'>): string =>
+  screenIdVar(step)
 
 /** Id da entidade-alvo lido das variáveis do processo (null quando ainda não existe). */
-export function screenEntityFromVars(step: StepFormSchema, variables: Record<string, unknown>): string | null {
+export function screenEntityFromVars(
+  step: StepFormSchema,
+  variables: Record<string, unknown>,
+): string | null {
   const varName = screenTargetVar(step)
   const v = varName ? variables[varName] : undefined
   return v == null || v === '' ? null : String(v)
 }
 
 /** Uma aba da atividade dirigida por tela. Todas mostram o MESMO registro. */
-export interface AbaDaAtividade { screenRef: string; editavel: boolean; principal: boolean }
+export interface AbaDaAtividade {
+  screenRef: string
+  editavel: boolean
+  principal: boolean
+}
 
 /** Abas da atividade: a tela principal primeiro, depois as adicionais na ordem do desenho.
  *  Na CONSULTA (entityMode VIEW) nenhuma aba edita, qualquer que seja o modo marcado nela:
  *  a atividade inteira é de leitura. Tela repetida entra uma vez só. */
-export function abasDaAtividade(step: Pick<StepFormSchema, 'screenRef' | 'entityMode' | 'extraScreens'>): AbaDaAtividade[] {
+export function abasDaAtividade(
+  step: Pick<StepFormSchema, 'screenRef' | 'entityMode' | 'extraScreens'>,
+): AbaDaAtividade[] {
   if (!step.screenRef) return []
   const leitura = step.entityMode === 'VIEW'
   const vistas = new Set<string>([step.screenRef])
-  const abas: AbaDaAtividade[] = [{ screenRef: step.screenRef, editavel: !leitura, principal: true }]
+  const abas: AbaDaAtividade[] = [
+    { screenRef: step.screenRef, editavel: !leitura, principal: true },
+  ]
   for (const e of step.extraScreens ?? []) {
     if (!e.screenRef || vistas.has(e.screenRef)) continue
     vistas.add(e.screenRef)
@@ -54,13 +67,19 @@ export interface TelaDaTarefa extends AbaDaAtividade {
  * Sem configuração, é a ordem de antes e todas abertas — workflows antigos não mudam.
  */
 export function telasDaTarefa(
-  step: Pick<StepFormSchema, 'screenRef' | 'entityMode' | 'extraScreens' | 'posicaoDaPrincipal' | 'principalFechada'>,
+  step: Pick<
+    StepFormSchema,
+    'screenRef' | 'entityMode' | 'extraScreens' | 'posicaoDaPrincipal' | 'principalFechada'
+  >,
 ): TelaDaTarefa[] {
   const abas = abasDaAtividade(step)
   if (!abas.length) return []
-  const fechadas = new Set((step.extraScreens ?? []).filter(e => e.fechada).map(e => e.screenRef))
-  const [principal, ...extras] = abas.map(a => ({
-    ...a, aberta: a.principal ? !step.principalFechada : !fechadas.has(a.screenRef),
+  const fechadas = new Set(
+    (step.extraScreens ?? []).filter((e) => e.fechada).map((e) => e.screenRef),
+  )
+  const [principal, ...extras] = abas.map((a) => ({
+    ...a,
+    aberta: a.principal ? !step.principalFechada : !fechadas.has(a.screenRef),
   }))
   const pos = Math.max(0, Math.min(extras.length, Math.trunc(step.posicaoDaPrincipal ?? 0)))
   return [...extras.slice(0, pos), principal, ...extras.slice(pos)]
@@ -76,10 +95,11 @@ export function travasDaEtapa(
   step: Pick<StepFormSchema, 'screenRef' | 'entityMode' | 'extraScreens' | 'lockedFields'>,
   telaId: string,
 ): LockContext | null {
-  const aba = abasDaAtividade(step).find(a => a.screenRef === telaId)
+  const aba = abasDaAtividade(step).find((a) => a.screenRef === telaId)
   if (!aba) return null
   const lock: LockContext = {}
   if (!aba.editavel) lock.screenReadOnly = true
-  if (step.entityMode === 'EDIT' && step.lockedFields?.length) lock.stepLocked = new Set(step.lockedFields)
+  if (step.entityMode === 'EDIT' && step.lockedFields?.length)
+    lock.stepLocked = new Set(step.lockedFields)
   return lock
 }

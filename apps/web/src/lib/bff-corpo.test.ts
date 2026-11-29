@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { excedeTeto, lerCorpoComTeto, semSessao, tetoDoCorpo, TETO_COMUM, TETO_IMPORTACAO, TETO_UPLOAD } from './bff-corpo'
+import {
+  excedeTeto,
+  lerCorpoComTeto,
+  semSessao,
+  tetoDoCorpo,
+  TETO_COMUM,
+  TETO_IMPORTACAO,
+  TETO_UPLOAD,
+} from './bff-corpo'
 
 describe('tetoDoCorpo (S-35)', () => {
   it.each([
@@ -20,8 +28,13 @@ describe('tetoDoCorpo (S-35)', () => {
 
 describe('excedeTeto', () => {
   it.each([
-    [null, false], ['', false], ['100', false], [String(TETO_COMUM), false],
-    [String(TETO_COMUM + 1), true], ['abc', false], ['-1', false],
+    [null, false],
+    ['', false],
+    ['100', false],
+    [String(TETO_COMUM), false],
+    [String(TETO_COMUM + 1), true],
+    ['abc', false],
+    ['-1', false],
   ])('content-length %s → %s', (cl, excede) => {
     expect(excedeTeto(cl as string | null, TETO_COMUM)).toBe(excede)
   })
@@ -39,7 +52,8 @@ describe('semSessao', () => {
 })
 
 describe('lerCorpoComTeto', () => {
-  const req = (corpo: Uint8Array | string) => new Request('http://x/bff/api', { method: 'POST', body: corpo as BodyInit })
+  const req = (corpo: Uint8Array | string) =>
+    new Request('http://x/bff/api', { method: 'POST', body: corpo as BodyInit })
   it('lê o corpo dentro do teto', async () => {
     const r = await lerCorpoComTeto(req('{"a":1}'), 100)
     expect(r).not.toBe('grande')

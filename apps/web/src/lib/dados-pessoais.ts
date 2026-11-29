@@ -15,7 +15,10 @@ export function estaOculto(v: unknown): boolean {
 export type SituacaoDaPermissao = 'sempre' | 'sim' | 'nao'
 
 /** O admin vê sempre (decisão do PO); o usuário comum só com a marca. */
-export function situacaoDaPermissao(u: { role: string; podeVerDadosPessoais?: boolean }): SituacaoDaPermissao {
+export function situacaoDaPermissao(u: {
+  role: string
+  podeVerDadosPessoais?: boolean
+}): SituacaoDaPermissao {
   if (u.role === 'admin') return 'sempre'
   return u.podeVerDadosPessoais ? 'sim' : 'nao'
 }

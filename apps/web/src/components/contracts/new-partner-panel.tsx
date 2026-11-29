@@ -13,12 +13,17 @@ import type { EntityRef } from '@/components/contracts/entity-search-modal'
    nem associado, e o contrato em preenchimento ficava para trás.
    Agora o formulário roda embutido aqui — grava pela API como qualquer parceiro — e
    devolve a entidade REAL para o contrato associar à parte. */
-export function NewPartnerPanel({ onCreated, onClose }: {
+export function NewPartnerPanel({
+  onCreated,
+  onClose,
+}: {
   onCreated: (entity: EntityRef) => void
   onClose: () => void
 }) {
   const [mounted, setMounted] = useState(false)
-  useEffect(() => { setMounted(true) }, [])
+  useEffect(() => {
+    setMounted(true)
+  }, [])
   if (!mounted) return null
 
   return createPortal(
@@ -28,9 +33,18 @@ export function NewPartnerPanel({ onCreated, onClose }: {
         <div className="px-4 py-3 border-b bg-muted/30 flex items-center justify-between shrink-0">
           <div>
             <h2 className="text-sm font-semibold">Cadastrar novo parceiro</h2>
-            <p className="text-[11px] text-muted-foreground">Ao salvar, o parceiro entra nas Partes envolvidas deste contrato</p>
+            <p className="text-[11px] text-muted-foreground">
+              Ao salvar, o parceiro entra nas Partes envolvidas deste contrato
+            </p>
           </div>
-          <button aria-label="Fechar" type="button" onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors"><X className="h-4 w-4" /></button>
+          <button
+            aria-label="Fechar"
+            type="button"
+            onClick={onClose}
+            className="text-muted-foreground hover:text-foreground transition-colors"
+          >
+            <X className="h-4 w-4" />
+          </button>
         </div>
         <div className="flex-1 overflow-y-auto p-4">
           <PartnerNewForm
@@ -38,8 +52,16 @@ export function NewPartnerPanel({ onCreated, onClose }: {
             onCancel={onClose}
             onSaved={(r) => {
               // sem id não há o que associar (o form já mostrou o erro)
-              if (!r?.id) { onClose(); return }
-              onCreated({ ref_tipo: 'PARCEIRO', ref_id: r.id, nome: r.razaoSocial, documento: r.documento ?? '' })
+              if (!r?.id) {
+                onClose()
+                return
+              }
+              onCreated({
+                ref_tipo: 'PARCEIRO',
+                ref_id: r.id,
+                nome: r.razaoSocial,
+                documento: r.documento ?? '',
+              })
             }}
           />
         </div>

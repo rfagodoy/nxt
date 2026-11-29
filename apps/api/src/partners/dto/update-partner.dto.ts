@@ -97,7 +97,10 @@ export class UpdatePartnerDto {
   @IsArray()
   socios?: object[]
 
-  @ApiPropertyOptional({ description: 'Campos personalizados da tela (chave do campo → valor). Gravados JUNTO com o registro e conferidos com as mesmas travas e obrigatórios.' })
+  @ApiPropertyOptional({
+    description:
+      'Campos personalizados da tela (chave do campo → valor). Gravados JUNTO com o registro e conferidos com as mesmas travas e obrigatórios.',
+  })
   @IsOptional()
   @IsObject()
   valoresPersonalizados?: Record<string, string>

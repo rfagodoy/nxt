@@ -26,56 +26,118 @@ const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um :
 /** Escolha (no bloco ou solta). `seNenhum`: para onde vai quando nenhum caminho serve (o
  *  caso contrário); ausente, o processo para e avisa. `semCondicao`: caminhos sem filtro. */
 export function resumoDaEscolha(e: {
-  anteriores: ReadonlyArray<string>; pergunta?: string; modo: 'primeiro' | 'todos'; seNenhum?: string; semCondicao?: number
+  anteriores: ReadonlyArray<string>
+  pergunta?: string
+  modo: 'primeiro' | 'todos'
+  seNenhum?: string
+  semCondicao?: number
 }): Trecho[] {
   const pergunta = e.pergunta?.trim()
-  const out: Trecho[] = e.anteriores.length ? [p('Depois de '), f(listaPt(e.anteriores)), p(', o processo ')] : [p('O processo ')]
-  out.push(...(pergunta ? [p('pergunta '), f(`“${pergunta}”`)] : [x('faz uma pergunta que ainda não foi escrita')]))
-  out.push(...(e.modo === 'todos'
-    ? [p(' e segue por '), f('todos os caminhos que servirem')]
-    : [p(' e segue pelo '), f('primeiro caminho que servir')]))
-  out.push(p('. Se nenhum servir, '), ...(e.seNenhum ? [p('segue por '), f(e.seNenhum)] : [p('o processo '), f('para e avisa')]), p('.'))
+  const out: Trecho[] = e.anteriores.length
+    ? [p('Depois de '), f(listaPt(e.anteriores)), p(', o processo ')]
+    : [p('O processo ')]
+  out.push(
+    ...(pergunta
+      ? [p('pergunta '), f(`“${pergunta}”`)]
+      : [x('faz uma pergunta que ainda não foi escrita')]),
+  )
+  out.push(
+    ...(e.modo === 'todos'
+      ? [p(' e segue por '), f('todos os caminhos que servirem')]
+      : [p(' e segue pelo '), f('primeiro caminho que servir')]),
+  )
+  out.push(
+    p('. Se nenhum servir, '),
+    ...(e.seNenhum ? [p('segue por '), f(e.seNenhum)] : [p('o processo '), f('para e avisa')]),
+    p('.'),
+  )
   if (e.semCondicao) {
-    out.push(p(' '), x(e.semCondicao === 1 ? 'Falta escolher a condição de 1 caminho.' : `Falta escolher a condição de ${e.semCondicao} caminhos.`))
+    out.push(
+      p(' '),
+      x(
+        e.semCondicao === 1
+          ? 'Falta escolher a condição de 1 caminho.'
+          : `Falta escolher a condição de ${e.semCondicao} caminhos.`,
+      ),
+    )
   }
   return out
 }
 
 /** "Ao mesmo tempo" (bloco): as frentes começam juntas e o processo espera todas. */
 export function resumoDoParalelo(frentes: number): Trecho[] {
-  if (frentes <= 1) return [p('Só há '), f('uma frente'), p(': o processo segue quando ela terminar.')]
-  return [p('As '), f(`${frentes} frentes`), p(' começam juntas e o processo só segue quando '), f('todas terminarem'), p('.')]
+  if (frentes <= 1)
+    return [p('Só há '), f('uma frente'), p(': o processo segue quando ela terminar.')]
+  return [
+    p('As '),
+    f(`${frentes} frentes`),
+    p(' começam juntas e o processo só segue quando '),
+    f('todas terminarem'),
+    p('.'),
+  ]
 }
 
 /* ── estrutura do desenho ── */
 
 export function resumoDaRaia(r: { papel?: string; total: number; usamOPadrao: number }): Trecho[] {
   if (!r.papel) {
-    return [p('Esta raia '), x('não tem executor padrão'), p(': cada tarefa dela escolhe quem faz.'),
-      ...(r.total ? [p(` ${plural(r.total, 'tarefa', 'tarefas')} de usuário nesta raia.`)] : [])]
+    return [
+      p('Esta raia '),
+      x('não tem executor padrão'),
+      p(': cada tarefa dela escolhe quem faz.'),
+      ...(r.total ? [p(` ${plural(r.total, 'tarefa', 'tarefas')} de usuário nesta raia.`)] : []),
+    ]
   }
-  return [p('As tarefas desta raia são feitas por '), f(r.papel), p(' por padrão'),
-    p(r.total ? ` (${r.usamOPadrao} de ${r.total} usam o padrão).` : ' (ainda não há tarefas nela).')]
+  return [
+    p('As tarefas desta raia são feitas por '),
+    f(r.papel),
+    p(' por padrão'),
+    p(
+      r.total
+        ? ` (${r.usamOPadrao} de ${r.total} usam o padrão).`
+        : ' (ainda não há tarefas nela).',
+    ),
+  ]
 }
 
 export function resumoDaFase(fase: { formas: number; prazoDiasUteis?: number }): Trecho[] {
-  return [f(plural(fase.formas, 'forma', 'formas')), p(' nesta fase. Prazo: '),
-    fase.prazoDiasUteis ? f(plural(fase.prazoDiasUteis, 'dia útil', 'dias úteis')) : p('sem prazo'), p('.')]
+  return [
+    f(plural(fase.formas, 'forma', 'formas')),
+    p(' nesta fase. Prazo: '),
+    fase.prazoDiasUteis ? f(plural(fase.prazoDiasUteis, 'dia útil', 'dias úteis')) : p('sem prazo'),
+    p('.'),
+  ]
 }
 
 const QUEM_EXTERNO: Record<string, string> = {
-  contratada: 'a contratada do contrato', fixo: 'um fornecedor fixo', orgao: 'um órgão ou sistema externo',
+  contratada: 'a contratada do contrato',
+  fixo: 'um fornecedor fixo',
+  orgao: 'um órgão ou sistema externo',
 }
 
 export function resumoDaPiscinaExterna(e: { nome: string; quem: string; canal: string }): Trecho[] {
-  return [f(e.nome.trim() || 'O participante'), p(' é '), f(QUEM_EXTERNO[e.quem] ?? 'um participante externo'),
-    ...(e.canal === 'email' ? [p(' e conversa por '), f('e-mail com link seguro')] : [p(' e conversa pelo '), f('portal do fornecedor')]), p('.')]
+  return [
+    f(e.nome.trim() || 'O participante'),
+    p(' é '),
+    f(QUEM_EXTERNO[e.quem] ?? 'um participante externo'),
+    ...(e.canal === 'email'
+      ? [p(' e conversa por '), f('e-mail com link seguro')]
+      : [p(' e conversa pelo '), f('portal do fornecedor')]),
+    p('.'),
+  ]
 }
 
 /** Fluxo de mensagem: o que vai, de onde, para onde. */
 export function resumoDaMensagem(m: { rotulo?: string; de: string; para: string }): Trecho[] {
   const r = m.rotulo?.trim()
-  return [...(r ? [f(r)] : [p('Uma mensagem')]), p(' vai de '), f(m.de), p(' para '), f(m.para), p('.')]
+  return [
+    ...(r ? [f(r)] : [p('Uma mensagem')]),
+    p(' vai de '),
+    f(m.de),
+    p(' para '),
+    f(m.para),
+    p('.'),
+  ]
 }
 
 export function resumoDaSeta(s: { de: string; para: string }): Trecho[] {
@@ -85,7 +147,11 @@ export function resumoDaSeta(s: { de: string; para: string }): Trecho[] {
 /* ── formas ── */
 
 export function resumoDoFim(): Trecho[] {
-  return [p('Encerra este caminho. Quando todos os caminhos terminam, o processo fica '), f('Concluído'), p('.')]
+  return [
+    p('Encerra este caminho. Quando todos os caminhos terminam, o processo fica '),
+    f('Concluído'),
+    p('.'),
+  ]
 }
 
 export function resumoDoInicio(): Trecho[] {
@@ -93,5 +159,11 @@ export function resumoDoInicio(): Trecho[] {
 }
 
 export function resumoDoParaleloSolto(): Trecho[] {
-  return [p('Abre '), f('todos os caminhos'), p(' ao mesmo tempo. Para juntá-los, use outro losango '), f('+'), p('.')]
+  return [
+    p('Abre '),
+    f('todos os caminhos'),
+    p(' ao mesmo tempo. Para juntá-los, use outro losango '),
+    f('+'),
+    p('.'),
+  ]
 }

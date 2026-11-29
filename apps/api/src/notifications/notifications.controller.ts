@@ -28,7 +28,9 @@ export class NotificationsController {
   ) {}
 
   @Get()
-  @ApiOperation({ summary: 'Painel do sininho: não lidas primeiro, com limite (+ contador de não lidas)' })
+  @ApiOperation({
+    summary: 'Painel do sininho: não lidas primeiro, com limite (+ contador de não lidas)',
+  })
   list(@CurrentOrg() org: string, @CurrentUser() user: CurrentUserData) {
     return this.svc.list(org, user.sub)
   }
@@ -67,7 +69,10 @@ export class NotificationsController {
   @Post('run')
   @Roles('admin')
   @UseGuards(RolesGuard)
-  @ApiOperation({ summary: 'Executa o motor de datas/notificações e o import de índices na hora (admin). Com dryRun=1 calcula tudo e NÃO grava nada.' })
+  @ApiOperation({
+    summary:
+      'Executa o motor de datas/notificações e o import de índices na hora (admin). Com dryRun=1 calcula tudo e NÃO grava nada.',
+  })
   run(@CurrentOrg() org: string, @Query('dryRun') dryRun?: string) {
     return this.scheduler.runNow(org, dryRun === '1' || dryRun === 'true')
   }
@@ -102,7 +107,10 @@ export class NotificationsController {
   @Post('email-verify')
   @Roles('admin')
   @UseGuards(RolesGuard)
-  @ApiOperation({ summary: 'Testa a conexão com o servidor (handshake + autenticação), sem enviar mensagem — admin' })
+  @ApiOperation({
+    summary:
+      'Testa a conexão com o servidor (handshake + autenticação), sem enviar mensagem — admin',
+  })
   emailVerify(@CurrentOrg() org: string) {
     return this.mailer.verify(org)
   }
@@ -129,7 +137,10 @@ export class NotificationsController {
   @Post('email-digest')
   @Roles('admin')
   @UseGuards(RolesGuard)
-  @ApiOperation({ summary: 'Dispara agora as saídas diárias (resumo pessoal + alertas de contrato), sem esperar o horário — admin' })
+  @ApiOperation({
+    summary:
+      'Dispara agora as saídas diárias (resumo pessoal + alertas de contrato), sem esperar o horário — admin',
+  })
   async emailDigest(@CurrentOrg() org: string) {
     // as duas saídas do relógio diário, para o teste manual provar o mesmo caminho
     // que a execução automática percorre — testar metade não prova nada
@@ -141,9 +152,13 @@ export class NotificationsController {
   @Post('sweep-orfaos')
   @Roles('admin')
   @UseGuards(RolesGuard)
-  @ApiOperation({ summary: 'Varredura de anexos órfãos do storage (admin). graceHours=0 ignora a janela de graça (não recomendado com usuários ativos).' })
+  @ApiOperation({
+    summary:
+      'Varredura de anexos órfãos do storage (admin). graceHours=0 ignora a janela de graça (não recomendado com usuários ativos).',
+  })
   sweepOrfaos(@Query('graceHours') graceHours?: string) {
-    const g = graceHours != null && graceHours !== '' ? Math.max(0, Number(graceHours) || 0) : undefined
+    const g =
+      graceHours != null && graceHours !== '' ? Math.max(0, Number(graceHours) || 0) : undefined
     return this.scheduler.sweepOrphans(g)
   }
 }

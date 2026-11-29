@@ -5,8 +5,16 @@
 import type { LookupEntry } from '@/hooks/use-lookup-table'
 import { ladoDoPapel } from '@/lib/contract-roles'
 import {
-  lancPago, parcelaVigente, partesVigentes, simboloDaMoeda, somaLancamentosPagos, temRecebimentos, temPagamentos,
-  terminoVigente, valorVigente, type ContractFormValues,
+  lancPago,
+  parcelaVigente,
+  partesVigentes,
+  simboloDaMoeda,
+  somaLancamentosPagos,
+  temRecebimentos,
+  temPagamentos,
+  terminoVigente,
+  valorVigente,
+  type ContractFormValues,
 } from '@/lib/contract-options'
 
 export interface ResumoDoContrato {
@@ -29,22 +37,38 @@ export function formatarValor(n: number, moeda: string): string {
   return `${simboloDaMoeda(moeda)} ${n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
 
-export function resumoDoContrato(v: ContractFormValues, papeis: LookupEntry[], hoje: string): ResumoDoContrato {
-  const contratada = [...new Set(
-    partesVigentes(v).filter((p) => ladoDoPapel(papeis, p.papel) === 'CONTRATADA').map((p) => p.nome).filter(Boolean),
-  )].join(', ')
+export function resumoDoContrato(
+  v: ContractFormValues,
+  papeis: LookupEntry[],
+  hoje: string,
+): ResumoDoContrato {
+  const contratada = [
+    ...new Set(
+      partesVigentes(v)
+        .filter((p) => ladoDoPapel(papeis, p.papel) === 'CONTRATADA')
+        .map((p) => p.nome)
+        .filter(Boolean),
+    ),
+  ].join(', ')
 
   const termino = v.prazoIndeterminado ? '' : terminoVigente(v)
-  const vigencia = !v.inicioVigencia && !termino ? ''
-    : v.prazoIndeterminado ? `desde ${data(v.inicioVigencia)}, prazo indeterminado`
-    : [data(v.inicioVigencia), data(termino)].filter(Boolean).join(' a ')
+  const vigencia =
+    !v.inicioVigencia && !termino
+      ? ''
+      : v.prazoIndeterminado
+        ? `desde ${data(v.inicioVigencia)}, prazo indeterminado`
+        : [data(v.inicioVigencia), data(termino)].filter(Boolean).join(' a ')
 
   const total = valorVigente(v)
   const parcela = parcelaVigente(v)
   const qtd = Number(v.qtdParcelas) || 0
 
   /* Saldo pelo lado que a natureza movimenta; em "Ambos", o do que se paga. */
-  const lanc = temPagamentos(v.natureza) ? v.pagamentos : temRecebimentos(v.natureza) ? v.recebimentos : []
+  const lanc = temPagamentos(v.natureza)
+    ? v.pagamentos
+    : temRecebimentos(v.natureza)
+      ? v.recebimentos
+      : []
   const realizado = somaLancamentosPagos(lanc)
   const vencidoNum = lanc
     .filter((l) => !lancPago(l) && (l.vencimento || l.data) && (l.vencimento || l.data) < hoje)

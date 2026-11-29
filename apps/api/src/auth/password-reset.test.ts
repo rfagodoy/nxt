@@ -57,7 +57,9 @@ describe('podePedirDeNovo', () => {
 
 describe('linkDeReset', () => {
   it('monta a URL com o token codificado', () => {
-    expect(linkDeReset('https://nxt.empresa.com.br', 'abc123')).toBe('https://nxt.empresa.com.br/redefinir-senha?token=abc123')
+    expect(linkDeReset('https://nxt.empresa.com.br', 'abc123')).toBe(
+      'https://nxt.empresa.com.br/redefinir-senha?token=abc123',
+    )
   })
 
   it('não produz barra dupla quando a base termina em barra', () => {

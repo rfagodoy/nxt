@@ -52,6 +52,9 @@ export async function lerCorpoComTeto(req: Request, teto: number): Promise<Array
   }
   const saida = new Uint8Array(total)
   let pos = 0
-  for (const p of partes) { saida.set(p, pos); pos += p.byteLength }
+  for (const p of partes) {
+    saida.set(p, pos)
+    pos += p.byteLength
+  }
   return saida.buffer
 }

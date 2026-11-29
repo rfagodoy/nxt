@@ -14,7 +14,13 @@ import { excedeTeto, lerCorpoComTeto, semSessao, tetoDoCorpo } from '@/lib/bff-c
  */
 // Cabeçalhos de resposta que fazem sentido repassar ao browser (downloads etc.).
 // `x-request-id`: a referência do erro, que a tela mostra ao usuário (S-41).
-const PASS_RESPONSE_HEADERS = ['content-type', 'content-disposition', 'content-length', 'cache-control', 'x-request-id']
+const PASS_RESPONSE_HEADERS = [
+  'content-type',
+  'content-disposition',
+  'content-length',
+  'cache-control',
+  'x-request-id',
+]
 
 /** Resposta JSON curta do próprio BFF, no formato da API (`statusCode` + `message`). */
 function recusa(status: number, message: string): Response {
@@ -32,7 +38,10 @@ function isMutating(method: string): boolean {
 /* Defesa CSRF (cookie httpOnly): mutação só da PRÓPRIA origem — `Sec-Fetch-Site` +
    `Origin` com o host do `Host` (lib/mesma-origem, a mesma regra das rotas de auth). */
 
-async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }): Promise<Response> {
+async function handle(
+  req: Request,
+  ctx: { params: Promise<{ path: string[] }> },
+): Promise<Response> {
   const { path } = await ctx.params
 
   if (isMutating(req.method) && !mesmaOrigem(req)) {
@@ -70,7 +79,8 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
   // após um refresh sem perder o stream já consumido.
   const hasBody = req.method !== 'GET' && req.method !== 'HEAD'
   const body = hasBody ? await lerCorpoComTeto(req, teto) : undefined
-  if (body === 'grande') return recusa(413, 'O arquivo ou os dados enviados passam do tamanho permitido.')
+  if (body === 'grande')
+    return recusa(413, 'O arquivo ou os dados enviados passam do tamanho permitido.')
 
   const forward = (bearer?: string): Promise<Response> => {
     const headers = new Headers()
@@ -92,7 +102,13 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
     if (rid && /^[\w-]{1,64}$/.test(rid)) headers.set('x-request-id', rid)
     /* `signal`: quando o navegador fecha a conexão (ex.: fluxo de tempo real ao sair da
        tela), a chamada à API é cancelada junto — senão ela fica pendurada no servidor. */
-    return fetch(target, { method: req.method, headers, body, redirect: 'manual', signal: req.signal })
+    return fetch(target, {
+      method: req.method,
+      headers,
+      body,
+      redirect: 'manual',
+      signal: req.signal,
+    })
   }
 
   let apiRes = await forward(token)

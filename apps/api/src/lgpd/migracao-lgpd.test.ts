@@ -12,7 +12,9 @@ const schema = readFileSync(join(PRISMA, 'schema.prisma'), 'utf8')
 
 describe('migração 20261130060000_lgpd', () => {
   it('a permissão nasce falsa para todos os usuários existentes', () => {
-    expect(sql).toMatch(/ALTER TABLE \[dbo\]\.\[users\] ADD \[podeVerDadosPessoais\] BIT NOT NULL CONSTRAINT \[[^\]]+\] DEFAULT 0/)
+    expect(sql).toMatch(
+      /ALTER TABLE \[dbo\]\.\[users\] ADD \[podeVerDadosPessoais\] BIT NOT NULL CONSTRAINT \[[^\]]+\] DEFAULT 0/,
+    )
     expect(schema).toMatch(/podeVerDadosPessoais\s+Boolean\s+@default\(false\)/)
   })
 
@@ -32,7 +34,9 @@ describe('migração 20261130060000_lgpd', () => {
   })
 
   it('o registro de LGPD recusa UPDATE e DELETE por trigger', () => {
-    expect(sql).toMatch(/CREATE TRIGGER \[dbo\]\.\[lgpd_registros_imutavel\] ON \[dbo\]\.\[lgpd_registros\]\s+(INSTEAD OF|AFTER) UPDATE, DELETE/)
+    expect(sql).toMatch(
+      /CREATE TRIGGER \[dbo\]\.\[lgpd_registros_imutavel\] ON \[dbo\]\.\[lgpd_registros\]\s+(INSTEAD OF|AFTER) UPDATE, DELETE/,
+    )
     expect(sql).toMatch(/THROW 51060/)
   })
 })

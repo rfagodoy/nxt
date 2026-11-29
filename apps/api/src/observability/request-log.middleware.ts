@@ -29,7 +29,8 @@ export class RequestLogMiddleware implements NestMiddleware {
        o mesmo id atravessa tudo e o rastro fica contínuo. Só o formato seguro passa:
        o valor vai para o log, para a tabela de erros e para a tela. */
     const doProxy = req.headers['x-request-id']
-    const requestId = typeof doProxy === 'string' && ID_SEGURO.test(doProxy) ? doProxy : randomUUID().slice(0, 8)
+    const requestId =
+      typeof doProxy === 'string' && ID_SEGURO.test(doProxy) ? doProxy : randomUUID().slice(0, 8)
 
     res.setHeader('x-request-id', requestId)
     const inicio = process.hrtime.bigint()
@@ -42,7 +43,8 @@ export class RequestLogMiddleware implements NestMiddleware {
 
       /* Health check não polui o log: é chamado a cada poucos segundos pelo
          monitoramento e afogaria tudo o que interessa. Falha nele, sim, aparece. */
-      if ((rota.endsWith('/health') || rota.endsWith('/health/ready')) && res.statusCode < 400) return
+      if ((rota.endsWith('/health') || rota.endsWith('/health/ready')) && res.statusCode < 400)
+        return
 
       const autenticado = !!(req as Request & { user?: unknown }).user
       if (!autenticado && (res.statusCode === 401 || res.statusCode === 404)) {

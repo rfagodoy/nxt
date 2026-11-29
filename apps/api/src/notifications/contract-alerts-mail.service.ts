@@ -47,7 +47,9 @@ export class ContractAlertsMailService {
   /** Envia os alertas de contrato pendentes. Devolve quantas PESSOAS receberam.
    *  Público: roda no relógio diário (MailDigestService) e no disparo manual da tela. */
   async enviar(organizationId: string): Promise<number> {
-    const params = contratosEmailParams((await this.settings.get(organizationId, NOTIF_PARAMS_KEY)).value)
+    const params = contratosEmailParams(
+      (await this.settings.get(organizationId, NOTIF_PARAMS_KEY)).value,
+    )
     if (!params.enabled) return 0
     if (!(await this.mailer.enabled(organizationId))) return 0
 
@@ -82,7 +84,9 @@ export class ContractAlertsMailService {
       for (const userId of alvos) empurrar(userId, aviso)
     }
     if (semDono > 0) {
-      this.logger.warn(`${semDono} alerta(s) de contrato sem responsável — enviados aos administradores. Defina responsáveis no contrato ou destinatários fixos em Notificações.`)
+      this.logger.warn(
+        `${semDono} alerta(s) de contrato sem responsável — enviados aos administradores. Defina responsáveis no contrato ou destinatários fixos em Notificações.`,
+      )
     }
 
     /* só usuários ATIVOS e com e-mail: um destinatário desativado não recebe, e o
@@ -120,8 +124,13 @@ export class ContractAlertsMailService {
 
   /** contractId → userIds responsáveis, numa consulta só (papel não importa aqui:
    *  quem responde pelo contrato, em qualquer papel, precisa saber que ele vence). */
-  private async responsaveisPorContrato(organizationId: string, avisos: Aviso[]): Promise<Map<string, string[]>> {
-    const contractIds = [...new Set(avisos.map((a) => a.contractId).filter((id): id is string => !!id))]
+  private async responsaveisPorContrato(
+    organizationId: string,
+    avisos: Aviso[],
+  ): Promise<Map<string, string[]>> {
+    const contractIds = [
+      ...new Set(avisos.map((a) => a.contractId).filter((id): id is string => !!id)),
+    ]
     const mapa = new Map<string, string[]>()
     if (contractIds.length === 0) return mapa
     const vinculos = await this.prisma.roleAssignment.findMany({

@@ -10,7 +10,9 @@ const resposta = (status: number, corpo: unknown) =>
 const api = vi.mocked(apiFetch)
 
 describe('lerSetting: vazio no backend é diferente de falha', () => {
-  beforeEach(() => { api.mockReset() })
+  beforeEach(() => {
+    api.mockReset()
+  })
 
   it('backend respondeu com valor: ok e o valor', async () => {
     api.mockResolvedValue(resposta(200, { value: [{ id: 'p1' }] }))
@@ -30,26 +32,42 @@ describe('lerSetting: vazio no backend é diferente de falha', () => {
   })
 
   it('sem rede: falhou', async () => {
-    api.mockImplementation(async () => { throw new TypeError('Failed to fetch') })
+    api.mockImplementation(async () => {
+      throw new TypeError('Failed to fetch')
+    })
     expect(await lerSetting('k')).toEqual({ ok: false })
   })
 
   it('pullSetting segue devolvendo null no vazio e na falha', async () => {
     api.mockResolvedValue(resposta(200, { value: null }))
     expect(await pullSetting('k')).toBeNull()
-    api.mockImplementation(async () => { throw new TypeError('Failed to fetch') })
+    api.mockImplementation(async () => {
+      throw new TypeError('Failed to fetch')
+    })
     expect(await pullSetting('k')).toBeNull()
   })
 })
 
 describe('useLookupTable: o que fazer com a resposta do backend', () => {
   it('com valor: aplica e conta como carregada', () => {
-    expect(depoisDoBackend({ ok: true, valor: [] })).toEqual({ aplicar: true, semear: false, carregado: true })
+    expect(depoisDoBackend({ ok: true, valor: [] })).toEqual({
+      aplicar: true,
+      semear: false,
+      carregado: true,
+    })
   })
   it('vazio de verdade: semeia o padrão e conta como carregada', () => {
-    expect(depoisDoBackend({ ok: true, valor: null })).toEqual({ aplicar: false, semear: true, carregado: true })
+    expect(depoisDoBackend({ ok: true, valor: null })).toEqual({
+      aplicar: false,
+      semear: true,
+      carregado: true,
+    })
   })
   it('falha (sem rede, 401, 500): fica no cache, não semeia e NÃO conta como carregada', () => {
-    expect(depoisDoBackend({ ok: false })).toEqual({ aplicar: false, semear: false, carregado: false })
+    expect(depoisDoBackend({ ok: false })).toEqual({
+      aplicar: false,
+      semear: false,
+      carregado: false,
+    })
   })
 })

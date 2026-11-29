@@ -1,9 +1,24 @@
 import { describe, it, expect } from 'vitest'
 import {
-  decimal, somar, subtrair, multiplicar, aplicarPercentual, arredondar, textoDecimal, textoDinheiro,
-  numeroDecimal, centavos, ehTextoDecimal,
+  decimal,
+  somar,
+  subtrair,
+  multiplicar,
+  aplicarPercentual,
+  arredondar,
+  textoDecimal,
+  textoDinheiro,
+  numeroDecimal,
+  centavos,
+  ehTextoDecimal,
 } from '../src/decimal'
-import { somaLancamentos, somaLancamentosPagos, valorVigente, lancDesvio, consumo } from '../src/derive'
+import {
+  somaLancamentos,
+  somaLancamentosPagos,
+  valorVigente,
+  lancDesvio,
+  consumo,
+} from '../src/derive'
 import { aplicarReajuste, pagasAlcancadas } from '../src/reajuste'
 import { contractToPayload, emptyContractForm } from '../src/form'
 
@@ -58,39 +73,91 @@ describe('regras do contrato somam em decimal', () => {
     expect(somaLancamentosPagos([l('a'), l('b'), l('c')])).toBe(0.3)
   })
   it('JSON antigo (número) e novo (texto) somam igual', () => {
-    expect(somaLancamentosPagos([{ id: 'a', valorPrevisto: 100.5, valorPago: 100.5 }, { id: 'b', valorPrevisto: '100.50', valorPago: '100.50' }])).toBe(201)
+    expect(
+      somaLancamentosPagos([
+        { id: 'a', valorPrevisto: 100.5, valorPago: 100.5 },
+        { id: 'b', valorPrevisto: '100.50', valorPago: '100.50' },
+      ]),
+    ).toBe(201)
   })
   it('valor vigente com aditivos em centavos quebrados', () => {
-    expect(valorVigente({ valorTotal: '0.1', aditivos: [{ alteraValor: true, novoValor: '0.2' }] })).toBe(0.3)
+    expect(
+      valorVigente({ valorTotal: '0.1', aditivos: [{ alteraValor: true, novoValor: '0.2' }] }),
+    ).toBe(0.3)
   })
   it('valorTotal vindo como Decimal do Prisma', () => {
     expect(valorVigente({ valorTotal: { toString: () => '1500.25' } as never })).toBe(1500.25)
   })
   it('desvio e consumo', () => {
     expect(lancDesvio({ id: 'a', valorPrevisto: '0.3', valorPago: '0.1' })).toBe(-0.2)
-    expect(consumo({ pagamentos: [{ id: 'a', valorPago: 0.1 }, { id: 'b', valorPago: 0.2 }] })).toBe(0.3)
+    expect(
+      consumo({
+        pagamentos: [
+          { id: 'a', valorPago: 0.1 },
+          { id: 'b', valorPago: 0.2 },
+        ],
+      }),
+    ).toBe(0.3)
   })
   it('reajuste calcula o fato em decimal (a gravação vira texto na borda)', () => {
-    const r = aplicarReajuste({ valorTotal: '1234.56' }, { id: 'r', reajusteId: 'x', competencia: '2026-01', percentual: 4.62, base: 'total' })
+    const r = aplicarReajuste(
+      { valorTotal: '1234.56' },
+      { id: 'r', reajusteId: 'x', competencia: '2026-01', percentual: 4.62, base: 'total' },
+    )
     expect(r.reajuste.valorAnterior).toBe(1234.56)
     expect(r.reajuste.valorNovo).toBe(1291.6)
   })
   it('reajuste de parcela com cronograma: total fecha com a soma das parcelas', () => {
-    const c = { valorTotal: '0.30', valorParcela: '0.10', natureza: 'DESPESA',
-      pagamentos: ['a', 'b', 'c'].map((id, i) => ({ id, vencimento: `2026-0${i + 2}-01`, valorPrevisto: '0.10' })) }
-    const r = aplicarReajuste(c, { id: 'r', reajusteId: 'x', competencia: '2026-01', percentual: 50, base: 'parcela' })
+    const c = {
+      valorTotal: '0.30',
+      valorParcela: '0.10',
+      natureza: 'DESPESA',
+      pagamentos: ['a', 'b', 'c'].map((id, i) => ({
+        id,
+        vencimento: `2026-0${i + 2}-01`,
+        valorPrevisto: '0.10',
+      })),
+    }
+    const r = aplicarReajuste(c, {
+      id: 'r',
+      reajusteId: 'x',
+      competencia: '2026-01',
+      percentual: 50,
+      base: 'parcela',
+    })
     expect(r.reajuste.valorNovo).toBe(0.45)
   })
   it('diferença das parcelas pagas alcançadas', () => {
-    const c = { pagamentos: [{ id: 'a', vencimento: '2026-02-01', valorPrevisto: '0.10', valorPago: '0.10' }] }
+    const c = {
+      pagamentos: [{ id: 'a', vencimento: '2026-02-01', valorPrevisto: '0.10', valorPago: '0.10' }],
+    }
     expect(pagasAlcancadas(c, '2026-01', 10)).toEqual({ quantidade: 1, diferenca: 0.01 })
   })
 })
 
 describe('contractToPayload grava dinheiro como texto decimal', () => {
   it('valor total, parcela e lançamentos', () => {
-    const v = { ...emptyContractForm(), natureza: 'DESPESA', valorTotal: '1234.5', valorParcela: '',
-      pagamentos: [{ id: 'p', vencimento: '2026-01-01', data: '', valorPrevisto: '10', valorPago: '', forma: '', documento: '', observacao: '', reajustavel: true, comprovante_nome: '', comprovante_key: '' }] }
+    const v = {
+      ...emptyContractForm(),
+      natureza: 'DESPESA',
+      valorTotal: '1234.5',
+      valorParcela: '',
+      pagamentos: [
+        {
+          id: 'p',
+          vencimento: '2026-01-01',
+          data: '',
+          valorPrevisto: '10',
+          valorPago: '',
+          forma: '',
+          documento: '',
+          observacao: '',
+          reajustavel: true,
+          comprovante_nome: '',
+          comprovante_key: '',
+        },
+      ],
+    }
     const p = contractToPayload(v as never) as Record<string, unknown>
     expect(p.valorTotal).toBe('1234.50')
     expect(p.valorParcela).toBe('0.00')

@@ -64,16 +64,24 @@ export default function AvisoDePrivacidadePage() {
         <header className="space-y-2">
           <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Nxt</p>
           <h1 className="text-2xl font-semibold tracking-tight">Aviso de privacidade</h1>
-          <p className="text-sm text-muted-foreground">Como o Nxt trata os dados pessoais, em linguagem direta.</p>
+          <p className="text-sm text-muted-foreground">
+            Como o Nxt trata os dados pessoais, em linguagem direta.
+          </p>
         </header>
         {SECOES.map((s) => (
           <section key={s.titulo} className="space-y-2">
             <h2 className="text-base font-semibold">{s.titulo}</h2>
-            {s.paragrafos.map((p) => <p key={p.slice(0, 40)} className="text-sm leading-relaxed text-foreground/85">{p}</p>)}
+            {s.paragrafos.map((p) => (
+              <p key={p.slice(0, 40)} className="text-sm leading-relaxed text-foreground/85">
+                {p}
+              </p>
+            ))}
           </section>
         ))}
         <footer className="border-t pt-6">
-          <Link href="/sign-in" className="text-sm font-medium text-primary hover:underline">Voltar para a entrada</Link>
+          <Link href="/sign-in" className="text-sm font-medium text-primary hover:underline">
+            Voltar para a entrada
+          </Link>
         </footer>
       </div>
     </main>

@@ -1,11 +1,15 @@
 import { describe, it, expect, vi } from 'vitest'
 import { buscarTodasAsPaginas } from './buscar-todas-as-paginas'
 
-const fonte = (total: number) => vi.fn(async (pagina: number, tamanho: number) => {
-  const inicio = (pagina - 1) * tamanho
-  const rows = Array.from({ length: Math.max(0, Math.min(tamanho, total - inicio)) }, (_, i) => inicio + i)
-  return { rows, total }
-})
+const fonte = (total: number) =>
+  vi.fn(async (pagina: number, tamanho: number) => {
+    const inicio = (pagina - 1) * tamanho
+    const rows = Array.from(
+      { length: Math.max(0, Math.min(tamanho, total - inicio)) },
+      (_, i) => inicio + i,
+    )
+    return { rows, total }
+  })
 
 describe('buscarTodasAsPaginas (exportação com teto de página no servidor)', () => {
   it('junta as páginas até o total', async () => {

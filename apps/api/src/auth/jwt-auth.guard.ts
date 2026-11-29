@@ -10,7 +10,8 @@ import { declaracaoDeAcesso } from './declaracao-de-acesso'
 @Injectable()
 export class JwtAuthGuard extends AuthGuard('jwt') {
   canActivate(context: ExecutionContext) {
-    if (declaracaoDeAcesso(context.getHandler(), context.getClass())?.tipo === 'publica') return true
+    if (declaracaoDeAcesso(context.getHandler(), context.getClass())?.tipo === 'publica')
+      return true
     return super.canActivate(context)
   }
 }

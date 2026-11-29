@@ -7,7 +7,11 @@ export interface ClientContext {
 
 /** Endereços de loopback: só uma conexão vinda daqui (o Next, na mesma máquina)
  *  pode dizer qual é o IP do cliente. */
-export const ENDERECOS_LOCAIS: ReadonlySet<string> = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1'])
+export const ENDERECOS_LOCAIS: ReadonlySet<string> = new Set([
+  '127.0.0.1',
+  '::1',
+  '::ffff:127.0.0.1',
+])
 
 /**
  * Extrai IP e user-agent do request.
@@ -29,6 +33,9 @@ function ipDoCliente(req: Request): string | undefined {
   if (!direto || !ENDERECOS_LOCAIS.has(direto)) return direto
   const cabecalho = req.headers['x-forwarded-for']
   const texto = Array.isArray(cabecalho) ? cabecalho.join(',') : cabecalho
-  const itens = (texto ?? '').split(',').map((s) => s.trim()).filter(Boolean)
+  const itens = (texto ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
   return itens.at(-1) ?? direto
 }

@@ -38,7 +38,9 @@ function existe(cmd, args) {
   return !r.error && r.status === 0
 }
 
-const powershell = ['powershell.exe', 'pwsh'].find((c) => existe(c, ['-NoProfile', '-Command', '$PSVersionTable.PSVersion.Major']))
+const powershell = ['powershell.exe', 'pwsh'].find((c) =>
+  existe(c, ['-NoProfile', '-Command', '$PSVersionTable.PSVersion.Major']),
+)
 const bash = existe('bash', ['-c', 'true']) ? 'bash' : null
 
 const todos = arquivos(DEPLOY)
@@ -77,9 +79,21 @@ if (powershell) {
     'if ($erros -gt 0) { exit 1 }',
     `Write-Output "${ps1.length} arquivo(s) .ps1 sem erro de sintaxe"`,
   ].join('\n')
-  rodar('sintaxe dos .ps1 (parser do PowerShell)', powershell, ['-NoProfile', '-NonInteractive', '-Command', script])
+  rodar('sintaxe dos .ps1 (parser do PowerShell)', powershell, [
+    '-NoProfile',
+    '-NonInteractive',
+    '-Command',
+    script,
+  ])
   for (const t of ps1.filter((f) => f.endsWith('.testes.ps1'))) {
-    rodar(`testes ${rel(t)}`, powershell, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', t])
+    rodar(`testes ${rel(t)}`, powershell, [
+      '-NoProfile',
+      '-NonInteractive',
+      '-ExecutionPolicy',
+      'Bypass',
+      '-File',
+      t,
+    ])
   }
 } else {
   console.log('\n- PowerShell não encontrado: sintaxe e testes dos .ps1 pulados')

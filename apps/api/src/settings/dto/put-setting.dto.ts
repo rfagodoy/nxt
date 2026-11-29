@@ -2,7 +2,9 @@ import { IsString, IsOptional, Allow } from 'class-validator'
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger'
 
 export class PutSettingDto {
-  @ApiPropertyOptional({ description: 'Vazio = nível organização; id do usuário quando houver login' })
+  @ApiPropertyOptional({
+    description: 'Vazio = nível organização; id do usuário quando houver login',
+  })
   @IsOptional()
   @IsString()
   userId?: string

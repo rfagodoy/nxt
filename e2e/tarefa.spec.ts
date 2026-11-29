@@ -17,26 +17,51 @@ const BPMN = `<?xml version="1.0" encoding="UTF-8"?>
 
 test('executa uma tarefa da caixa até o processo concluir', async ({ page }) => {
   const nome = marca('WF')
-  const papel = await bff<{ id: string }>(page, 'POST', '/workflow-roles', { name: `${nome} papel` })
+  const papel = await bff<{ id: string }>(page, 'POST', '/workflow-roles', {
+    name: `${nome} papel`,
+  })
   const wf = await bff<{ id: string }>(page, 'POST', '/processes', {
     name: nome,
     kind: 'CONTRATO',
     bpmnXml: BPMN,
-    formSchema: { steps: [{ stepId: 'a1', stepName: 'Conferir', stepType: 'userTask', slaBusinessDays: 1, fields: [], executor: { papelId: papel.id, entityType: 'ORG', mode: 'FIXA' } }] },
+    formSchema: {
+      steps: [
+        {
+          stepId: 'a1',
+          stepName: 'Conferir',
+          stepType: 'userTask',
+          slaBusinessDays: 1,
+          fields: [],
+          executor: { papelId: papel.id, entityType: 'ORG', mode: 'FIXA' },
+        },
+      ],
+    },
   })
   await bff(page, 'PATCH', `/processes/${wf.id}/activate`)
-  const { instance } = await bff<{ instance: { id: string } }>(page, 'POST', '/instances', { processDefinitionId: wf.id })
+  const { instance } = await bff<{ instance: { id: string } }>(page, 'POST', '/instances', {
+    processDefinitionId: wf.id,
+  })
 
   await page.goto('/tarefas')
-  await page.getByRole('button', { name: new RegExp(nome) }).first().click()
+  await page
+    .getByRole('button', { name: new RegExp(nome) })
+    .first()
+    .click()
   await expect(page.getByRole('heading', { name: 'Conferir' })).toBeVisible()
   await page.getByRole('button', { name: 'Concluir tarefa' }).click()
 
   await expect
-    .poll(async () => {
-      const r = await bff<{ status?: string; instance?: { status: string } }>(page, 'GET', `/instances/${instance.id}`)
-      return r.instance?.status ?? r.status
-    }, { timeout: 15_000 })
+    .poll(
+      async () => {
+        const r = await bff<{ status?: string; instance?: { status: string } }>(
+          page,
+          'GET',
+          `/instances/${instance.id}`,
+        )
+        return r.instance?.status ?? r.status
+      },
+      { timeout: 15_000 },
+    )
     .toBe('COMPLETED')
   await page.goto('/tarefas')
   await expect(page.getByRole('button', { name: new RegExp(nome) })).toHaveCount(0)

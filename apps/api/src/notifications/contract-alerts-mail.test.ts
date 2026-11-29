@@ -7,7 +7,13 @@ import { contratosEmailParams, DEFAULT_CONTRATOS_EMAIL } from './notification-pa
    fixo → administrador) são a diferença entre um alerta e um registro. */
 
 interface Fixture {
-  notifications: Array<{ id: string; contractId: string | null; severidade: string; titulo: string; mensagem: string }>
+  notifications: Array<{
+    id: string
+    contractId: string | null
+    severidade: string
+    titulo: string
+    mensagem: string
+  }>
   assignments?: Array<{ entityId: string; userId: string }>
   users: Array<{ id: string; name: string; email: string; role: string; status: string }>
   params?: unknown
@@ -50,11 +56,19 @@ function montar(f: Fixture) {
 }
 
 const aviso = (id: string, contractId: string | null, severidade = 'ALERTA') => ({
-  id, contractId, severidade, titulo: `Vigência ${id}`, mensagem: `Contrato ${contractId} vence.`,
+  id,
+  contractId,
+  severidade,
+  titulo: `Vigência ${id}`,
+  mensagem: `Contrato ${contractId} vence.`,
 })
 
 const user = (id: string, role = 'user', status = 'ATIVO') => ({
-  id, name: `Pessoa ${id}`, email: `${id}@empresa.com.br`, role, status,
+  id,
+  name: `Pessoa ${id}`,
+  email: `${id}@empresa.com.br`,
+  role,
+  status,
 })
 
 describe('ContractAlertsMailService', () => {
@@ -107,7 +121,11 @@ describe('ContractAlertsMailService', () => {
 
   it('ordena o mais grave primeiro', async () => {
     const { svc, enviados } = montar({
-      notifications: [aviso('n1', 'c1', 'INFO'), aviso('n2', 'c1', 'CRITICO'), aviso('n3', 'c1', 'ALERTA')],
+      notifications: [
+        aviso('n1', 'c1', 'INFO'),
+        aviso('n2', 'c1', 'CRITICO'),
+        aviso('n3', 'c1', 'ALERTA'),
+      ],
       assignments: [{ entityId: 'c1', userId: 'u1' }],
       users: [user('u1')],
     })
@@ -157,8 +175,12 @@ describe('contratosEmailParams', () => {
   })
 
   it('limpa lixo da lista de destinatários e remove repetidos', () => {
-    expect(contratosEmailParams({ emailContratos: { destinatarios: ['u1', 'u1', '', null] } }).destinatarios)
-      .toEqual(['u1'])
-    expect(contratosEmailParams({ emailContratos: { destinatarios: 'u1' } }).destinatarios).toEqual([])
+    expect(
+      contratosEmailParams({ emailContratos: { destinatarios: ['u1', 'u1', '', null] } })
+        .destinatarios,
+    ).toEqual(['u1'])
+    expect(contratosEmailParams({ emailContratos: { destinatarios: 'u1' } }).destinatarios).toEqual(
+      [],
+    )
   })
 })

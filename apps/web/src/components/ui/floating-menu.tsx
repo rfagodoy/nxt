@@ -16,7 +16,17 @@ import { posicaoDoMenu } from '@/lib/posicao-do-menu'
  * Fecha em clique fora (o botão âncora não conta — ele mesmo alterna), Esc e reposiciona
  * ao rolar ou redimensionar.
  */
-export function FloatingMenu({ anchor, onClose, align = 'start', lado = 'baixo', matchWidth, className, style, children, ...rest }: {
+export function FloatingMenu({
+  anchor,
+  onClose,
+  align = 'start',
+  lado = 'baixo',
+  matchWidth,
+  className,
+  style,
+  children,
+  ...rest
+}: {
   anchor: React.RefObject<HTMLElement | null>
   onClose: () => void
   /** Borda do botão com que o menu se alinha. */
@@ -35,18 +45,26 @@ export function FloatingMenu({ anchor, onClose, align = 'start', lado = 'baixo',
   fechar.current = onClose
 
   const posicionar = useCallback(() => {
-    const a = anchor.current, m = ref.current
+    const a = anchor.current,
+      m = ref.current
     if (!a || !m) return
     const r = a.getBoundingClientRect()
     const { top, left } = posicaoDoMenu({
-      ancora: r, menu: { largura: m.offsetWidth, altura: m.offsetHeight },
-      janela: { largura: window.innerWidth, altura: window.innerHeight }, align, lado,
+      ancora: r,
+      menu: { largura: m.offsetWidth, altura: m.offsetHeight },
+      janela: { largura: window.innerWidth, altura: window.innerHeight },
+      align,
+      lado,
     })
     const width = Math.round(r.width)
-    setPos((p) => (p && p.top === top && p.left === left && p.width === width ? p : { top, left, width }))
+    setPos((p) =>
+      p && p.top === top && p.left === left && p.width === width ? p : { top, left, width },
+    )
   }, [anchor, align, lado])
 
-  useLayoutEffect(() => { posicionar() }, [posicionar])
+  useLayoutEffect(() => {
+    posicionar()
+  }, [posicionar])
 
   /* O menu nasce INVISÍVEL até medir a posição — e o navegador não foca elemento
      invisível, então o `autoFocus` do React se perdia (a busca da lista abria sem
@@ -65,9 +83,11 @@ export function FloatingMenu({ anchor, onClose, align = 'start', lado = 'baixo',
       if (ref.current?.contains(alvo) || anchor.current?.contains(alvo)) return
       /* lista de um seletor ABERTA DE DENTRO do menu (o Radix a desenha num portal, fora
          dele): escolher uma opção não é "clicar fora" */
-      if ((alvo as Element).closest?.('[data-radix-popper-content-wrapper],[role="listbox"]')) return
+      if ((alvo as Element).closest?.('[data-radix-popper-content-wrapper],[role="listbox"]'))
+        return
       // menu ABERTO DE DENTRO deste (ex.: escolha de campo dentro do balão da condição)
-      if ((alvo as Element).closest?.('[data-floating-menu]') && !ref.current?.contains(alvo)) return
+      if ((alvo as Element).closest?.('[data-floating-menu]') && !ref.current?.contains(alvo))
+        return
       fechar.current()
     }
     /* Esc com uma lista (Select) aberta DENTRO do menu fecha só a lista. Captura: lê o DOM
@@ -96,13 +116,19 @@ export function FloatingMenu({ anchor, onClose, align = 'start', lado = 'baixo',
   }, [posicionar, anchor])
 
   return createPortal(
-    <div ref={ref} data-floating-menu {...rest} className={cn('fixed z-[80]', className)}
+    <div
+      ref={ref}
+      data-floating-menu
+      {...rest}
+      className={cn('fixed z-[80]', className)}
       style={{
         ...style,
-        top: pos?.top ?? 0, left: pos?.left ?? 0,
+        top: pos?.top ?? 0,
+        left: pos?.left ?? 0,
         ...(matchWidth && pos ? { minWidth: pos.width } : {}),
         visibility: pos ? 'visible' : 'hidden',
-      }}>
+      }}
+    >
       {children}
     </div>,
     document.body,

@@ -22,7 +22,10 @@ function detalheDoPedido(p: PedidoTitularDto): Record<string, string> {
  */
 @Injectable()
 export class TitularService {
-  constructor(private readonly prisma: PrismaService, private readonly registro: RegistroLgpdService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly registro: RegistroLgpdService,
+  ) {}
 
   private async parceiro(organizationId: string, id: string) {
     const p = await this.prisma.partner.findFirst({ where: { id, organizationId } })
@@ -37,7 +40,10 @@ export class TitularService {
         where: { organizationId, subjectType: 'PARTNER', subjectId: id },
         select: { fieldId: true, fieldLabelSnapshot: true, value: true },
       }),
-      this.prisma.partnerAuditLog.findMany({ where: { partnerId: id }, orderBy: { createdAt: 'asc' } }),
+      this.prisma.partnerAuditLog.findMany({
+        where: { partnerId: id },
+        orderBy: { createdAt: 'asc' },
+      }),
       this.prisma.contract.findMany({
         where: { organizationId, partes: { contains: id } },
         select: { id: true, numero: true, titulo: true, situacao: true, partes: true },
@@ -45,45 +51,79 @@ export class TitularService {
     ])
     const ehParte = (partes: unknown) => {
       let l = partes
-      if (typeof l === 'string') { try { l = JSON.parse(l) } catch { return false } }
+      if (typeof l === 'string') {
+        try {
+          l = JSON.parse(l)
+        } catch {
+          return false
+        }
+      }
       return Array.isArray(l) && l.some((x) => (x as { ref_id?: string })?.ref_id === id)
     }
     await this.registro.registrar({
-      organizationId, tipo: 'TITULAR_EXPORTACAO', autor, alvoTipo: 'PARCEIRO', alvoId: id, detalhe: detalheDoPedido(pedido),
+      organizationId,
+      tipo: 'TITULAR_EXPORTACAO',
+      autor,
+      alvoTipo: 'PARCEIRO',
+      alvoId: id,
+      detalhe: detalheDoPedido(pedido),
     })
     return {
       geradoEm: new Date().toISOString(),
-      aviso: 'Dados pessoais do titular guardados no Nxt. Trate este arquivo com o mesmo cuidado do cadastro.',
+      aviso:
+        'Dados pessoais do titular guardados no Nxt. Trate este arquivo com o mesmo cuidado do cadastro.',
       parceiro,
       camposPersonalizados: valores.map((v) => ({ campo: v.fieldLabelSnapshot, valor: v.value })),
       historico,
-      contratos: contratos.filter((c) => ehParte(c.partes)).map((c) => ({ numero: c.numero, titulo: c.titulo, situacao: c.situacao })),
+      contratos: contratos
+        .filter((c) => ehParte(c.partes))
+        .map((c) => ({ numero: c.numero, titulo: c.titulo, situacao: c.situacao })),
     }
   }
 
-  async registrarCorrecao(organizationId: string, id: string, pedido: PedidoTitularDto, autor: AutorLgpd) {
+  async registrarCorrecao(
+    organizationId: string,
+    id: string,
+    pedido: PedidoTitularDto,
+    autor: AutorLgpd,
+  ) {
     await this.parceiro(organizationId, id)
     await this.registro.registrar({
-      organizationId, tipo: 'TITULAR_CORRECAO', autor, alvoTipo: 'PARCEIRO', alvoId: id, detalhe: detalheDoPedido(pedido),
+      organizationId,
+      tipo: 'TITULAR_CORRECAO',
+      autor,
+      alvoTipo: 'PARCEIRO',
+      alvoId: id,
+      detalhe: detalheDoPedido(pedido),
     })
     return { ok: true }
   }
 
   async anonimizar(organizationId: string, id: string, pedido: PedidoTitularDto, autor: AutorLgpd) {
     const p = await this.parceiro(organizationId, id)
-    if (p.anonimizadoEm) throw new BadRequestException('Os dados deste parceiro já foram eliminados.')
+    if (p.anonimizadoEm)
+      throw new BadRequestException('Os dados deste parceiro já foram eliminados.')
     const abertos = await contratosEmAndamento(this.prisma as never, organizationId, id)
     if (abertos.length) {
       const lista = abertos.map((c) => c.numero || c.id).join(', ')
       throw new BadRequestException(
-        `Não é possível eliminar os dados: o parceiro é parte de contrato em andamento (${lista}). Encerre o contrato antes.`)
+        `Não é possível eliminar os dados: o parceiro é parte de contrato em andamento (${lista}). Encerre o contrato antes.`,
+      )
     }
     const agora = new Date()
     await this.prisma.$transaction(async (tx) => {
       await anonimizarParceiro(tx as never, p, autor, 'Pedido do titular', agora)
-      await this.registro.registrar({
-        organizationId, tipo: 'TITULAR_ELIMINACAO', autor, alvoTipo: 'PARCEIRO', alvoId: id, detalhe: detalheDoPedido(pedido),
-      }, tx as unknown as ClienteRegistro)
+      await this.registro.registrar(
+        {
+          organizationId,
+          tipo: 'TITULAR_ELIMINACAO',
+          autor,
+          alvoTipo: 'PARCEIRO',
+          alvoId: id,
+          detalhe: detalheDoPedido(pedido),
+        },
+        tx as unknown as ClienteRegistro,
+      )
     })
     return { ok: true, anonimizadoEm: agora.toISOString() }
   }

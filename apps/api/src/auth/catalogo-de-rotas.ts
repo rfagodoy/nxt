@@ -40,9 +40,17 @@ export function catalogoEmMarkdown(rotas: RotaDaApi[]): string {
     `Total: ${rotas.length} rotas.`,
   ]
   for (const controlador of [...porControlador.keys()].sort()) {
-    linhas.push('', `## ${controlador}`, '', '| Verbo | Caminho | Acesso | Com senha provisória |', '|---|---|---|---|')
+    linhas.push(
+      '',
+      `## ${controlador}`,
+      '',
+      '| Verbo | Caminho | Acesso | Com senha provisória |',
+      '|---|---|---|---|',
+    )
     for (const r of porControlador.get(controlador)!) {
-      linhas.push(`| ${r.verbo} | \`${r.caminho}\` | ${acessoEmPortugues(r.acesso)} | ${r.senhaProvisoria || r.acesso?.tipo === 'publica' ? 'sim' : 'não'} |`)
+      linhas.push(
+        `| ${r.verbo} | \`${r.caminho}\` | ${acessoEmPortugues(r.acesso)} | ${r.senhaProvisoria || r.acesso?.tipo === 'publica' ? 'sim' : 'não'} |`,
+      )
     }
   }
   return linhas.join('\n') + '\n'

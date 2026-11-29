@@ -14,8 +14,14 @@ const PAGE_SIZE = 25
 export const PURGE_DAYS = 365
 
 interface Row {
-  id: string; tipo: string; severidade: string; titulo: string; mensagem: string
-  contractId: string | null; instanceId: string | null; taskId: string | null
+  id: string
+  tipo: string
+  severidade: string
+  titulo: string
+  mensagem: string
+  contractId: string | null
+  instanceId: string | null
+  taskId: string | null
   createdAt: Date
   contract?: { numero: string; titulo: string } | null
   reads?: { id: string }[]
@@ -29,10 +35,18 @@ export class NotificationsService {
 
   private toDto(n: Row, read: boolean) {
     return {
-      id: n.id, tipo: n.tipo, severidade: n.severidade, titulo: n.titulo, mensagem: n.mensagem,
-      contractId: n.contractId ?? '', contractNumero: n.contract?.numero ?? '', contractTitulo: n.contract?.titulo ?? '',
-      instanceId: n.instanceId ?? '', taskId: n.taskId ?? '',
-      createdAt: n.createdAt, read,
+      id: n.id,
+      tipo: n.tipo,
+      severidade: n.severidade,
+      titulo: n.titulo,
+      mensagem: n.mensagem,
+      contractId: n.contractId ?? '',
+      contractNumero: n.contract?.numero ?? '',
+      contractTitulo: n.contract?.titulo ?? '',
+      instanceId: n.instanceId ?? '',
+      taskId: n.taskId ?? '',
+      createdAt: n.createdAt,
+      read,
     }
   }
 
@@ -60,19 +74,20 @@ export class NotificationsService {
     })
 
     const restante = BELL_LIMIT - unread.length
-    const read = restante > 0
-      ? await this.prisma.notification.findMany({
-          where: { ...where, reads: { some: { userId } } },
-          include: this.include,
-          orderBy: { createdAt: 'desc' },
-          take: restante,
-        })
-      : []
+    const read =
+      restante > 0
+        ? await this.prisma.notification.findMany({
+            where: { ...where, reads: { some: { userId } } },
+            include: this.include,
+            orderBy: { createdAt: 'desc' },
+            take: restante,
+          })
+        : []
 
     // dentro do lote (pequeno), severidade decide a ordem das não lidas
     const ordenadas = [...unread].sort((a, b) => {
       const sr = (SEV_RANK[a.severidade] ?? 9) - (SEV_RANK[b.severidade] ?? 9)
-      return sr !== 0 ? sr : (a.createdAt < b.createdAt ? 1 : -1)
+      return sr !== 0 ? sr : a.createdAt < b.createdAt ? 1 : -1
     })
 
     return {
@@ -117,15 +132,20 @@ export class NotificationsService {
 
     return {
       items: rows.map((n) => this.toDto(n as Row, (n.reads?.length ?? 0) > 0)),
-      total, page, pageSize,
+      total,
+      page,
+      pageSize,
     }
   }
 
   async markRead(organizationId: string, id: string, userId: string) {
-    const n = await this.prisma.notification.findFirst({ where: { id, organizationId }, select: { id: true } })
+    const n = await this.prisma.notification.findFirst({
+      where: { id, organizationId },
+      select: { id: true },
+    })
     if (!n) return { ok: false }
     await this.prisma.notificationRead.upsert({
-      where:  { notificationId_userId: { notificationId: id, userId } },
+      where: { notificationId_userId: { notificationId: id, userId } },
       create: { notificationId: id, userId },
       update: {},
     })
@@ -174,7 +194,9 @@ export class NotificationsService {
   /** Usuários ATIVOS cujo aviso por e-mail nunca chegaria. Quem configura o servidor
    *  precisa ver isso na hora: e-mail configurado com destinatário morto dá a impressão
    *  de que está tudo funcionando, e o silêncio só aparece quando alguém perde o prazo. */
-  async destinatariosInvalidos(organizationId: string): Promise<Array<{ id: string; name: string; email: string; motivo: string }>> {
+  async destinatariosInvalidos(
+    organizationId: string,
+  ): Promise<Array<{ id: string; name: string; email: string; motivo: string }>> {
     const users = await this.prisma.user.findMany({
       where: { organizationId, status: 'ATIVO' },
       select: { id: true, name: true, email: true },
@@ -183,7 +205,14 @@ export class NotificationsService {
     return users.flatMap((u) => {
       const motivo = motivoInentregavel(u.email)
       if (!motivo) return []
-      return [{ id: u.id, name: u.name, email: u.email ?? '', motivo: explicaInentregavel(u.email ?? '', motivo) }]
+      return [
+        {
+          id: u.id,
+          name: u.name,
+          email: u.email ?? '',
+          motivo: explicaInentregavel(u.email ?? '', motivo),
+        },
+      ]
     })
   }
 }

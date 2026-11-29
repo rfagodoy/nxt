@@ -2,7 +2,13 @@ import { describe, it, expect, vi } from 'vitest'
 import { motivoDeRecusa, passouDoTeto, type EstadoDaSessao } from './sessao'
 import { CacheDeSessao } from './cache-de-sessao'
 
-const estado: EstadoDaSessao = { versao: 3, status: 'ATIVO', papel: 'user', organizationId: 'org_a', trocarSenha: false }
+const estado: EstadoDaSessao = {
+  versao: 3,
+  status: 'ATIVO',
+  papel: 'user',
+  organizationId: 'org_a',
+  trocarSenha: false,
+}
 const claims = { sv: 3, role: 'user', org_id: 'org_a' }
 const agora = new Date('2026-11-30T12:00:00Z')
 

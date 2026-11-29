@@ -18,12 +18,21 @@ const jobs = {}
 }
 
 test('o check obrigatório do master continua com o mesmo nome', () => {
-  assert.ok(jobs['build-test-audit'], 'job build-test-audit sumiu (é o check exigido pela proteção do master)')
+  assert.ok(
+    jobs['build-test-audit'],
+    'job build-test-audit sumiu (é o check exigido pela proteção do master)',
+  )
 })
 
 test('build-test-audit confere versão, ferramentas, bundle e deploy', () => {
   const j = jobs['build-test-audit']
-  for (const passo of ['npm run check:versao', 'npm run test:tools', 'node tools/check-bundle-web.mjs', 'node tools/check-deploy-scripts.mjs', 'npm run audit:gate']) {
+  for (const passo of [
+    'npm run check:versao',
+    'npm run test:tools',
+    'node tools/check-bundle-web.mjs',
+    'node tools/check-deploy-scripts.mjs',
+    'npm run audit:gate',
+  ]) {
     assert.ok(j.includes(passo), `falta "${passo}"`)
   }
   assert.match(j, /--coverage/, 'cobertura informativa (T-10)')
@@ -33,8 +42,15 @@ test('banco: SQL Server do zero, migrações 2x e migrate diff', () => {
   const j = jobs.banco
   assert.ok(j, 'job banco ausente')
   assert.match(j, /mcr\.microsoft\.com\/mssql\/server/)
-  assert.ok((j.match(/migrate deploy/g) ?? []).length >= 2, 'migrate deploy precisa rodar duas vezes')
-  assert.match(j, /No pending migrations to apply/, 'a segunda execução tem de provar que não aplicou nada')
+  assert.ok(
+    (j.match(/migrate deploy/g) ?? []).length >= 2,
+    'migrate deploy precisa rodar duas vezes',
+  )
+  assert.match(
+    j,
+    /No pending migrations to apply/,
+    'a segunda execução tem de provar que não aplicou nada',
+  )
   assert.match(j, /migrate diff[^\n]*--exit-code/)
   assert.match(j, /smoke-rollback/)
 })
@@ -60,7 +76,10 @@ test('e2e só em push para master e no disparo manual', () => {
   const j = jobs.e2e
   assert.ok(j, 'job e2e ausente')
   assert.match(ci, /workflow_dispatch:/)
-  assert.match(j, /if:\s*github\.event_name == 'push' && github\.ref == 'refs\/heads\/master' \|\| github\.event_name == 'workflow_dispatch'/)
+  assert.match(
+    j,
+    /if:\s*github\.event_name == 'push' && github\.ref == 'refs\/heads\/master' \|\| github\.event_name == 'workflow_dispatch'/,
+  )
   assert.match(j, /playwright install --with-deps chromium/)
 })
 

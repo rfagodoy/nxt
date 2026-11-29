@@ -10,7 +10,8 @@ const buttonVariants = cva(
         default: 'bg-primary text-primary-foreground hover:bg-primary/90',
         destructive: 'bg-destructive text-destructive-foreground hover:bg-destructive/90',
         // vidro sem desfoque: botão se repete por linha em tabela, e blur em N deles pesa
-        outline: 'border border-input bg-[var(--vidro-controle)] shadow-[inset_0_1px_0_var(--vidro-spec)] hover:bg-accent/70 hover:text-accent-foreground',
+        outline:
+          'border border-input bg-[var(--vidro-controle)] shadow-[inset_0_1px_0_var(--vidro-spec)] hover:bg-accent/70 hover:text-accent-foreground',
         secondary: 'bg-secondary/70 text-secondary-foreground hover:bg-secondary/90',
         ghost: 'hover:bg-accent hover:text-accent-foreground',
         link: 'text-primary underline-offset-4 hover:underline',
@@ -27,8 +28,7 @@ const buttonVariants = cva(
 )
 
 export interface ButtonProps
-  extends React.ButtonHTMLAttributes<HTMLButtonElement>,
-    VariantProps<typeof buttonVariants> {}
+  extends React.ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof buttonVariants> {}
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant, size, ...props }, ref) => (

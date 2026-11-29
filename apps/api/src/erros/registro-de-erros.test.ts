@@ -1,10 +1,21 @@
 import { describe, expect, it, vi } from 'vitest'
-import { diasDeRetencao, montarRegistro, MAX_MENSAGEM, MAX_PILHA, RegistroDeErrosService } from './registro-de-erros.service'
+import {
+  diasDeRetencao,
+  montarRegistro,
+  MAX_MENSAGEM,
+  MAX_PILHA,
+  RegistroDeErrosService,
+} from './registro-de-erros.service'
 import type { ErroInesperado } from './filtro-global'
 
 const entrada = (erro: unknown): ErroInesperado => ({
-  referencia: 'ab12cd34', metodo: 'POST', rota: '/api/contracts/:id', status: 500,
-  usuarioId: 'u1', organizationId: 'o1', erro,
+  referencia: 'ab12cd34',
+  metodo: 'POST',
+  rota: '/api/contracts/:id',
+  status: 500,
+  usuarioId: 'u1',
+  organizationId: 'o1',
+  erro,
 })
 
 function bancoFalso() {
@@ -13,10 +24,21 @@ function bancoFalso() {
       create: vi.fn(async () => ({})),
       deleteMany: vi.fn(async () => ({ count: 0 })),
       count: vi.fn(async () => 1),
-      findMany: vi.fn(async () => [{
-        id: 7n, criadoEm: new Date('2026-11-29T10:00:00Z'), referencia: 'ab12cd34', usuarioId: 'u1',
-        metodo: 'GET', rota: '/api/x', status: 500, tipo: 'TypeError', mensagem: 'm', pilha: null, organizationId: 'o1',
-      }]),
+      findMany: vi.fn(async () => [
+        {
+          id: 7n,
+          criadoEm: new Date('2026-11-29T10:00:00Z'),
+          referencia: 'ab12cd34',
+          usuarioId: 'u1',
+          metodo: 'GET',
+          rota: '/api/x',
+          status: 500,
+          tipo: 'TypeError',
+          mensagem: 'm',
+          pilha: null,
+          organizationId: 'o1',
+        },
+      ]),
     },
   }
 }
@@ -28,7 +50,13 @@ describe('montarRegistro', () => {
     expect(r.mensagem).not.toContain('Segredo1')
     expect(r.mensagem).not.toContain('abc.def.ghi')
     expect(r.pilha).not.toContain('Segredo1')
-    expect(r).toMatchObject({ referencia: 'ab12cd34', usuarioId: 'u1', organizationId: 'o1', tipo: 'Error', status: 500 })
+    expect(r).toMatchObject({
+      referencia: 'ab12cd34',
+      usuarioId: 'u1',
+      organizationId: 'o1',
+      tipo: 'Error',
+      status: 500,
+    })
   })
 
   it('corta mensagem e pilha nos tetos', () => {
@@ -46,7 +74,13 @@ describe('montarRegistro', () => {
 })
 
 describe('diasDeRetencao', () => {
-  it.each([[undefined, 90], ['30', 30], ['0', 90], ['abc', 90], ['-5', 90]])('%s → %i', (v, d) => {
+  it.each([
+    [undefined, 90],
+    ['30', 30],
+    ['0', 90],
+    ['abc', 90],
+    ['-5', 90],
+  ])('%s → %i', (v, d) => {
     expect(diasDeRetencao(v)).toBe(d)
   })
 })
@@ -65,7 +99,10 @@ describe('RegistroDeErrosService', () => {
     const banco = bancoFalso()
     banco.erroRegistrado.create.mockRejectedValueOnce(new Error('banco fora'))
     const svc = new RegistroDeErrosService(banco as never)
-    vi.spyOn((svc as unknown as { logger: { warn: () => void } }).logger, 'warn').mockImplementation(() => {})
+    vi.spyOn(
+      (svc as unknown as { logger: { warn: () => void } }).logger,
+      'warn',
+    ).mockImplementation(() => {})
     await expect(svc.registrar(entrada(new Error('a')))).resolves.toBeUndefined()
   })
 
@@ -73,7 +110,11 @@ describe('RegistroDeErrosService', () => {
     const banco = bancoFalso()
     const svc = new RegistroDeErrosService(banco as never)
     const r = await svc.listar('o1', { referencia: ' ab12cd34 ', pagina: 2, porPagina: 10 })
-    const arg = (banco.erroRegistrado.findMany.mock.calls[0] as unknown as [{ where: unknown; skip: number; take: number }])[0]
+    const arg = (
+      banco.erroRegistrado.findMany.mock.calls[0] as unknown as [
+        { where: unknown; skip: number; take: number },
+      ]
+    )[0]
     expect(arg.where).toEqual({ organizationId: 'o1', referencia: 'ab12cd34' })
     expect(arg.skip).toBe(10)
     expect(arg.take).toBe(10)

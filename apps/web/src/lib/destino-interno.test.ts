@@ -2,14 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { destinoInterno } from './destino-interno'
 
 describe('destinoInterno', () => {
-  it.each([
-    '/contratos',
-    '/contratos?aba=2#x',
-    '/modules/parceiros/abc',
-    '/%2F%2Fevil.com',
-  ])('mantém o caminho interno %s', (destino) => {
-    expect(destinoInterno(destino)).toBe(destino)
-  })
+  it.each(['/contratos', '/contratos?aba=2#x', '/modules/parceiros/abc', '/%2F%2Fevil.com'])(
+    'mantém o caminho interno %s',
+    (destino) => {
+      expect(destinoInterno(destino)).toBe(destino)
+    },
+  )
 
   it.each([
     null,

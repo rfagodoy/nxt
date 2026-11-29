@@ -20,12 +20,16 @@ export class CreateContractDto {
   @IsString()
   natureza?: string
 
-  @ApiPropertyOptional({ description: 'Há mão de obra alocada? (caracteriza cessão de mão de obra)' })
+  @ApiPropertyOptional({
+    description: 'Há mão de obra alocada? (caracteriza cessão de mão de obra)',
+  })
   @IsOptional()
   @IsBoolean()
   maoDeObra?: boolean
 
-  @ApiPropertyOptional({ description: 'Onde a equipe trabalha: CONTRATADA | CONTRATANTE | TERCEIRO' })
+  @ApiPropertyOptional({
+    description: 'Onde a equipe trabalha: CONTRATADA | CONTRATANTE | TERCEIRO',
+  })
   @IsOptional()
   @IsString()
   maoDeObraLocal?: string
@@ -110,7 +114,10 @@ export class CreateContractDto {
   @IsString()
   condicaoPagamento?: string
 
-  @ApiPropertyOptional({ description: 'Forma de pagamento padrão (id da lookup) — dirige a geração de cronograma/renovação' })
+  @ApiPropertyOptional({
+    description:
+      'Forma de pagamento padrão (id da lookup) — dirige a geração de cronograma/renovação',
+  })
   @IsOptional()
   @IsString()
   formaPagamento?: string
@@ -159,17 +166,26 @@ export class CreateContractDto {
   @IsArray()
   documentos?: object[]
 
-  @ApiPropertyOptional({ type: [Object], description: 'Renovações automáticas (cláusula, não aditivo)' })
+  @ApiPropertyOptional({
+    type: [Object],
+    description: 'Renovações automáticas (cláusula, não aditivo)',
+  })
   @IsOptional()
   @IsArray()
   renovacoes?: object[]
 
-  @ApiPropertyOptional({ type: [Object], description: 'Reajustes efetivamente aplicados (fato, não agenda)' })
+  @ApiPropertyOptional({
+    type: [Object],
+    description: 'Reajustes efetivamente aplicados (fato, não agenda)',
+  })
   @IsOptional()
   @IsArray()
   reajustesRealizados?: object[]
 
-  @ApiPropertyOptional({ description: 'Campos personalizados da tela (chave do campo → valor). Gravados JUNTO com o registro e conferidos com as mesmas travas e obrigatórios.' })
+  @ApiPropertyOptional({
+    description:
+      'Campos personalizados da tela (chave do campo → valor). Gravados JUNTO com o registro e conferidos com as mesmas travas e obrigatórios.',
+  })
   @IsOptional()
   @IsObject()
   valoresPersonalizados?: Record<string, string>

@@ -55,30 +55,51 @@ function SignInForm() {
       )}
 
       <div className="space-y-1.5">
-        <label htmlFor="email" className="text-xs font-medium text-white/80">E-mail</label>
+        <label htmlFor="email" className="text-xs font-medium text-white/80">
+          E-mail
+        </label>
         <input
-          id="email" type="email" autoComplete="username" required autoFocus
-          value={email} onChange={(e) => setEmail(e.target.value)} disabled={loading}
-          placeholder="voce@empresa.com" className={field}
+          id="email"
+          type="email"
+          autoComplete="username"
+          required
+          autoFocus
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          disabled={loading}
+          placeholder="voce@empresa.com"
+          className={field}
         />
       </div>
 
       <div className="space-y-1.5">
         <div className="flex items-baseline justify-between gap-2">
-          <label htmlFor="password" className="text-xs font-medium text-white/80">Senha</label>
-          <Link href="/esqueci-senha" className="text-xs text-white/50 hover:text-primary transition-colors">
+          <label htmlFor="password" className="text-xs font-medium text-white/80">
+            Senha
+          </label>
+          <Link
+            href="/esqueci-senha"
+            className="text-xs text-white/50 hover:text-primary transition-colors"
+          >
             Esqueci minha senha
           </Link>
         </div>
         <input
-          id="password" type="password" autoComplete="current-password" required
-          value={password} onChange={(e) => setPassword(e.target.value)} disabled={loading}
-          placeholder="••••••••" className={field}
+          id="password"
+          type="password"
+          autoComplete="current-password"
+          required
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          disabled={loading}
+          placeholder="••••••••"
+          className={field}
         />
       </div>
 
       <button
-        type="submit" disabled={loading || !email || !password}
+        type="submit"
+        disabled={loading || !email || !password}
         className="inline-flex w-full items-center justify-center gap-2 h-10 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors"
       >
         {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogIn className="h-4 w-4" />}
@@ -92,8 +113,10 @@ export default function SignInPage() {
   return (
     <div className="min-h-screen grid lg:grid-cols-2 bg-forest text-white font-sans">
       {/* Painel esquerdo — marca (Forest Ink) */}
-      <div className="relative hidden lg:flex flex-col justify-between overflow-hidden p-12
-                      bg-gradient-to-br from-[var(--login-de)] to-[var(--login-ate)]">
+      <div
+        className="relative hidden lg:flex flex-col justify-between overflow-hidden p-12
+                      bg-gradient-to-br from-[var(--login-de)] to-[var(--login-ate)]"
+      >
         {/* faíscas de luz da marca */}
         <div className="pointer-events-none absolute -right-16 -top-20 h-72 w-72 rounded-full bg-primary/20 blur-3xl" />
         <div className="pointer-events-none absolute bottom-10 right-24 h-40 w-40 rounded-full bg-spark/10 blur-3xl" />
@@ -105,13 +128,17 @@ export default function SignInPage() {
             <span className="text-2xl font-bold tracking-tight text-white">
               N<span className="text-primary">x</span>t
             </span>
-            <span className="ml-2 font-mono text-[10px] uppercase tracking-[0.3em] text-white/40">Solutions</span>
+            <span className="ml-2 font-mono text-[10px] uppercase tracking-[0.3em] text-white/40">
+              Solutions
+            </span>
           </div>
         </div>
 
         {/* centro: tagline (foco único) */}
         <h1 className="relative text-4xl font-semibold tracking-tight leading-tight xl:text-5xl">
-          Soluções inteligentes<br />que <span className="text-primary">evoluem</span> com você.
+          Soluções inteligentes
+          <br />
+          que <span className="text-primary">evoluem</span> com você.
         </h1>
 
         {/* rodapé */}
@@ -137,7 +164,10 @@ export default function SignInPage() {
         </Suspense>
 
         {/* LGPD (P-11): o aviso é lido antes de entrar */}
-        <Link href="/privacidade" className="mt-6 text-xs text-white/50 hover:text-primary transition-colors">
+        <Link
+          href="/privacidade"
+          className="mt-6 text-xs text-white/50 hover:text-primary transition-colors"
+        >
           Aviso de privacidade
         </Link>
       </div>

@@ -10,7 +10,12 @@ test('senha errada não entra e mostra o motivo', async ({ page }) => {
   await page.getByLabel('Senha').fill(`${senha()}-errada`)
   await page.getByRole('button', { name: 'Entrar' }).click()
   await expect(page).toHaveURL(/\/sign-in/)
-  await expect(page.getByRole('alert').or(page.getByText(/inválid|incorret|não confere/i)).first()).toBeVisible()
+  await expect(
+    page
+      .getByRole('alert')
+      .or(page.getByText(/inválid|incorret|não confere/i))
+      .first(),
+  ).toBeVisible()
 })
 
 test('senha certa entra no painel', async ({ page }) => {

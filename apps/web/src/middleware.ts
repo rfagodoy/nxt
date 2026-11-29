@@ -24,7 +24,8 @@ export function middleware(req: NextRequest) {
      consegue entrar que a usa. E continua acessível para quem ESTÁ autenticado: o
      link do e-mail pode ser aberto no navegador onde a sessão antiga ainda existe, e
      mandar a pessoa para o dashboard esconderia a única tela que ela quer. */
-  const isRecuperacao = pathname.startsWith('/esqueci-senha') || pathname.startsWith('/redefinir-senha')
+  const isRecuperacao =
+    pathname.startsWith('/esqueci-senha') || pathname.startsWith('/redefinir-senha')
 
   /* CSP com nonce novo a cada requisição (S-26): vai no cabeçalho da REQUISIÇÃO, de onde
      o Next lê o nonce para os próprios scripts (e o layout o lê para o script de tema),

@@ -6,7 +6,10 @@ import { RegistroLgpdService, type AutorLgpd, type ClienteRegistro } from './reg
  *  fica no registro de LGPD, na mesma transação da gravação. */
 @Injectable()
 export class LgpdUsuariosService {
-  constructor(private readonly prisma: PrismaService, private readonly registro: RegistroLgpdService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly registro: RegistroLgpdService,
+  ) {}
 
   async definirPermissao(organizationId: string, id: string, permitir: boolean, autor: AutorLgpd) {
     const alvo = await this.prisma.user.findFirst({
@@ -18,14 +21,17 @@ export class LgpdUsuariosService {
 
     await this.prisma.$transaction(async (tx) => {
       await tx.user.update({ where: { id }, data: { podeVerDadosPessoais: permitir } })
-      await this.registro.registrar({
-        organizationId,
-        tipo: permitir ? 'PERMISSAO_CONCEDIDA' : 'PERMISSAO_RETIRADA',
-        autor,
-        alvoTipo: 'USUARIO',
-        alvoId: id,
-        detalhe: { usuario: alvo.name, antes: alvo.podeVerDadosPessoais, depois: permitir },
-      }, tx as unknown as ClienteRegistro)
+      await this.registro.registrar(
+        {
+          organizationId,
+          tipo: permitir ? 'PERMISSAO_CONCEDIDA' : 'PERMISSAO_RETIRADA',
+          autor,
+          alvoTipo: 'USUARIO',
+          alvoId: id,
+          detalhe: { usuario: alvo.name, antes: alvo.podeVerDadosPessoais, depois: permitir },
+        },
+        tx as unknown as ClienteRegistro,
+      )
     })
     return { id, podeVerDadosPessoais: permitir }
   }

@@ -5,7 +5,8 @@ import { cacheDeSessao } from './cache-de-sessao'
 let JwtStrategy: typeof import('./jwt.strategy').JwtStrategy
 
 beforeAll(async () => {
-  process.env.AUTH_JWT_SECRET = process.env.AUTH_JWT_SECRET || 'segredo-de-teste-com-tamanho-suficiente-0123456789'
+  process.env.AUTH_JWT_SECRET =
+    process.env.AUTH_JWT_SECRET || 'segredo-de-teste-com-tamanho-suficiente-0123456789'
   ;({ JwtStrategy } = await import('./jwt.strategy'))
 })
 
@@ -13,8 +14,20 @@ function prismaCom(user: Record<string, unknown> | null) {
   return { user: { findFirst: vi.fn(async () => user) } }
 }
 
-const doBanco = { sessionVersion: 2, status: 'ATIVO', role: 'user', organizationId: 'org_a', mustChangePassword: false }
-const payload = { sub: 'u1', sv: 2, role: 'user', org_id: 'org_a', realm_access: { roles: ['user'] } }
+const doBanco = {
+  sessionVersion: 2,
+  status: 'ATIVO',
+  role: 'user',
+  organizationId: 'org_a',
+  mustChangePassword: false,
+}
+const payload = {
+  sub: 'u1',
+  sv: 2,
+  role: 'user',
+  org_id: 'org_a',
+  realm_access: { roles: ['user'] },
+}
 
 describe('JwtStrategy.validate — sessão conferida no banco', () => {
   beforeEach(() => cacheDeSessao.esquecer('u1'))

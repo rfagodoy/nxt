@@ -29,18 +29,20 @@ const GUARDS_KEY = '__guards__' // GUARDS_METADATA do Nest — onde @UseGuards g
 /* eslint-disable @typescript-eslint/no-explicit-any */
 function gateDo(ctrl: any, metodo: string) {
   const fn = ctrl.prototype[metodo]
-  expect(fn, `${ctrl.name}.${metodo} não existe — o teste ficou desatualizado`).toBeTypeOf('function')
+  expect(fn, `${ctrl.name}.${metodo} não existe — o teste ficou desatualizado`).toBeTypeOf(
+    'function',
+  )
   return {
-    roles:  Reflect.getMetadata(ROLES_KEY, fn) as string[] | undefined,
+    roles: Reflect.getMetadata(ROLES_KEY, fn) as string[] | undefined,
     guards: (Reflect.getMetadata(GUARDS_KEY, fn) as unknown[] | undefined) ?? [],
   }
 }
 
 const MUTACOES_ADMIN: Array<[any, string[]]> = [
-  [ScreensController,        ['create', 'update', 'remove']],
-  [OrgUnitsController,       ['create', 'update', 'remove']],
+  [ScreensController, ['create', 'update', 'remove']],
+  [OrgUnitsController, ['create', 'update', 'remove']],
   [GroupCompaniesController, ['create', 'update', 'remove']],
-  [WorkflowRolesController,  ['create', 'update', 'remove']],
+  [WorkflowRolesController, ['create', 'update', 'remove']],
 ]
 
 describe('RBAC das superfícies de configuração', () => {
@@ -59,9 +61,16 @@ describe('RBAC das superfícies de configuração', () => {
      retenção e atender o titular são só do admin — na CLASSE inteira, sem exceção. */
   it('LgpdController inteiro exige admin (Roles + RolesGuard na classe)', () => {
     expect(Reflect.getMetadata(ROLES_KEY, LgpdController)).toEqual(['admin'])
-    expect((Reflect.getMetadata(GUARDS_KEY, LgpdController) as unknown[] | undefined) ?? []).toContain(RolesGuard)
-    for (const m of Object.getOwnPropertyNames(LgpdController.prototype).filter((n) => n !== 'constructor'))
-      expect(Reflect.getMetadata(ROLES_KEY, LgpdController.prototype[m as keyof LgpdController]), `${m} não pode abrir para user`).toBeUndefined()
+    expect(
+      (Reflect.getMetadata(GUARDS_KEY, LgpdController) as unknown[] | undefined) ?? [],
+    ).toContain(RolesGuard)
+    for (const m of Object.getOwnPropertyNames(LgpdController.prototype).filter(
+      (n) => n !== 'constructor',
+    ))
+      expect(
+        Reflect.getMetadata(ROLES_KEY, LgpdController.prototype[m as keyof LgpdController]),
+        `${m} não pode abrir para user`,
+      ).toBeUndefined()
   })
 
   it('as leituras continuam abertas (selects do app usam)', () => {

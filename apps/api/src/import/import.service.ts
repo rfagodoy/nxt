@@ -21,8 +21,15 @@ import {
   type TipoImport,
 } from './import-core'
 import {
-  CAMPOS_DO_CONTRATO, CAMPOS_DO_PARCEIRO, emPacotes, fotografia, fraseDosBloqueados, mudancasDaImportacao,
-  planoDoDesfazer, sha256DoConteudo, type RegistroDoLote,
+  CAMPOS_DO_CONTRATO,
+  CAMPOS_DO_PARCEIRO,
+  emPacotes,
+  fotografia,
+  fraseDosBloqueados,
+  mudancasDaImportacao,
+  planoDoDesfazer,
+  sha256DoConteudo,
+  type RegistroDoLote,
 } from './lote-de-importacao'
 
 /* Import de planilha: confronta o arquivo com o banco e grava.
@@ -69,8 +76,14 @@ export interface ResultadoImport {
  *  segurar a API por minutos. Acima disso, orientamos dividir a planilha. */
 export const MAX_LINHAS = 5000
 
-export interface Autor { nome: string; id?: string }
-export interface ArquivoEnviado { nome: string; sha256: string }
+export interface Autor {
+  nome: string
+  id?: string
+}
+export interface ArquivoEnviado {
+  nome: string
+  sha256: string
+}
 
 type Obj = Record<string, unknown>
 
@@ -86,19 +99,50 @@ interface ItemDoLote {
 }
 
 const ROTULO_PARCEIRO: Record<string, string> = {
-  categoria: 'Tipo', razaoSocial: 'Razão social', documento: 'CNPJ/CPF', nomeFantasia: 'Nome fantasia', ie: 'Inscrição estadual',
-  im: 'Inscrição municipal', dataAbertura: 'Data de abertura', dataNascimento: 'Data de nascimento', status: 'Situação', contatos: 'Contatos',
+  categoria: 'Tipo',
+  razaoSocial: 'Razão social',
+  documento: 'CNPJ/CPF',
+  nomeFantasia: 'Nome fantasia',
+  ie: 'Inscrição estadual',
+  im: 'Inscrição municipal',
+  dataAbertura: 'Data de abertura',
+  dataNascimento: 'Data de nascimento',
+  status: 'Situação',
+  contatos: 'Contatos',
 }
 const ROTULO_CONTRATO: Record<string, string> = {
-  numero: 'Número', titulo: 'Título', tipo: 'Tipo', natureza: 'Natureza', situacao: 'Situação', inicioVigencia: 'Início da vigência',
-  terminoVigencia: 'Término da vigência', prazoIndeterminado: 'Prazo indeterminado', valorTotal: 'Valor total', moeda: 'Moeda',
-  dataAssinatura: 'Data de assinatura', objeto: 'Objeto', observacoes: 'Observações', partes: 'Partes',
+  numero: 'Número',
+  titulo: 'Título',
+  tipo: 'Tipo',
+  natureza: 'Natureza',
+  situacao: 'Situação',
+  inicioVigencia: 'Início da vigência',
+  terminoVigencia: 'Término da vigência',
+  prazoIndeterminado: 'Prazo indeterminado',
+  valorTotal: 'Valor total',
+  moeda: 'Moeda',
+  dataAssinatura: 'Data de assinatura',
+  objeto: 'Objeto',
+  observacoes: 'Observações',
+  partes: 'Partes',
 }
 
-const ATOR_DO_SISTEMA = { sub: '', name: 'Importação de planilha', roles: [] } as unknown as CurrentUserData
+const ATOR_DO_SISTEMA = {
+  sub: '',
+  name: 'Importação de planilha',
+  roles: [],
+} as unknown as CurrentUserData
 
 /** O que a gravação do lote usa do client (o de fora ou o da transação). */
-type Db = Pick<PrismaService, 'partner' | 'contract' | 'partnerAuditLog' | 'contractAuditLog' | 'importacaoRegistro' | 'importacaoLote'>
+type Db = Pick<
+  PrismaService,
+  | 'partner'
+  | 'contract'
+  | 'partnerAuditLog'
+  | 'contractAuditLog'
+  | 'importacaoRegistro'
+  | 'importacaoLote'
+>
 
 @Injectable()
 export class ImportService {
@@ -114,12 +158,22 @@ export class ImportService {
     return colunasDe(tipo)
   }
 
-  async avaliar(tipo: TipoImport, linhas: Obj[], organizationId: string, modo: ModoImport): Promise<ResultadoImport> {
+  async avaliar(
+    tipo: TipoImport,
+    linhas: Obj[],
+    organizationId: string,
+    modo: ModoImport,
+  ): Promise<ResultadoImport> {
     return (await this.planejar(tipo, linhas, organizationId, modo)).resultado
   }
 
   /** Conferência completa: o resultado que a tela mostra + os itens que a gravação usa. */
-  private async planejar(tipo: TipoImport, linhas: Obj[], organizationId: string, modo: ModoImport) {
+  private async planejar(
+    tipo: TipoImport,
+    linhas: Obj[],
+    organizationId: string,
+    modo: ModoImport,
+  ) {
     const uteis = linhas
       .map((bruta, i) => ({ bruta, linha: i + 2 })) // +2: linha 1 é o cabeçalho
       .filter(({ bruta }) => !linhaVazia(bruta))
@@ -129,75 +183,152 @@ export class ImportService {
     )
     const semDuplicadas = marcarDuplicadasNoArquivo(avaliadas as LinhaAvaliada<unknown>[])
 
-    const plano = tipo === 'parceiros'
-      ? await this.confrontarParceiros(semDuplicadas as LinhaAvaliada<ParceiroImportado>[], organizationId, modo)
-      : await this.confrontarContratos(semDuplicadas as LinhaAvaliada<ContratoImportado>[], organizationId, modo)
+    const plano =
+      tipo === 'parceiros'
+        ? await this.confrontarParceiros(
+            semDuplicadas as LinhaAvaliada<ParceiroImportado>[],
+            organizationId,
+            modo,
+          )
+        : await this.confrontarContratos(
+            semDuplicadas as LinhaAvaliada<ContratoImportado>[],
+            organizationId,
+            modo,
+          )
 
-    await this.conferirRegrasDaTela(tipo === 'parceiros' ? 'FORNECEDOR' : 'CONTRATO', organizationId, plano.itens, plano.existentes)
-    const itens = plano.itens.filter(i => i.resultado.acao !== 'ERRO')
+    await this.conferirRegrasDaTela(
+      tipo === 'parceiros' ? 'FORNECEDOR' : 'CONTRATO',
+      organizationId,
+      plano.itens,
+      plano.existentes,
+    )
+    const itens = plano.itens.filter((i) => i.resultado.acao !== 'ERRO')
     return { resultado: this.resumir(tipo, modo, plano.linhas), itens }
   }
 
   /** S-22: a linha que a tela padrão recusaria (obrigatórios) vira ERRO na conferência.
    *  A tela é lida uma vez para o arquivo inteiro. */
-  private async conferirRegrasDaTela(subject: SujeitoTela, organizationId: string, itens: ItemDoLote[], existentes: Map<string, Obj>) {
+  private async conferirRegrasDaTela(
+    subject: SujeitoTela,
+    organizationId: string,
+    itens: ItemDoLote[],
+    existentes: Map<string, Obj>,
+  ) {
     if (!this.conferencia || !itens.length) return
     const tela = (await this.conferencia.telaPadrao(organizationId, subject)) as Screen | null
     for (const item of itens) {
-      const antes = item.alvoId ? existentes.get(item.alvoId) ?? null : null
+      const antes = item.alvoId ? (existentes.get(item.alvoId) ?? null) : null
       try {
         await this.conferencia.conferir({
-          organizationId, subject, actor: ATOR_DO_SISTEMA, origem: {}, modo: 'sistema', telaPadrao: tela,
-          entidadeId: item.alvoId ?? null, antes, depois: item.dados,
+          organizationId,
+          subject,
+          actor: ATOR_DO_SISTEMA,
+          origem: {},
+          modo: 'sistema',
+          telaPadrao: tela,
+          entidadeId: item.alvoId ?? null,
+          antes,
+          depois: item.dados,
         })
       } catch (e) {
-        const resposta = (e as { getResponse?: () => { message?: string; code?: string; campos?: CampoFaltante[] } }).getResponse?.()
+        const resposta = (
+          e as { getResponse?: () => { message?: string; code?: string; campos?: CampoFaltante[] } }
+        ).getResponse?.()
         const msg = recusaDaPlanilha(subject, resposta) ?? null
         if (resposta?.code === 'CAMPOS_OBRIGATORIOS' && msg === null) continue
         item.resultado.acao = 'ERRO'
-        item.resultado.problemas = [{ linha: item.linha, mensagem: msg ?? resposta?.message ?? (e as Error).message }]
+        item.resultado.problemas = [
+          { linha: item.linha, mensagem: msg ?? resposta?.message ?? (e as Error).message },
+        ]
       }
     }
   }
 
   /* ── parceiros ─────────────────────────────────────────────────────────────── */
 
-  private async confrontarParceiros(linhas: LinhaAvaliada<ParceiroImportado>[], organizationId: string, modo: ModoImport) {
+  private async confrontarParceiros(
+    linhas: LinhaAvaliada<ParceiroImportado>[],
+    organizationId: string,
+    modo: ModoImport,
+  ) {
     const documentos = linhas.map((l) => l.dados?.documento).filter((d): d is string => !!d)
     /* registros inteiros: são o "antes" da conferência da tela (S-22) */
     const existentes = documentos.length
-      ? await this.prisma.partner.findMany({ where: { organizationId, documento: { in: documentos } } })
+      ? await this.prisma.partner.findMany({
+          where: { organizationId, documento: { in: documentos } },
+        })
       : []
     const porDocumento = new Map(existentes.map((p) => [p.documento ?? '', p]))
     const itens: ItemDoLote[] = []
 
     const resultado: LinhaResultado[] = linhas.map((l) => {
-      const identificacao = l.dados ? `${l.dados.razaoSocial}${l.dados.documento ? ` (${l.dados.documento})` : ''}` : `linha ${l.linha}`
+      const identificacao = l.dados
+        ? `${l.dados.razaoSocial}${l.dados.documento ? ` (${l.dados.documento})` : ''}`
+        : `linha ${l.linha}`
       if (!l.dados) return { linha: l.linha, acao: 'ERRO', identificacao, problemas: l.problemas }
 
       const jaExiste = l.dados.documento ? porDocumento.get(l.dados.documento) : undefined
       let r: LinhaResultado
       if (!jaExiste) r = { linha: l.linha, acao: 'CRIAR', identificacao, problemas: [] }
-      else if (modo === 'CRIAR_E_ATUALIZAR') r = { linha: l.linha, acao: 'ATUALIZAR', identificacao, detalhe: `já cadastrado como "${jaExiste.razaoSocial}"`, problemas: [] }
-      else return { linha: l.linha, acao: 'IGNORAR', identificacao, detalhe: `já cadastrado como "${jaExiste.razaoSocial}"`, problemas: [] }
+      else if (modo === 'CRIAR_E_ATUALIZAR')
+        r = {
+          linha: l.linha,
+          acao: 'ATUALIZAR',
+          identificacao,
+          detalhe: `já cadastrado como "${jaExiste.razaoSocial}"`,
+          problemas: [],
+        }
+      else
+        return {
+          linha: l.linha,
+          acao: 'IGNORAR',
+          identificacao,
+          detalhe: `já cadastrado como "${jaExiste.razaoSocial}"`,
+          problemas: [],
+        }
       if (jaExiste?.arquivadoEm) {
         r.acao = 'ERRO'
-        r.problemas = [{ linha: l.linha, mensagem: 'Este parceiro está arquivado. Restaure-o antes de importar por cima.' }]
+        r.problemas = [
+          {
+            linha: l.linha,
+            mensagem: 'Este parceiro está arquivado. Restaure-o antes de importar por cima.',
+          },
+        ]
         return r
       }
-      itens.push({ linha: l.linha, acao: r.acao as 'CRIAR' | 'ATUALIZAR', dados: this.dadosDoParceiro(l.dados, l.linha), alvoId: jaExiste?.id, resultado: r })
+      itens.push({
+        linha: l.linha,
+        acao: r.acao as 'CRIAR' | 'ATUALIZAR',
+        dados: this.dadosDoParceiro(l.dados, l.linha),
+        alvoId: jaExiste?.id,
+        resultado: r,
+      })
       return r
     })
-    return { linhas: resultado, itens, existentes: new Map(existentes.map(p => [p.id, p as unknown as Obj])) }
+    return {
+      linhas: resultado,
+      itens,
+      existentes: new Map(existentes.map((p) => [p.id, p as unknown as Obj])),
+    }
   }
 
   /** E-mail e telefone da planilha viram o primeiro CONTATO: são colunas JSON no modelo, e
    *  deixá-los de fora faria o cliente importar uma base de parceiros com quem ninguém
    *  consegue falar. */
   private dadosDoParceiro(p: ParceiroImportado, linha: number): Obj {
-    const contatos = p.email || p.telefone
-      ? [{ id: `imp_${Date.now()}_${linha}`, nome: p.razaoSocial, email: p.email ?? '', telefone: p.telefone ?? '', cargo: '', principal: true }]
-      : undefined
+    const contatos =
+      p.email || p.telefone
+        ? [
+            {
+              id: `imp_${Date.now()}_${linha}`,
+              nome: p.razaoSocial,
+              email: p.email ?? '',
+              telefone: p.telefone ?? '',
+              cargo: '',
+              principal: true,
+            },
+          ]
+        : undefined
     return {
       categoria: p.categoria,
       razaoSocial: p.razaoSocial,
@@ -214,16 +345,25 @@ export class ImportService {
 
   /* ── contratos ─────────────────────────────────────────────────────────────── */
 
-  private async confrontarContratos(linhas: LinhaAvaliada<ContratoImportado>[], organizationId: string, modo: ModoImport) {
+  private async confrontarContratos(
+    linhas: LinhaAvaliada<ContratoImportado>[],
+    organizationId: string,
+    modo: ModoImport,
+  ) {
     const numeros = linhas.map((l) => l.dados?.numero).filter((n): n is string => !!n)
-    const docsParceiro = linhas.map((l) => l.dados?.documentoParceiro).filter((d): d is string => !!d)
+    const docsParceiro = linhas
+      .map((l) => l.dados?.documentoParceiro)
+      .filter((d): d is string => !!d)
 
     const [existentes, parceiros] = await Promise.all([
       numeros.length
         ? this.prisma.contract.findMany({ where: { organizationId, numero: { in: numeros } } })
         : Promise.resolve([]),
       docsParceiro.length
-        ? this.prisma.partner.findMany({ where: { organizationId, documento: { in: docsParceiro }, arquivadoEm: null }, select: { id: true, documento: true, razaoSocial: true } })
+        ? this.prisma.partner.findMany({
+            where: { organizationId, documento: { in: docsParceiro }, arquivadoEm: null },
+            select: { id: true, documento: true, razaoSocial: true },
+          })
         : Promise.resolve([]),
     ])
     const porNumero = new Map(existentes.map((c) => [c.numero, c]))
@@ -242,31 +382,73 @@ export class ImportService {
           linha: l.linha,
           acao: 'ERRO',
           identificacao,
-          problemas: [{
-            linha: l.linha,
-            coluna: 'CNPJ/CPF do parceiro',
-            mensagem: `Não existe parceiro cadastrado com o documento ${l.dados.documentoParceiro}. Importe os parceiros primeiro.`,
-          }],
+          problemas: [
+            {
+              linha: l.linha,
+              coluna: 'CNPJ/CPF do parceiro',
+              mensagem: `Não existe parceiro cadastrado com o documento ${l.dados.documentoParceiro}. Importe os parceiros primeiro.`,
+            },
+          ],
         }
       }
 
       const jaExiste = porNumero.get(l.dados.numero)
       let r: LinhaResultado
-      if (!jaExiste) r = { linha: l.linha, acao: 'CRIAR', identificacao, detalhe: `parceiro: ${parceiro.razaoSocial}`, problemas: [] }
-      else if (modo === 'CRIAR_E_ATUALIZAR') r = { linha: l.linha, acao: 'ATUALIZAR', identificacao, detalhe: `número já usado por "${jaExiste.titulo}"`, problemas: [] }
-      else return { linha: l.linha, acao: 'IGNORAR', identificacao, detalhe: `número já usado por "${jaExiste.titulo}"`, problemas: [] }
+      if (!jaExiste)
+        r = {
+          linha: l.linha,
+          acao: 'CRIAR',
+          identificacao,
+          detalhe: `parceiro: ${parceiro.razaoSocial}`,
+          problemas: [],
+        }
+      else if (modo === 'CRIAR_E_ATUALIZAR')
+        r = {
+          linha: l.linha,
+          acao: 'ATUALIZAR',
+          identificacao,
+          detalhe: `número já usado por "${jaExiste.titulo}"`,
+          problemas: [],
+        }
+      else
+        return {
+          linha: l.linha,
+          acao: 'IGNORAR',
+          identificacao,
+          detalhe: `número já usado por "${jaExiste.titulo}"`,
+          problemas: [],
+        }
       if (jaExiste?.arquivadoEm) {
         r.acao = 'ERRO'
-        r.problemas = [{ linha: l.linha, mensagem: 'Este contrato está arquivado. Restaure-o antes de importar por cima.' }]
+        r.problemas = [
+          {
+            linha: l.linha,
+            mensagem: 'Este contrato está arquivado. Restaure-o antes de importar por cima.',
+          },
+        ]
         return r
       }
-      itens.push({ linha: l.linha, acao: r.acao as 'CRIAR' | 'ATUALIZAR', dados: this.dadosDoContrato(l.dados, parceiro, l.linha), alvoId: jaExiste?.id, resultado: r })
+      itens.push({
+        linha: l.linha,
+        acao: r.acao as 'CRIAR' | 'ATUALIZAR',
+        dados: this.dadosDoContrato(l.dados, parceiro, l.linha),
+        alvoId: jaExiste?.id,
+        resultado: r,
+      })
       return r
     })
-    return { linhas: resultado, itens, existentes: new Map(existentes.map(c => [c.id, c as unknown as Obj])) }
+    return {
+      linhas: resultado,
+      itens,
+      existentes: new Map(existentes.map((c) => [c.id, c as unknown as Obj])),
+    }
   }
 
-  private dadosDoContrato(c: ContratoImportado, parceiro: { id: string; razaoSocial: string; documento: string | null }, linha: number): Obj {
+  private dadosDoContrato(
+    c: ContratoImportado,
+    parceiro: { id: string; razaoSocial: string; documento: string | null },
+    linha: number,
+  ): Obj {
     return {
       numero: c.numero,
       titulo: c.titulo,
@@ -284,21 +466,24 @@ export class ImportService {
       dataAssinatura: c.dataAssinatura ?? null,
       objeto: c.objeto ? [c.objeto] : [],
       observacoes: c.observacoes ?? null,
-      partes: [{
-        id: `imp_${Date.now()}_${linha}`,
-        papel: 'CONTRATADO',
-        ref_tipo: 'PARCEIRO',
-        ref_id: parceiro.id,
-        nome: parceiro.razaoSocial,
-        documento: parceiro.documento ?? '',
-      }],
+      partes: [
+        {
+          id: `imp_${Date.now()}_${linha}`,
+          papel: 'CONTRATADO',
+          ref_tipo: 'PARCEIRO',
+          ref_id: parceiro.id,
+          nome: parceiro.razaoSocial,
+          documento: parceiro.documento ?? '',
+        },
+      ],
     }
   }
 
   private resumir(tipo: TipoImport, modo: ModoImport, linhas: LinhaResultado[]): ResultadoImport {
     const conta = (a: LinhaResultado['acao']) => linhas.filter((l) => l.acao === a).length
     return {
-      tipo, modo,
+      tipo,
+      modo,
       total: linhas.length,
       criar: conta('CRIAR'),
       atualizar: conta('ATUALIZAR'),
@@ -330,34 +515,59 @@ export class ImportService {
 
     const lote = await this.prisma.importacaoLote.create({
       data: {
-        organizationId, tipo, modo,
-        arquivoNome: arquivo.nome.slice(0, 255), arquivoSha256: arquivo.sha256, conteudoSha256: sha256DoConteudo(linhas),
-        autor: autor.nome, autorId: autor.id ?? null, iniciadoEm: new Date(inicio),
+        organizationId,
+        tipo,
+        modo,
+        arquivoNome: arquivo.nome.slice(0, 255),
+        arquivoSha256: arquivo.sha256,
+        conteudoSha256: sha256DoConteudo(linhas),
+        autor: autor.nome,
+        autorId: autor.id ?? null,
+        iniciadoEm: new Date(inicio),
       },
     })
 
-    let criados = 0, atualizados = 0, falhas = 0
+    let criados = 0,
+      atualizados = 0,
+      falhas = 0
     const gravar = (db: Db, item: ItemDoLote) =>
-      tipo === 'parceiros' ? this.gravarParceiro(db, item, organizationId, autor, lote.id) : this.gravarContrato(db, item, organizationId, autor, lote.id)
-    const contar = (item: ItemDoLote) => { if (item.acao === 'CRIAR') criados++; else atualizados++ }
+      tipo === 'parceiros'
+        ? this.gravarParceiro(db, item, organizationId, autor, lote.id)
+        : this.gravarContrato(db, item, organizationId, autor, lote.id)
+    const contar = (item: ItemDoLote) => {
+      if (item.acao === 'CRIAR') criados++
+      else atualizados++
+    }
 
     for (const pacote of emPacotes(itens)) {
       try {
-        await this.prisma.$transaction(async (tx) => { for (const item of pacote) await gravar(tx as unknown as Db, item) }, { timeout: 60_000 })
+        await this.prisma.$transaction(
+          async (tx) => {
+            for (const item of pacote) await gravar(tx as unknown as Db, item)
+          },
+          { timeout: 60_000 },
+        )
         pacote.forEach(contar)
       } catch {
         /* uma linha derrubou o pacote: refaz uma a uma, cada uma na sua transação */
         for (const item of pacote) {
           try {
-            await this.prisma.$transaction(async (tx) => { await gravar(tx as unknown as Db, item) })
+            await this.prisma.$transaction(async (tx) => {
+              await gravar(tx as unknown as Db, item)
+            })
             contar(item)
           } catch (e) {
             falhas++
             item.resultado.acao = 'ERRO'
-            const dup = conflitoDeDuplicado(e, String(item.dados.numero ?? item.dados.documento ?? ''))
+            const dup = conflitoDeDuplicado(
+              e,
+              String(item.dados.numero ?? item.dados.documento ?? ''),
+            )
             // A tela mostra a frase do duplicado, da regra ou a genérica com a referência;
             // o texto do banco vai só para o log (S-43).
-            const msg = dup ? (dup.getResponse() as { message: string }).message : fraseDoErro(e, requestIdAtual())
+            const msg = dup
+              ? (dup.getResponse() as { message: string }).message
+              : fraseDoErro(e, requestIdAtual())
             item.resultado.problemas = [{ linha: item.linha, mensagem: `Falhou ao gravar: ${msg}` }]
             this.logger.error(`import ${tipo} linha ${item.linha}: ${String(e)}`)
           }
@@ -369,41 +579,69 @@ export class ImportService {
     await this.prisma.importacaoLote.update({
       where: { id: lote.id },
       data: {
-        concluidoEm: new Date(), duracaoMs: Date.now() - inicio,
-        total: final.total, criados, atualizados, ignorados: final.ignorar, erros: final.erro,
+        concluidoEm: new Date(),
+        duracaoMs: Date.now() - inicio,
+        total: final.total,
+        criados,
+        atualizados,
+        ignorados: final.ignorar,
+        erros: final.erro,
       },
     })
-    this.logger.log(`import ${tipo} lote ${lote.id}: ${criados} criado(s), ${atualizados} atualizado(s), ${falhas} falha(s), por ${autor.nome}`)
+    this.logger.log(
+      `import ${tipo} lote ${lote.id}: ${criados} criado(s), ${atualizados} atualizado(s), ${falhas} falha(s), por ${autor.nome}`,
+    )
     return { ...final, aplicado: { criados, atualizados, falhas }, loteId: lote.id }
   }
 
   /* A trilha registra a ORIGEM: seis meses depois, "de onde veio este cadastro?" é a
      primeira pergunta quando um dado parece estranho. Registro, trilha e o antes/depois
      do lote vão juntos, na transação do pacote. */
-  private async gravarParceiro(db: Db, item: ItemDoLote, organizationId: string, autor: Autor, loteId: string) {
+  private async gravarParceiro(
+    db: Db,
+    item: ItemDoLote,
+    organizationId: string,
+    autor: Autor,
+    loteId: string,
+  ) {
     let antes: Obj | null = null
     let salvo: Obj & { id: string; updatedAt: Date }
     if (item.acao === 'ATUALIZAR' && item.alvoId) {
       const atual = await db.partner.findFirst({ where: { id: item.alvoId, organizationId } })
       if (!atual) throw new Error('o parceiro não existe mais')
       antes = fotografia(atual as unknown as Obj, CAMPOS_DO_PARCEIRO)
-      salvo = await db.partner.update({ where: { id: item.alvoId }, data: item.dados as never }) as never
+      salvo = (await db.partner.update({
+        where: { id: item.alvoId },
+        data: item.dados as never,
+      })) as never
     } else {
-      salvo = await db.partner.create({ data: { ...item.dados, organizationId } as never }) as never
+      salvo = (await db.partner.create({
+        data: { ...item.dados, organizationId } as never,
+      })) as never
     }
     const depois = fotografia(salvo, CAMPOS_DO_PARCEIRO)
     await db.partnerAuditLog.create({
       data: {
-        partnerId: salvo.id, user: autor.nome, userId: autor.id ?? null,
+        partnerId: salvo.id,
+        user: autor.nome,
+        userId: autor.id ?? null,
         event: antes ? 'ALTERADO' : 'EM_CADASTRAMENTO',
-        motivo: antes ? 'Atualizado por importação de planilha' : 'Criado por importação de planilha',
+        motivo: antes
+          ? 'Atualizado por importação de planilha'
+          : 'Criado por importação de planilha',
         changes: mudancasDaImportacao(antes, depois, ROTULO_PARCEIRO) as never,
       },
     })
     await this.registrar(db, loteId, item, 'PARCEIRO', salvo, antes, depois)
   }
 
-  private async gravarContrato(db: Db, item: ItemDoLote, organizationId: string, autor: Autor, loteId: string) {
+  private async gravarContrato(
+    db: Db,
+    item: ItemDoLote,
+    organizationId: string,
+    autor: Autor,
+    loteId: string,
+  ) {
     const dados = dinheiroParaGravar(item.dados)
     let antes: Obj | null = null
     let salvo: Obj & { id: string; updatedAt: Date }
@@ -411,27 +649,48 @@ export class ImportService {
       const atual = await db.contract.findFirst({ where: { id: item.alvoId, organizationId } })
       if (!atual) throw new Error('o contrato não existe mais')
       antes = fotografia(atual as unknown as Obj, CAMPOS_DO_CONTRATO)
-      salvo = await db.contract.update({ where: { id: item.alvoId }, data: dados as never }) as never
+      salvo = (await db.contract.update({
+        where: { id: item.alvoId },
+        data: dados as never,
+      })) as never
     } else {
-      salvo = await db.contract.create({ data: { ...dados, organizationId } as never }) as never
+      salvo = (await db.contract.create({ data: { ...dados, organizationId } as never })) as never
     }
     const depois = fotografia(salvo, CAMPOS_DO_CONTRATO)
     await db.contractAuditLog.create({
       data: {
-        contractId: salvo.id, user: autor.nome, userId: autor.id ?? null,
+        contractId: salvo.id,
+        user: autor.nome,
+        userId: autor.id ?? null,
         event: antes ? 'ATUALIZADO' : 'CRIADO',
-        motivo: antes ? 'Atualizado por importação de planilha' : 'Criado por importação de planilha',
+        motivo: antes
+          ? 'Atualizado por importação de planilha'
+          : 'Criado por importação de planilha',
         changes: mudancasDaImportacao(antes, depois, ROTULO_CONTRATO) as never,
       },
     })
     await this.registrar(db, loteId, item, 'CONTRATO', salvo, antes, depois)
   }
 
-  private registrar(db: Db, loteId: string, item: ItemDoLote, entidadeTipo: 'CONTRATO' | 'PARCEIRO', salvo: { id: string; updatedAt: Date }, antes: Obj | null, depois: Obj) {
+  private registrar(
+    db: Db,
+    loteId: string,
+    item: ItemDoLote,
+    entidadeTipo: 'CONTRATO' | 'PARCEIRO',
+    salvo: { id: string; updatedAt: Date },
+    antes: Obj | null,
+    depois: Obj,
+  ) {
     return db.importacaoRegistro.create({
       data: {
-        loteId, linha: item.linha, entidadeTipo, entidadeId: salvo.id, acao: item.acao,
-        antes: antes as never, depois: depois as never, versaoDepois: salvo.updatedAt,
+        loteId,
+        linha: item.linha,
+        entidadeTipo,
+        entidadeId: salvo.id,
+        acao: item.acao,
+        antes: antes as never,
+        depois: depois as never,
+        versaoDepois: salvo.updatedAt,
       },
     })
   }
@@ -451,51 +710,88 @@ export class ImportService {
    *  ao "antes". Tudo numa transação: ou o lote inteiro volta, ou nada muda. Se algum
    *  registro foi alterado depois da importação, recusa (409) dizendo quais. */
   async desfazer(loteId: string, organizationId: string, autor: Autor) {
-    const lote = await this.prisma.importacaoLote.findFirst({ where: { id: loteId, organizationId } })
+    const lote = await this.prisma.importacaoLote.findFirst({
+      where: { id: loteId, organizationId },
+    })
     if (!lote) throw new NotFoundException('Importação não encontrada')
-    if (lote.desfeitoEm) throw new ConflictException(`Esta importação já foi desfeita por ${lote.desfeitoPor ?? 'alguém'} em ${lote.desfeitoEm.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}.`)
-    if (!lote.concluidoEm) throw new ConflictException('Esta importação ainda está em andamento. Espere terminar para desfazer.')
+    if (lote.desfeitoEm)
+      throw new ConflictException(
+        `Esta importação já foi desfeita por ${lote.desfeitoPor ?? 'alguém'} em ${lote.desfeitoEm.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}.`,
+      )
+    if (!lote.concluidoEm)
+      throw new ConflictException(
+        'Esta importação ainda está em andamento. Espere terminar para desfazer.',
+      )
 
-    const registros = (await this.prisma.importacaoRegistro.findMany({ where: { loteId } })) as unknown as RegistroDoLote[]
-    const ids = registros.map(r => r.entidadeId)
+    const registros = (await this.prisma.importacaoRegistro.findMany({
+      where: { loteId },
+    })) as unknown as RegistroDoLote[]
+    const ids = registros.map((r) => r.entidadeId)
     const ehContrato = lote.tipo === 'contratos'
     const atuais = new Map<string, { updatedAt: Date; arquivadoEm: Date | null }>()
     for (const pacote of emPacotes(ids, 1000)) {
       const rows = ehContrato
-        ? await this.prisma.contract.findMany({ where: { organizationId, id: { in: pacote } }, select: { id: true, updatedAt: true, arquivadoEm: true } })
-        : await this.prisma.partner.findMany({ where: { organizationId, id: { in: pacote } }, select: { id: true, updatedAt: true, arquivadoEm: true } })
+        ? await this.prisma.contract.findMany({
+            where: { organizationId, id: { in: pacote } },
+            select: { id: true, updatedAt: true, arquivadoEm: true },
+          })
+        : await this.prisma.partner.findMany({
+            where: { organizationId, id: { in: pacote } },
+            select: { id: true, updatedAt: true, arquivadoEm: true },
+          })
       for (const r of rows) atuais.set(r.id, r)
     }
     const { desfazer, bloqueados } = planoDoDesfazer(registros, atuais)
     if (bloqueados.length) throw new ConflictException(fraseDosBloqueados(bloqueados))
 
     const agora = new Date()
-    await this.prisma.$transaction(async (txBruto) => {
-      const tx = txBruto as unknown as Db
-      for (const r of desfazer) {
-        const dados = r.acao === 'CRIAR'
-          ? dadosDeArquivar({ nome: autor.nome, id: autor.id }, agora)
-          : (ehContrato ? dinheiroParaGravar(r.antes ?? {}) : (r.antes ?? {}))
-        const onde = { id: r.entidadeId, organizationId, updatedAt: new Date(r.versaoDepois) }
-        const feito = ehContrato
-          ? await tx.contract.updateMany({ where: onde, data: dados as never })
-          : await tx.partner.updateMany({ where: onde, data: dados as never })
-        if (feito.count !== 1) throw new ConflictException(fraseDosBloqueados([r]))
-        const changes = r.acao === 'CRIAR'
-          ? mudancasDoArquivamento('ARQUIVADO', { arquivadoEm: null }, agora, { nome: autor.nome })
-          : mudancasDaImportacao(r.depois, r.antes ?? {}, ehContrato ? ROTULO_CONTRATO : ROTULO_PARCEIRO)
-        const trilha = {
-          user: autor.nome, userId: autor.id ?? null, event: 'IMPORTACAO_DESFEITA',
-          motivo: `Importação de ${lote.iniciadoEm.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })} (${lote.arquivoNome}) desfeita`,
-          changes: changes as never,
+    await this.prisma.$transaction(
+      async (txBruto) => {
+        const tx = txBruto as unknown as Db
+        for (const r of desfazer) {
+          const dados =
+            r.acao === 'CRIAR'
+              ? dadosDeArquivar({ nome: autor.nome, id: autor.id }, agora)
+              : ehContrato
+                ? dinheiroParaGravar(r.antes ?? {})
+                : (r.antes ?? {})
+          const onde = { id: r.entidadeId, organizationId, updatedAt: new Date(r.versaoDepois) }
+          const feito = ehContrato
+            ? await tx.contract.updateMany({ where: onde, data: dados as never })
+            : await tx.partner.updateMany({ where: onde, data: dados as never })
+          if (feito.count !== 1) throw new ConflictException(fraseDosBloqueados([r]))
+          const changes =
+            r.acao === 'CRIAR'
+              ? mudancasDoArquivamento('ARQUIVADO', { arquivadoEm: null }, agora, {
+                  nome: autor.nome,
+                })
+              : mudancasDaImportacao(
+                  r.depois,
+                  r.antes ?? {},
+                  ehContrato ? ROTULO_CONTRATO : ROTULO_PARCEIRO,
+                )
+          const trilha = {
+            user: autor.nome,
+            userId: autor.id ?? null,
+            event: 'IMPORTACAO_DESFEITA',
+            motivo: `Importação de ${lote.iniciadoEm.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })} (${lote.arquivoNome}) desfeita`,
+            changes: changes as never,
+          }
+          if (ehContrato)
+            await tx.contractAuditLog.create({ data: { contractId: r.entidadeId, ...trilha } })
+          else await tx.partnerAuditLog.create({ data: { partnerId: r.entidadeId, ...trilha } })
         }
-        if (ehContrato) await tx.contractAuditLog.create({ data: { contractId: r.entidadeId, ...trilha } })
-        else await tx.partnerAuditLog.create({ data: { partnerId: r.entidadeId, ...trilha } })
-      }
-      await tx.importacaoLote.update({ where: { id: loteId }, data: { desfeitoEm: agora, desfeitoPor: autor.nome, desfeitoPorId: autor.id ?? null } })
-    }, { timeout: 120_000 })
+        await tx.importacaoLote.update({
+          where: { id: loteId },
+          data: { desfeitoEm: agora, desfeitoPor: autor.nome, desfeitoPorId: autor.id ?? null },
+        })
+      },
+      { timeout: 120_000 },
+    )
 
-    this.logger.log(`import lote ${loteId} desfeito por ${autor.nome}: ${desfazer.length} registro(s)`)
+    this.logger.log(
+      `import lote ${loteId} desfeito por ${autor.nome}: ${desfazer.length} registro(s)`,
+    )
     return this.prisma.importacaoLote.findFirst({ where: { id: loteId } })
   }
 }
@@ -519,5 +815,8 @@ export function recusaDaPlanilha(
   const restantes = fora ? resposta.campos.filter((c) => !fora.has(c.secao)) : resposta.campos
   if (!restantes.length) return null
   if (restantes.length === resposta.campos.length) return resposta.message
-  return fraseDosFaltantes(restantes, (resposta.message ?? '').startsWith('Para ativar') ? 'ativar' : 'rascunho')
+  return fraseDosFaltantes(
+    restantes,
+    (resposta.message ?? '').startsWith('Para ativar') ? 'ativar' : 'rascunho',
+  )
 }

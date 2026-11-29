@@ -13,7 +13,10 @@ export class CancelInstanceDto {
   /** Confirmação para desfazer efeitos que já valem para fora (contrato vigente ou
    *  com movimento). Sem ela, o cancelamento é recusado com a lista do que está em
    *  jogo — decidir sozinho sobre contrato assinado não é papel do sistema. */
-  @ApiProperty({ description: 'Confirma o desfazimento de efeitos que exigem ciência', required: false })
+  @ApiProperty({
+    description: 'Confirma o desfazimento de efeitos que exigem ciência',
+    required: false,
+  })
   @IsOptional()
   @IsBoolean()
   confirmar?: boolean

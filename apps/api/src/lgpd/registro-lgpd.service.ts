@@ -2,17 +2,26 @@ import { Injectable } from '@nestjs/common'
 import { PrismaService } from '../prisma.service'
 
 export type TipoRegistroLgpd =
-  | 'PERMISSAO_CONCEDIDA' | 'PERMISSAO_RETIRADA'
-  | 'TITULAR_EXPORTACAO' | 'TITULAR_CORRECAO' | 'TITULAR_ELIMINACAO'
-  | 'RETENCAO_EXECUCAO' | 'RETENCAO_CONFIGURADA'
+  | 'PERMISSAO_CONCEDIDA'
+  | 'PERMISSAO_RETIRADA'
+  | 'TITULAR_EXPORTACAO'
+  | 'TITULAR_CORRECAO'
+  | 'TITULAR_ELIMINACAO'
+  | 'RETENCAO_EXECUCAO'
+  | 'RETENCAO_CONFIGURADA'
 
 export type AlvoLgpd = 'USUARIO' | 'PARCEIRO' | 'SISTEMA'
 
 /** Autor de uma operação de LGPD. `id` nulo = rotina automática. */
-export interface AutorLgpd { id: string | null; nome: string }
+export interface AutorLgpd {
+  id: string | null
+  nome: string
+}
 
 /** O que `registrar` precisa do cliente — o PrismaService ou o `tx` de uma transação. */
-export type ClienteRegistro = { registroLgpd: { create(args: { data: Record<string, unknown> }): Promise<unknown> } }
+export type ClienteRegistro = {
+  registroLgpd: { create(args: { data: Record<string, unknown> }): Promise<unknown> }
+}
 
 /**
  * Registro das operações de LGPD (tabela `lgpd_registros`, imutável por trigger).
@@ -59,7 +68,11 @@ export class RegistroLgpdService {
     })
     return linhas.map((l) => {
       let detalhe: unknown = {}
-      try { detalhe = JSON.parse(l.detalhe) } catch { detalhe = {} }
+      try {
+        detalhe = JSON.parse(l.detalhe)
+      } catch {
+        detalhe = {}
+      }
       return { ...l, detalhe }
     })
   }

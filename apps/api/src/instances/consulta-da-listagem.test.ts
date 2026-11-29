@@ -10,8 +10,11 @@ describe('consultaDaListagem (E-01: lista de instâncias com teto e ordem estáv
     expect(LIMITE_DA_LISTA_DE_INSTANCIAS).toBe(1000)
   })
   it('filtra por situação e por id, sempre dentro da organização', () => {
-    expect(consultaDaListagem('org1', { status: 'ERROR', id: 'i1' }).where)
-      .toEqual({ processDefinition: { organizationId: 'org1' }, status: 'ERROR', id: 'i1' })
+    expect(consultaDaListagem('org1', { status: 'ERROR', id: 'i1' }).where).toEqual({
+      processDefinition: { organizationId: 'org1' },
+      status: 'ERROR',
+      id: 'i1',
+    })
   })
   it('limite nulo traz tudo (o painel conta todas as instâncias)', () => {
     expect(consultaDaListagem('org1', { limite: null }).take).toBeUndefined()

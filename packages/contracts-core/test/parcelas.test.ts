@@ -3,22 +3,37 @@ import { num } from '../src/num'
 import { lancPago, lancPrevisto } from '../src/derive'
 import { gerarParcelas, parcelaNaComp, parcelaProvisoria, totaisAVencer } from '../src/parcelas'
 import { aplicarReajuste } from '../src/reajuste'
-import { cct20260001, despesaComReajuste, despesaSimples, reajusteParcelaAplicado } from './fixtures'
+import {
+  cct20260001,
+  despesaComReajuste,
+  despesaSimples,
+  reajusteParcelaAplicado,
+} from './fixtures'
 
 const makeId = (i: number) => `l${i + 1}`
 
 describe('gerarParcelas', () => {
   it('projeta N parcelas mensais a partir do início', () => {
-    const p = gerarParcelas(despesaSimples, { inicio: '2027-01-15', qtd: 3, valorBase: 1000, makeId })
-    expect(p.map(l => l.vencimento)).toEqual(['2027-01-15', '2027-02-15', '2027-03-15'])
+    const p = gerarParcelas(despesaSimples, {
+      inicio: '2027-01-15',
+      qtd: 3,
+      valorBase: 1000,
+      makeId,
+    })
+    expect(p.map((l) => l.vencimento)).toEqual(['2027-01-15', '2027-02-15', '2027-03-15'])
     /* parcela projetada nasce PREVISTA e sem valorPago — "pago" é derivado, não um campo */
-    expect(p.every(l => lancPrevisto(l) === 1000)).toBe(true)
-    expect(p.every(l => lancPago(l) === false)).toBe(true)
-    expect(p.every(l => l.valorPago === undefined)).toBe(true)
+    expect(p.every((l) => lancPrevisto(l) === 1000)).toBe(true)
+    expect(p.every((l) => lancPago(l) === false)).toBe(true)
+    expect(p.every((l) => l.valorPago === undefined)).toBe(true)
   })
 
   it('usa o reajuste já conhecido do mês da parcela, quando existe', () => {
-    const p = gerarParcelas(reajusteParcelaAplicado, { inicio: '2026-06-10', qtd: 2, valorBase: 1000, makeId })
+    const p = gerarParcelas(reajusteParcelaAplicado, {
+      inicio: '2026-06-10',
+      qtd: 2,
+      valorBase: 1000,
+      makeId,
+    })
     expect(lancPrevisto(p[0])).toBe(1100) // reajuste de 2026-01 já vale
   })
 
@@ -31,7 +46,8 @@ describe('gerarParcelas', () => {
 
 describe('parcelaProvisoria — derivada, nunca gravada', () => {
   it('contrato SEM linha de reajuste: nenhuma parcela é provisória', () => {
-    for (const l of despesaSimples.pagamentos) expect(parcelaProvisoria(despesaSimples, l)).toBe(false)
+    for (const l of despesaSimples.pagamentos)
+      expect(parcelaProvisoria(despesaSimples, l)).toBe(false)
   })
 
   it('o CCT_2026_0001 não tem reajuste — logo, nada provisório hoje', () => {
@@ -55,10 +71,24 @@ describe('parcelaProvisoria — derivada, nunca gravada', () => {
   })
 
   it('provisória ≡ será reprecificada: o conjunto bate com parcelasAlvo do próximo reajuste', () => {
-    const c = { ...despesaComReajuste, pagamentos: [...despesaComReajuste.pagamentos, { id: 'p13', status: 'previsto', vencimento: '2027-03-10', valor: 1000 }] }
-    const provisorias = c.pagamentos.filter((l: any) => parcelaProvisoria(c, l)).map((l: any) => l.id)
-    const r = aplicarReajuste(c, { id: 'x', reajusteId: 'r1', competencia: '2027-01', percentual: 10, base: 'parcela' })
-    const reprecificadas = r.pagamentos.filter(l => lancPrevisto(l) !== 1000).map(l => l.id)
+    const c = {
+      ...despesaComReajuste,
+      pagamentos: [
+        ...despesaComReajuste.pagamentos,
+        { id: 'p13', status: 'previsto', vencimento: '2027-03-10', valor: 1000 },
+      ],
+    }
+    const provisorias = c.pagamentos
+      .filter((l: any) => parcelaProvisoria(c, l))
+      .map((l: any) => l.id)
+    const r = aplicarReajuste(c, {
+      id: 'x',
+      reajusteId: 'r1',
+      competencia: '2027-01',
+      percentual: 10,
+      base: 'parcela',
+    })
+    const reprecificadas = r.pagamentos.filter((l) => lancPrevisto(l) !== 1000).map((l) => l.id)
     expect(provisorias).toEqual(reprecificadas)
   })
 
@@ -69,16 +99,25 @@ describe('parcelaProvisoria — derivada, nunca gravada', () => {
 
     /* aplica o reajuste de 2027-01: a parcela é reprecificada, mas o PRÓXIMO reajuste
        (2028-01) volta a alcançá-la — o valor de 2028-06 ainda vai mudar */
-    const r = aplicarReajuste(c1, { id: 'x', reajusteId: 'r1', competencia: '2027-01', percentual: 10, base: 'parcela' })
+    const r = aplicarReajuste(c1, {
+      id: 'x',
+      reajusteId: 'r1',
+      competencia: '2027-01',
+      percentual: 10,
+      base: 'parcela',
+    })
     const c2 = { ...c1, pagamentos: r.pagamentos, reajustesRealizados: [r.reajuste] }
-    const aindaDistante = c2.pagamentos.find(l => l.id === 'far')!
+    const aindaDistante = c2.pagamentos.find((l) => l.id === 'far')!
     expect(lancPrevisto(aindaDistante)).toBe(1100)
     expect(parcelaProvisoria(c2, aindaDistante)).toBe(true)
   })
 
   it('reajuste vencido e não aplicado torna provisórias as parcelas alcançadas, mesmo já vencidas', () => {
     /* data base 2020-01 + anual → próxima 2021-01, muito antes de hoje */
-    const c = { ...despesaSimples, reajustes: [{ id: 'r1', indice: '1', data: '2020-01-01', periodicidade: 'Anual' }] }
+    const c = {
+      ...despesaSimples,
+      reajustes: [{ id: 'r1', indice: '1', data: '2020-01-01', periodicidade: 'Anual' }],
+    }
     const vencidaNaoPaga = c.pagamentos[5]
     expect(vencidaNaoPaga.status).toBe('previsto')
     expect(parcelaProvisoria(c, vencidaNaoPaga)).toBe(true)
@@ -97,7 +136,13 @@ describe('totaisAVencer', () => {
   })
 
   it('parcelas além do próximo reajuste contam como provisórias', () => {
-    const c = { ...despesaComReajuste, pagamentos: [...despesaComReajuste.pagamentos, { id: 'p13', status: 'previsto', vencimento: '2027-03-10', valor: 1000 }] }
+    const c = {
+      ...despesaComReajuste,
+      pagamentos: [
+        ...despesaComReajuste.pagamentos,
+        { id: 'p13', status: 'previsto', vencimento: '2027-03-10', valor: 1000 },
+      ],
+    }
     const t = totaisAVencer(c, c.pagamentos, '2026-07-01')
     expect(t.provisorio).toBe(1000)
     expect(t.firme).toBe(6000)
@@ -109,7 +154,13 @@ describe('parcela não reajustável nunca é provisória', () => {
     const c: any = {
       ...despesaComReajuste,
       pagamentos: [
-        { id: 'fixa', status: 'previsto', vencimento: '2028-01-10', valor: 150000, reajustavel: false },
+        {
+          id: 'fixa',
+          status: 'previsto',
+          vencimento: '2028-01-10',
+          valor: 150000,
+          reajustavel: false,
+        },
         { id: 'reaj', status: 'previsto', vencimento: '2028-01-10', valor: 1000 },
       ],
     }

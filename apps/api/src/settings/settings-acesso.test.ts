@@ -7,7 +7,9 @@ import type { CurrentUserData } from '../auth/current-user.decorator'
 function montar() {
   const service = {
     get: vi.fn(async (_o: string, key: string) => ({ key, value: 'v' })),
-    getMany: vi.fn(async (_o: string, keys: string[]) => Object.fromEntries(keys.map((k) => [k, 'v']))),
+    getMany: vi.fn(async (_o: string, keys: string[]) =>
+      Object.fromEntries(keys.map((k) => [k, 'v'])),
+    ),
     put: vi.fn(async (_o: string, key: string, value: unknown) => ({ key, value })),
   }
   const controller = new SettingsController(service as unknown as SettingsService)
@@ -31,13 +33,17 @@ describe('/settings conferindo a regra da chave', () => {
 
   it('usuário comum não grava chave inventada', () => {
     const { controller, service } = montar()
-    expect(() => controller.put('nxt:qualquer:coisa', { value: 1 }, 'org', comum)).toThrow(ForbiddenException)
+    expect(() => controller.put('nxt:qualquer:coisa', { value: 1 }, 'org', comum)).toThrow(
+      ForbiddenException,
+    )
     expect(service.put).not.toHaveBeenCalled()
   })
 
   it('usuário comum não grava configuração da organização', () => {
     const { controller } = montar()
-    expect(() => controller.put('nxt:settings:contratos:tipos', { value: [] }, 'org', comum)).toThrow(ForbiddenException)
+    expect(() =>
+      controller.put('nxt:settings:contratos:tipos', { value: [] }, 'org', comum),
+    ).toThrow(ForbiddenException)
   })
 
   it('usuário comum continua gravando o layout das colunas e a preferência pessoal', async () => {
@@ -50,7 +56,10 @@ describe('/settings conferindo a regra da chave', () => {
 
   it('usuário comum lê a tabela auxiliar', async () => {
     const { controller } = montar()
-    expect(await controller.get('nxt:settings:contratos:tipos', 'org', comum)).toEqual({ key: 'nxt:settings:contratos:tipos', value: 'v' })
+    expect(await controller.get('nxt:settings:contratos:tipos', 'org', comum)).toEqual({
+      key: 'nxt:settings:contratos:tipos',
+      value: 'v',
+    })
   })
 
   it('leitura em lote devolve null na chave fechada, sem derrubar as outras', async () => {

@@ -1,6 +1,13 @@
 import {
-  abasDaAtividade, acaoDaGravacao, faltantesDaGravacao, faltantesDaTarefa, reconcileNative, screenEntityFromVars, travasDaEtapa,
-  type CampoFaltante, type Screen,
+  abasDaAtividade,
+  acaoDaGravacao,
+  faltantesDaGravacao,
+  faltantesDaTarefa,
+  reconcileNative,
+  screenEntityFromVars,
+  travasDaEtapa,
+  type CampoFaltante,
+  type Screen,
 } from '@nxt/screens-core'
 import type { StepFormSchema } from '@nxt/types'
 import type { PrismaService } from '../prisma.service'
@@ -23,11 +30,15 @@ export async function faltantesAoConcluir(
   const [contrato, telas, valores] = await Promise.all([
     prisma.contract.findFirst({ where: { id: contratoId, organizationId } }),
     prisma.screen.findMany({
-      where:   { id: { in: abasDaAtividade(step).map(a => a.screenRef) }, organizationId, subjectType: 'CONTRATO' },
+      where: {
+        id: { in: abasDaAtividade(step).map((a) => a.screenRef) },
+        organizationId,
+        subjectType: 'CONTRATO',
+      },
       include: { sections: { orderBy: { order: 'asc' } }, fields: { orderBy: { order: 'asc' } } },
     }),
     prisma.screenFieldValue.findMany({
-      where:  { organizationId, subjectType: 'CONTRACT', subjectId: contratoId },
+      where: { organizationId, subjectType: 'CONTRACT', subjectId: contratoId },
       select: { fieldId: true, value: true },
     }),
   ])
@@ -37,7 +48,7 @@ export async function faltantesAoConcluir(
     step,
     telas: (telas as unknown as Screen[]).map(reconcileNative),
     registro: contrato as unknown as Record<string, unknown>,
-    valores: Object.fromEntries(valores.map(r => [r.fieldId, r.value])),
+    valores: Object.fromEntries(valores.map((r) => [r.fieldId, r.value])),
   })
 }
 
@@ -53,17 +64,23 @@ export async function ativacaoAoConcluir(
   step: StepFormSchema | undefined,
   variaveis: Record<string, unknown>,
 ): Promise<{ contratoId: string; faltantes: CampoFaltante[] } | null> {
-  if (!step?.ativaContratoAoConcluir || !step.screenRef || step.screenSubject !== 'CONTRATO' || step.entityMode === 'VIEW') return null
+  if (
+    !step?.ativaContratoAoConcluir ||
+    !step.screenRef ||
+    step.screenSubject !== 'CONTRATO' ||
+    step.entityMode === 'VIEW'
+  )
+    return null
   const contratoId = screenEntityFromVars(step, variaveis)
   if (!contratoId) return null
   const [contrato, tela, valores] = await Promise.all([
     prisma.contract.findFirst({ where: { id: contratoId, organizationId } }),
     prisma.screen.findFirst({
-      where:   { id: step.screenRef, organizationId, subjectType: 'CONTRATO' },
+      where: { id: step.screenRef, organizationId, subjectType: 'CONTRATO' },
       include: { sections: { orderBy: { order: 'asc' } }, fields: { orderBy: { order: 'asc' } } },
     }),
     prisma.screenFieldValue.findMany({
-      where:  { organizationId, subjectType: 'CONTRACT', subjectId: contratoId },
+      where: { organizationId, subjectType: 'CONTRACT', subjectId: contratoId },
       select: { fieldId: true, value: true },
     }),
   ])
@@ -73,10 +90,11 @@ export async function ativacaoAoConcluir(
   if (acaoDaGravacao('CONTRATO', antes, depois) !== 'ativar') return null
   const faltantes = faltantesDaGravacao({
     subject: 'CONTRATO',
-    screen:  tela ? reconcileNative(tela as unknown as Screen) : null,
-    lock:    travasDaEtapa(step, step.screenRef) ?? {},
-    antes, depois,
-    customAntes: Object.fromEntries(valores.map(r => [r.fieldId, r.value])),
+    screen: tela ? reconcileNative(tela as unknown as Screen) : null,
+    lock: travasDaEtapa(step, step.screenRef) ?? {},
+    antes,
+    depois,
+    customAntes: Object.fromEntries(valores.map((r) => [r.fieldId, r.value])),
   })
   return { contratoId, faltantes }
 }

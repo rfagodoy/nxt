@@ -23,7 +23,11 @@ function cookieOptions() {
   }
 }
 
-export function setAuthCookies(store: CookieStore, accessToken: string, refreshToken: string): void {
+export function setAuthCookies(
+  store: CookieStore,
+  accessToken: string,
+  refreshToken: string,
+): void {
   store.set(SESSION_COOKIE, accessToken, cookieOptions())
   store.set(REFRESH_COOKIE, refreshToken, cookieOptions())
 }
@@ -49,7 +53,10 @@ async function callRefresh(oldToken: string, clientIp?: string): Promise<Refresh
   try {
     const res = await fetch(`${urlDaApi()}/api/auth/refresh`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(clientIp ? { 'x-forwarded-for': clientIp } : {}) },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(clientIp ? { 'x-forwarded-for': clientIp } : {}),
+      },
       body: JSON.stringify({ refreshToken: oldToken }),
     })
     if (!res.ok) return null

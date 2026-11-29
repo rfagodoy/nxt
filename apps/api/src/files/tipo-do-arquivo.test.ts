@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { detectarTipoDoArquivo } from './tipo-do-arquivo'
 
 const b = (...partes: Array<string | number[]>) =>
-  Buffer.concat(partes.map((p) => (typeof p === 'string' ? Buffer.from(p, 'latin1') : Buffer.from(p))))
+  Buffer.concat(
+    partes.map((p) => (typeof p === 'string' ? Buffer.from(p, 'latin1') : Buffer.from(p))),
+  )
 
 const PDF = b('%PDF-1.7\n%âãÏÓ\n1 0 obj')
 const PNG = b([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], [0, 0, 0, 13])
@@ -21,7 +23,11 @@ describe('detectarTipoDoArquivo (S-39)', () => {
     [WEBP, 'img.webp', 'image/webp'],
     [ZIP, 'planilha.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
     [ZIP, 'texto.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
-    [ZIP, 'slides.pptx', 'application/vnd.openxmlformats-officedocument.presentationml.presentation'],
+    [
+      ZIP,
+      'slides.pptx',
+      'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    ],
     [ZIP, 'pacote.zip', 'application/zip'],
     [ZIP, 'texto.odt', 'application/vnd.oasis.opendocument.text'],
     [OLE, 'antigo.doc', 'application/msword'],

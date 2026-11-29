@@ -10,7 +10,10 @@ const JANELA_MS = 23 * 60 * 60_000
 @Injectable()
 export class RetencaoAgendadorService implements OnModuleInit {
   private readonly logger = new Logger('RetencaoLgpd')
-  constructor(private readonly retencao: RetencaoService, private readonly trava: TravaService) {}
+  constructor(
+    private readonly retencao: RetencaoService,
+    private readonly trava: TravaService,
+  ) {}
 
   onModuleInit() {
     // longe do boot e das outras rotinas (motor de datas, varredura de prazos)
@@ -20,7 +23,12 @@ export class RetencaoAgendadorService implements OnModuleInit {
 
   private async rodar() {
     try {
-      await this.trava.executar('retencao-lgpd', JANELA_MS, () => this.retencao.executarTodas(), false)
+      await this.trava.executar(
+        'retencao-lgpd',
+        JANELA_MS,
+        () => this.retencao.executarTodas(),
+        false,
+      )
     } catch (e) {
       this.logger.error(`rotina de retenção falhou: ${String(e)}`)
     }

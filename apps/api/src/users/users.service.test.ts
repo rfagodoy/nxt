@@ -5,10 +5,25 @@ import { UsersService } from './users.service'
 
 const autor = { sub: 'admin1', name: 'Admin' }
 
-function montar(opcoes: { alvo?: Record<string, unknown> | null; outrosAdmins?: number; emailEmUso?: boolean; erroNaTransacao?: unknown } = {}) {
-  const alvo = opcoes.alvo === undefined
-    ? { id: 'u1', organizationId: 'org_a', email: 'ana@empresa.com.br', name: 'Ana', role: 'user', status: 'ATIVO' }
-    : opcoes.alvo
+function montar(
+  opcoes: {
+    alvo?: Record<string, unknown> | null
+    outrosAdmins?: number
+    emailEmUso?: boolean
+    erroNaTransacao?: unknown
+  } = {},
+) {
+  const alvo =
+    opcoes.alvo === undefined
+      ? {
+          id: 'u1',
+          organizationId: 'org_a',
+          email: 'ana@empresa.com.br',
+          name: 'Ana',
+          role: 'user',
+          status: 'ATIVO',
+        }
+      : opcoes.alvo
   const prisma: Record<string, any> = {
     user: {
       findFirst: vi.fn(async ({ where }: { where: Record<string, unknown> }) => {
@@ -17,7 +32,10 @@ function montar(opcoes: { alvo?: Record<string, unknown> | null; outrosAdmins?: 
       }),
       count: vi.fn(async () => opcoes.outrosAdmins ?? 1),
       update: vi.fn(async ({ data }: { data: Record<string, unknown> }) => ({ ...alvo, ...data })),
-      create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => ({ id: 'novo', ...data })),
+      create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => ({
+        id: 'novo',
+        ...data,
+      })),
     },
     refreshToken: { updateMany: vi.fn(async () => ({ count: 1 })) },
     userAuditLog: { create: vi.fn(async () => ({})) },
@@ -32,19 +50,35 @@ function montar(opcoes: { alvo?: Record<string, unknown> | null; outrosAdmins?: 
 describe('UsersService.create (S-05, S-47, L-08)', () => {
   it('nasce com senha provisória e grava a trilha', async () => {
     const { prisma, service } = montar()
-    await service.create('org_a', { name: 'Bia', email: 'Bia@Empresa.com.br', password: 'Provisoria-forte-1' }, autor)
-    expect(prisma.user.create).toHaveBeenCalledWith(expect.objectContaining({
-      data: expect.objectContaining({ email: 'bia@empresa.com.br', mustChangePassword: true }),
-    }))
-    expect(prisma.userAuditLog.create).toHaveBeenCalledWith({ data: expect.objectContaining({ evento: 'CRIADO', autorId: 'admin1' }) })
+    await service.create(
+      'org_a',
+      { name: 'Bia', email: 'Bia@Empresa.com.br', password: 'Provisoria-forte-1' },
+      autor,
+    )
+    expect(prisma.user.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ email: 'bia@empresa.com.br', mustChangePassword: true }),
+      }),
+    )
+    expect(prisma.userAuditLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ evento: 'CRIADO', autorId: 'admin1' }),
+    })
   })
 
   it('recusa e-mail já usado em QUALQUER organização, com a mesma mensagem', async () => {
     const { prisma, service } = montar({ emailEmUso: true })
-    await expect(service.create('org_a', { name: 'Bia', email: 'bia@empresa.com.br', password: 'Provisoria-forte-1' }, autor))
-      .rejects.toThrow(new ConflictException('Já existe um usuário com esse e-mail'))
+    await expect(
+      service.create(
+        'org_a',
+        { name: 'Bia', email: 'bia@empresa.com.br', password: 'Provisoria-forte-1' },
+        autor,
+      ),
+    ).rejects.toThrow(new ConflictException('Já existe um usuário com esse e-mail'))
     // a busca não filtra pela organização: e-mail é único no sistema inteiro
-    expect(prisma.user.findFirst).toHaveBeenCalledWith({ where: { email: 'bia@empresa.com.br' }, select: { id: true } })
+    expect(prisma.user.findFirst).toHaveBeenCalledWith({
+      where: { email: 'bia@empresa.com.br' },
+      select: { id: true },
+    })
     expect(prisma.user.create).not.toHaveBeenCalled()
   })
 })
@@ -56,12 +90,19 @@ describe('UsersService.update (S-16, S-24, L-08)', () => {
     expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function), {
       isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
     })
-    expect(prisma.user.update).toHaveBeenCalledWith(expect.objectContaining({
-      data: expect.objectContaining({ role: 'admin', sessionVersion: { increment: 1 } }),
-    }))
+    expect(prisma.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ role: 'admin', sessionVersion: { increment: 1 } }),
+      }),
+    )
     expect(prisma.refreshToken.updateMany).toHaveBeenCalled()
     expect(prisma.userAuditLog.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ evento: 'PAPEL_ALTERADO', userId: 'u1', organizationId: 'org_a', autor: 'Admin' }),
+      data: expect.objectContaining({
+        evento: 'PAPEL_ALTERADO',
+        userId: 'u1',
+        organizationId: 'org_a',
+        autor: 'Admin',
+      }),
     })
   })
 
@@ -75,18 +116,32 @@ describe('UsersService.update (S-16, S-24, L-08)', () => {
 
   it('último admin ativo: recusa dentro da transação, sem gravar', async () => {
     const { prisma, service } = montar({
-      alvo: { id: 'u1', organizationId: 'org_a', email: 'a@b.com.br', name: 'Ana', role: 'admin', status: 'ATIVO' },
+      alvo: {
+        id: 'u1',
+        organizationId: 'org_a',
+        email: 'a@b.com.br',
+        name: 'Ana',
+        role: 'admin',
+        status: 'ATIVO',
+      },
       outrosAdmins: 0,
     })
-    await expect(service.update('org_a', 'u1', { status: 'INATIVO' }, autor)).rejects.toBeInstanceOf(BadRequestException)
+    await expect(
+      service.update('org_a', 'u1', { status: 'INATIVO' }, autor),
+    ).rejects.toBeInstanceOf(BadRequestException)
     expect(prisma.user.update).not.toHaveBeenCalled()
     expect(prisma.userAuditLog.create).not.toHaveBeenCalled()
   })
 
   it('conflito de serialização (duas alterações ao mesmo tempo) → 409 com mensagem clara', async () => {
-    const erro = new Prisma.PrismaClientKnownRequestError('conflito', { code: 'P2034', clientVersion: 'x' })
+    const erro = new Prisma.PrismaClientKnownRequestError('conflito', {
+      code: 'P2034',
+      clientVersion: 'x',
+    })
     const { service } = montar({ erroNaTransacao: erro })
-    await expect(service.update('org_a', 'u1', { role: 'admin' }, autor)).rejects.toBeInstanceOf(ConflictException)
+    await expect(service.update('org_a', 'u1', { role: 'admin' }, autor)).rejects.toBeInstanceOf(
+      ConflictException,
+    )
   })
 })
 

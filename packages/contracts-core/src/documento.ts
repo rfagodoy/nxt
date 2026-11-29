@@ -35,10 +35,12 @@ function cnpjDv(base: string, weights: number[]): number {
 export function isValidCNPJ(value: string): boolean {
   const cnpj = (value ?? '').replace(/[^0-9A-Za-z]/g, '').toUpperCase()
   if (cnpj.length !== 14) return false
-  if (!/^\d{2}$/.test(cnpj.slice(12))) return false      // DV é sempre numérico
+  if (!/^\d{2}$/.test(cnpj.slice(12))) return false // DV é sempre numérico
   if (/^(.)\1{11}$/.test(cnpj.slice(0, 12))) return false // base toda igual (000…, AAA…) → inválida
-  return cnpjDv(cnpj.slice(0, 12), CNPJ_W1) === Number(cnpj[12])
-      && cnpjDv(cnpj.slice(0, 13), CNPJ_W2) === Number(cnpj[13])
+  return (
+    cnpjDv(cnpj.slice(0, 12), CNPJ_W1) === Number(cnpj[12]) &&
+    cnpjDv(cnpj.slice(0, 13), CNPJ_W2) === Number(cnpj[13])
+  )
 }
 
 /**

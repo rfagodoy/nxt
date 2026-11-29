@@ -28,15 +28,26 @@ export interface ResumoRetencao {
 @Injectable()
 export class RetencaoService {
   private readonly logger = new Logger('RetencaoLgpd')
-  constructor(private readonly prisma: PrismaService, private readonly registro: RegistroLgpdService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly registro: RegistroLgpdService,
+  ) {}
 
   async obter(organizationId: string): Promise<PrazosRetencao> {
     const r = await this.prisma.retencaoLgpd.findUnique({ where: { organizationId } })
     if (!r) return { ...SEM_PRAZOS }
-    return { parceiroInativoDias: r.parceiroInativoDias, trilhaDias: r.trilhaDias, anexosDias: r.anexosDias }
+    return {
+      parceiroInativoDias: r.parceiroInativoDias,
+      trilhaDias: r.trilhaDias,
+      anexosDias: r.anexosDias,
+    }
   }
 
-  async salvar(organizationId: string, prazos: PrazosRetencao, autor: AutorLgpd): Promise<PrazosRetencao> {
+  async salvar(
+    organizationId: string,
+    prazos: PrazosRetencao,
+    autor: AutorLgpd,
+  ): Promise<PrazosRetencao> {
     const novos: PrazosRetencao = {
       parceiroInativoDias: prazos.parceiroInativoDias ?? null,
       trilhaDias: prazos.trilhaDias ?? null,
@@ -51,28 +62,48 @@ export class RetencaoService {
       update: { ...novos, atualizadoPor: autor.nome },
     })
     await this.registro.registrar({
-      organizationId, tipo: 'RETENCAO_CONFIGURADA', autor, alvoTipo: 'SISTEMA', detalhe: { antes, depois: novos },
+      organizationId,
+      tipo: 'RETENCAO_CONFIGURADA',
+      autor,
+      alvoTipo: 'SISTEMA',
+      detalhe: { antes, depois: novos },
     })
     return novos
   }
 
-  async executar(organizationId: string, autor: AutorLgpd, agora = new Date()): Promise<ResumoRetencao> {
+  async executar(
+    organizationId: string,
+    autor: AutorLgpd,
+    agora = new Date(),
+  ): Promise<ResumoRetencao> {
     const plano = planoDeRetencao(await this.obter(organizationId), agora)
     const resumo: ResumoRetencao = {
-      configurado: plano.configurado, parceirosAnonimizados: 0, parceirosMantidosPorContrato: 0,
-      trilhaParaODba: null, contratosComAnexosParaODba: null, mensagem: '',
+      configurado: plano.configurado,
+      parceirosAnonimizados: 0,
+      parceirosMantidosPorContrato: 0,
+      trilhaParaODba: null,
+      contratosComAnexosParaODba: null,
+      mensagem: '',
     }
 
     if (!plano.configurado) {
       resumo.mensagem = 'Nenhum prazo de retenção configurado: nada foi feito.'
-      await this.registro.registrar({ organizationId, tipo: 'RETENCAO_EXECUCAO', autor, alvoTipo: 'SISTEMA', detalhe: { ...resumo } })
+      await this.registro.registrar({
+        organizationId,
+        tipo: 'RETENCAO_EXECUCAO',
+        autor,
+        alvoTipo: 'SISTEMA',
+        detalhe: { ...resumo },
+      })
       return resumo
     }
 
     if (plano.parceiros) {
       const candidatos = await this.prisma.partner.findMany({
         where: {
-          organizationId, anonimizadoEm: null, updatedAt: { lt: plano.parceiros },
+          organizationId,
+          anonimizadoEm: null,
+          updatedAt: { lt: plano.parceiros },
           // inativo, ou arquivado (exclusão lógica da Etapa 4, marcada em `arquivadoEm`), sem
           // alteração no prazo
           OR: [{ status: 'INATIVO' }, { arquivadoEm: { not: null } }],
@@ -87,7 +118,13 @@ export class RetencaoService {
           continue
         }
         await this.prisma.$transaction(async (tx) => {
-          await anonimizarParceiro(tx as never, p, autor, 'Retenção: prazo de parceiro inativo vencido', agora)
+          await anonimizarParceiro(
+            tx as never,
+            p,
+            autor,
+            'Retenção: prazo de parceiro inativo vencido',
+            agora,
+          )
         })
         resumo.parceirosAnonimizados++
       }
@@ -98,11 +135,21 @@ export class RetencaoService {
       /* As trilhas não têm FK para o registro (L-06: sobrevivem a ele), então a organização
          vem do cadastro que cada linha descreve. Só conta: apagar é do DBA (retencao.md). */
       const limite = antes.lt
-      const contar = (sql: Promise<Array<{ n: number | bigint }>>) => sql.then((r) => Number(r[0]?.n ?? 0))
+      const contar = (sql: Promise<Array<{ n: number | bigint }>>) =>
+        sql.then((r) => Number(r[0]?.n ?? 0))
       const [parc, contr, proc] = await Promise.all([
-        contar(this.prisma.$queryRaw`SELECT COUNT(*) AS n FROM partner_audit_logs a JOIN partners p ON p.id = a.partnerId WHERE p.organizationId = ${organizationId} AND a.createdAt < ${limite}`),
-        contar(this.prisma.$queryRaw`SELECT COUNT(*) AS n FROM contract_audit_logs a JOIN contracts c ON c.id = a.contractId WHERE c.organizationId = ${organizationId} AND a.createdAt < ${limite}`),
-        contar(this.prisma.$queryRaw`SELECT COUNT(*) AS n FROM process_audit_logs a JOIN process_definitions d ON d.id = a.processId WHERE d.organizationId = ${organizationId} AND a.createdAt < ${limite}`),
+        contar(
+          this.prisma
+            .$queryRaw`SELECT COUNT(*) AS n FROM partner_audit_logs a JOIN partners p ON p.id = a.partnerId WHERE p.organizationId = ${organizationId} AND a.createdAt < ${limite}`,
+        ),
+        contar(
+          this.prisma
+            .$queryRaw`SELECT COUNT(*) AS n FROM contract_audit_logs a JOIN contracts c ON c.id = a.contractId WHERE c.organizationId = ${organizationId} AND a.createdAt < ${limite}`,
+        ),
+        contar(
+          this.prisma
+            .$queryRaw`SELECT COUNT(*) AS n FROM process_audit_logs a JOIN process_definitions d ON d.id = a.processId WHERE d.organizationId = ${organizationId} AND a.createdAt < ${limite}`,
+        ),
       ])
       resumo.trilhaParaODba = parc + contr + proc
     }
@@ -112,16 +159,36 @@ export class RetencaoService {
         where: { organizationId, updatedAt: { lt: plano.anexos } },
         select: { situacao: true },
       })
-      resumo.contratosComAnexosParaODba = contratos.filter((c) => isContratoEncerrado(c.situacao)).length
+      resumo.contratosComAnexosParaODba = contratos.filter((c) =>
+        isContratoEncerrado(c.situacao),
+      ).length
     }
 
-    resumo.mensagem = [
-      `${resumo.parceirosAnonimizados} parceiro(s) anonimizado(s)`,
-      resumo.parceirosMantidosPorContrato ? `${resumo.parceirosMantidosPorContrato} mantido(s) por contrato em andamento` : '',
-      resumo.trilhaParaODba !== null ? `${resumo.trilhaParaODba} linha(s) de trilha aguardam o procedimento do DBA` : '',
-      resumo.contratosComAnexosParaODba !== null ? `${resumo.contratosComAnexosParaODba} contrato(s) com anexos aguardam o procedimento do DBA` : '',
-    ].filter(Boolean).join('; ') + '.'
-    await this.registro.registrar({ organizationId, tipo: 'RETENCAO_EXECUCAO', autor, alvoTipo: 'SISTEMA', detalhe: { ...resumo } }, this.prisma as unknown as ClienteRegistro)
+    resumo.mensagem =
+      [
+        `${resumo.parceirosAnonimizados} parceiro(s) anonimizado(s)`,
+        resumo.parceirosMantidosPorContrato
+          ? `${resumo.parceirosMantidosPorContrato} mantido(s) por contrato em andamento`
+          : '',
+        resumo.trilhaParaODba !== null
+          ? `${resumo.trilhaParaODba} linha(s) de trilha aguardam o procedimento do DBA`
+          : '',
+        resumo.contratosComAnexosParaODba !== null
+          ? `${resumo.contratosComAnexosParaODba} contrato(s) com anexos aguardam o procedimento do DBA`
+          : '',
+      ]
+        .filter(Boolean)
+        .join('; ') + '.'
+    await this.registro.registrar(
+      {
+        organizationId,
+        tipo: 'RETENCAO_EXECUCAO',
+        autor,
+        alvoTipo: 'SISTEMA',
+        detalhe: { ...resumo },
+      },
+      this.prisma as unknown as ClienteRegistro,
+    )
     return resumo
   }
 

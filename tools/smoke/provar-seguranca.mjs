@@ -32,7 +32,13 @@ const email = (quem) => `prova-${quem}-${sx}@nxt-prova.com.br`
 let pass = 0
 let fail = 0
 const check = (ok, rotulo, extra = '') => {
-  if (ok) { pass++; console.log(`  OK    ${rotulo}`) } else { fail++; console.log(`  FALHA ${rotulo} ${extra}`) }
+  if (ok) {
+    pass++
+    console.log(`  OK    ${rotulo}`)
+  } else {
+    fail++
+    console.log(`  FALHA ${rotulo} ${extra}`)
+  }
 }
 
 // Mesmo formato de apps/api/src/auth/password.ts (scrypt$salt$hash).
@@ -52,7 +58,11 @@ async function chamar(metodo, caminho, { token, corpo } = {}) {
   })
   const texto = await r.text()
   let json = null
-  try { json = JSON.parse(texto) } catch { /* sem corpo JSON */ }
+  try {
+    json = JSON.parse(texto)
+  } catch {
+    /* sem corpo JSON */
+  }
   return { status: r.status, texto, json }
 }
 
@@ -78,35 +88,93 @@ const ids = {}
 
 async function preparar() {
   const hash = hashSenha(SENHA)
-  for (const [org, lado] of [[ORG_P, 'P'], [ORG_Q, 'Q']]) {
-    await prisma.organization.create({ data: { id: org, externalId: org, name: `${MARCA}-${lado}`, slug: org } })
+  for (const [org, lado] of [
+    [ORG_P, 'P'],
+    [ORG_Q, 'Q'],
+  ]) {
+    await prisma.organization.create({
+      data: { id: org, externalId: org, name: `${MARCA}-${lado}`, slug: org },
+    })
   }
   const criar = async (quem, org, role, extra = {}) =>
-    (await prisma.user.create({
-      data: { organizationId: org, email: email(quem), name: `${MARCA} ${quem}`, role, passwordHash: hash, mustChangePassword: false, ...extra },
-    })).id
+    (
+      await prisma.user.create({
+        data: {
+          organizationId: org,
+          email: email(quem),
+          name: `${MARCA} ${quem}`,
+          role,
+          passwordHash: hash,
+          mustChangePassword: false,
+          ...extra,
+        },
+      })
+    ).id
   ids.adminP = await criar('admin-p', ORG_P, 'admin')
   ids.comumP = await criar('comum-p', ORG_P, 'user')
   ids.inativarP = await criar('inativar-p', ORG_P, 'user')
   ids.rebaixarP = await criar('rebaixar-p', ORG_P, 'admin')
   ids.provisoriaP = await criar('provisoria-p', ORG_P, 'user', { mustChangePassword: true })
   ids.adminQ = await criar('admin-q', ORG_Q, 'admin')
-  ids.contratoP = (await prisma.contract.create({ data: { organizationId: ORG_P, numero: `${MARCA}-P-1`, titulo: `${MARCA}-P contrato`, tipo: 'SERVICO' } })).id
-  ids.contratoQ = (await prisma.contract.create({ data: { organizationId: ORG_Q, numero: `${MARCA}-Q-1`, titulo: `${MARCA}-Q contrato`, tipo: 'SERVICO' } })).id
-  ids.parceiroP = (await prisma.partner.create({ data: { organizationId: ORG_P, categoria: 'PJ_BR', razaoSocial: `${MARCA}-P parceiro` } })).id
-  ids.parceiroQ = (await prisma.partner.create({ data: { organizationId: ORG_Q, categoria: 'PJ_BR', razaoSocial: `${MARCA}-Q parceiro` } })).id
+  ids.contratoP = (
+    await prisma.contract.create({
+      data: {
+        organizationId: ORG_P,
+        numero: `${MARCA}-P-1`,
+        titulo: `${MARCA}-P contrato`,
+        tipo: 'SERVICO',
+      },
+    })
+  ).id
+  ids.contratoQ = (
+    await prisma.contract.create({
+      data: {
+        organizationId: ORG_Q,
+        numero: `${MARCA}-Q-1`,
+        titulo: `${MARCA}-Q contrato`,
+        tipo: 'SERVICO',
+      },
+    })
+  ).id
+  ids.parceiroP = (
+    await prisma.partner.create({
+      data: { organizationId: ORG_P, categoria: 'PJ_BR', razaoSocial: `${MARCA}-P parceiro` },
+    })
+  ).id
+  ids.parceiroQ = (
+    await prisma.partner.create({
+      data: { organizationId: ORG_Q, categoria: 'PJ_BR', razaoSocial: `${MARCA}-Q parceiro` },
+    })
+  ).id
 }
 
 async function foto() {
   return JSON.stringify({
-    contratos: await prisma.contract.findMany({ where: { organizationId: { in: [ORG_P, ORG_Q] } }, orderBy: { id: 'asc' } }),
-    parceiros: await prisma.partner.findMany({ where: { organizationId: { in: [ORG_P, ORG_Q] } }, orderBy: { id: 'asc' } }),
+    contratos: await prisma.contract.findMany({
+      where: { organizationId: { in: [ORG_P, ORG_Q] } },
+      orderBy: { id: 'asc' },
+    }),
+    parceiros: await prisma.partner.findMany({
+      where: { organizationId: { in: [ORG_P, ORG_Q] } },
+      orderBy: { id: 'asc' },
+    }),
     usuarios: await prisma.user.findMany({
       where: { id: { in: [ids.adminP, ids.comumP, ids.provisoriaP, ids.adminQ] } },
       orderBy: { id: 'asc' },
-      select: { id: true, organizationId: true, email: true, name: true, role: true, status: true, passwordHash: true, mustChangePassword: true },
+      select: {
+        id: true,
+        organizationId: true,
+        email: true,
+        name: true,
+        role: true,
+        status: true,
+        passwordHash: true,
+        mustChangePassword: true,
+      },
     }),
-    contagemDeUsuarios: await prisma.user.count({ where: { organizationId: { in: [ORG_P, ORG_Q] } } }),
+    contagemDeUsuarios: await prisma.user.count({
+      where: { organizationId: { in: [ORG_P, ORG_Q] } },
+    }),
   })
 }
 
@@ -137,13 +205,20 @@ async function main() {
 
     console.log('\n1. Sem sessão ou com token forjado → 401')
     for (const [m, c, corpo] of [
-      ['GET', '/contracts'], ['GET', `/contracts/${ids.contratoP}`], ['POST', '/partners', { razaoSocial: 'x', categoria: 'PJ_BR' }],
-      ['GET', '/users'], ['PATCH', `/users/${ids.comumP}`, { role: 'admin' }], ['POST', `/contracts/${ids.contratoP}/arquivar`, {}],
+      ['GET', '/contracts'],
+      ['GET', `/contracts/${ids.contratoP}`],
+      ['POST', '/partners', { razaoSocial: 'x', categoria: 'PJ_BR' }],
+      ['GET', '/users'],
+      ['PATCH', `/users/${ids.comumP}`, { role: 'admin' }],
+      ['POST', `/contracts/${ids.contratoP}/arquivar`, {}],
     ]) {
       const r = await chamar(m, c, { corpo })
       check(r.status === 401, `${m} ${c} sem token → ${r.status}`)
     }
-    for (const [nome, t] of [['assinado com outra chave', tokenForjado(ids.adminP, ORG_P)], ['sem assinatura (alg none)', tokenSemAssinatura(ids.adminP, ORG_P)]]) {
+    for (const [nome, t] of [
+      ['assinado com outra chave', tokenForjado(ids.adminP, ORG_P)],
+      ['sem assinatura (alg none)', tokenSemAssinatura(ids.adminP, ORG_P)],
+    ]) {
       const r = await chamar('GET', '/users', { token: t })
       check(r.status === 401, `token ${nome} → ${r.status}`)
     }
@@ -151,7 +226,11 @@ async function main() {
     console.log('\n2. Usuário comum em rota de administrador → 403')
     for (const [m, c, corpo] of [
       ['GET', '/users'],
-      ['POST', '/users', { name: 'x', email: email('criado-por-comum'), password: 'Criado-por-comum-2026' }],
+      [
+        'POST',
+        '/users',
+        { name: 'x', email: email('criado-por-comum'), password: 'Criado-por-comum-2026' },
+      ],
       ['PATCH', `/users/${ids.comumP}`, { role: 'admin' }],
       ['PATCH', `/users/${ids.adminP}/password`, { password: 'Tomada-de-conta-2026' }],
       ['POST', `/contracts/${ids.contratoP}/arquivar`, {}],
@@ -176,13 +255,34 @@ async function main() {
       ['PATCH', `/users/${ids.adminQ}/password`, { password: 'Tomada-de-conta-2026' }],
     ]) {
       const r = await chamar(m, c, { token: admin, corpo })
-      check((r.status === 404 || r.status === 403) && !r.texto.includes(`${MARCA}-Q`), `${m} ${c} (outra organização) → ${r.status}`)
+      check(
+        (r.status === 404 || r.status === 403) && !r.texto.includes(`${MARCA}-Q`),
+        `${m} ${c} (outra organização) → ${r.status}`,
+      )
     }
 
     console.log('\n4. Campo fora da lista branca → 400')
     for (const [m, c, corpo] of [
-      ['POST', '/users', { name: 'x', email: email('extra'), password: 'Campo-extra-forte-2026', organizationId: ORG_Q }],
-      ['POST', '/users', { name: 'x', email: email('extra2'), password: 'Campo-extra-forte-2026', mustChangePassword: false }],
+      [
+        'POST',
+        '/users',
+        {
+          name: 'x',
+          email: email('extra'),
+          password: 'Campo-extra-forte-2026',
+          organizationId: ORG_Q,
+        },
+      ],
+      [
+        'POST',
+        '/users',
+        {
+          name: 'x',
+          email: email('extra2'),
+          password: 'Campo-extra-forte-2026',
+          mustChangePassword: false,
+        },
+      ],
       ['PATCH', `/users/${ids.comumP}`, { passwordHash: 'scrypt$00$00' }],
       ['PATCH', `/users/${ids.comumP}`, { sessionVersion: 0 }],
       ['PATCH', `/users/${ids.comumP}`, { role: 'superadmin' }],
@@ -190,36 +290,63 @@ async function main() {
       ['PATCH', `/contracts/${ids.contratoP}`, { organizationId: ORG_Q }],
     ]) {
       const r = await chamar(m, c, { token: admin, corpo })
-      check(r.status === 400, `${m} ${c} ${Object.keys(corpo).filter((k) => !['name', 'email', 'password'].includes(k)).join(',')} → ${r.status}`)
+      check(
+        r.status === 400,
+        `${m} ${c} ${Object.keys(corpo)
+          .filter((k) => !['name', 'email', 'password'].includes(k))
+          .join(',')} → ${r.status}`,
+      )
     }
 
     console.log('\n5. Senha provisória → 403 TROCA_DE_SENHA_OBRIGATORIA')
     const provisoria = await entrar('provisoria-p')
     let r = await chamar('GET', '/contracts', { token: provisoria })
-    check(r.status === 403 && r.json?.codigo === 'TROCA_DE_SENHA_OBRIGATORIA', `GET /contracts com senha provisória → ${r.status} ${r.json?.codigo ?? ''}`)
+    check(
+      r.status === 403 && r.json?.codigo === 'TROCA_DE_SENHA_OBRIGATORIA',
+      `GET /contracts com senha provisória → ${r.status} ${r.json?.codigo ?? ''}`,
+    )
     r = await chamar('GET', '/auth/me', { token: provisoria })
-    check(r.status === 200 && r.json?.trocarSenha === true, `GET /auth/me com senha provisória → ${r.status} (trocarSenha=${r.json?.trocarSenha})`)
+    check(
+      r.status === 200 && r.json?.trocarSenha === true,
+      `GET /auth/me com senha provisória → ${r.status} (trocarSenha=${r.json?.trocarSenha})`,
+    )
 
     // o banco não mudou com nenhuma das recusas acima
     check((await foto()) === antes, 'banco intacto depois das tentativas recusadas')
 
     console.log('\n6. Inativar ou trocar o papel derruba a sessão na hora')
     const vitimaInativa = await entrar('inativar-p')
-    check((await chamar('GET', '/contracts', { token: vitimaInativa })).status === 200, 'usuário ativo lê contratos (controle)')
-    r = await chamar('PATCH', `/users/${ids.inativarP}`, { token: admin, corpo: { status: 'INATIVO' } })
+    check(
+      (await chamar('GET', '/contracts', { token: vitimaInativa })).status === 200,
+      'usuário ativo lê contratos (controle)',
+    )
+    r = await chamar('PATCH', `/users/${ids.inativarP}`, {
+      token: admin,
+      corpo: { status: 'INATIVO' },
+    })
     check(r.status === 200, `admin inativa o usuário → ${r.status}`)
     r = await chamar('GET', '/contracts', { token: vitimaInativa })
     check(r.status === 401, `token do inativado na requisição seguinte → ${r.status}`)
 
     const rebaixado = await entrar('rebaixar-p')
-    check((await chamar('GET', '/users', { token: rebaixado })).status === 200, 'admin lê usuários (controle)')
+    check(
+      (await chamar('GET', '/users', { token: rebaixado })).status === 200,
+      'admin lê usuários (controle)',
+    )
     r = await chamar('PATCH', `/users/${ids.rebaixarP}`, { token: admin, corpo: { role: 'user' } })
     check(r.status === 200, `admin rebaixa o outro admin → ${r.status}`)
     r = await chamar('GET', '/users', { token: rebaixado })
     check(r.status === 401, `token do rebaixado na requisição seguinte → ${r.status}`)
 
-    const trilha = await prisma.userAuditLog.findMany({ where: { userId: { in: [ids.inativarP, ids.rebaixarP] } }, select: { evento: true } })
-    check(trilha.some((t) => t.evento === 'STATUS_ALTERADO') && trilha.some((t) => t.evento === 'PAPEL_ALTERADO'), 'inativação e troca de papel estão na trilha de usuários')
+    const trilha = await prisma.userAuditLog.findMany({
+      where: { userId: { in: [ids.inativarP, ids.rebaixarP] } },
+      select: { evento: true },
+    })
+    check(
+      trilha.some((t) => t.evento === 'STATUS_ALTERADO') &&
+        trilha.some((t) => t.evento === 'PAPEL_ALTERADO'),
+      'inativação e troca de papel estão na trilha de usuários',
+    )
   } finally {
     await limpar()
     await prisma.$disconnect()

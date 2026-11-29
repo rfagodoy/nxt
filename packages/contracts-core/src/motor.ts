@@ -1,7 +1,14 @@
 import { terminoVigente } from './derive'
 import { planejarReajuste, aplicarReajuste } from './reajuste'
 import { renovarPeriodo } from './renovacao'
-import type { CoreContract, CoreLancamento, CoreRenovacao, CoreReajuste, CoreReajusteRealizado, LancField } from './types'
+import type {
+  CoreContract,
+  CoreLancamento,
+  CoreRenovacao,
+  CoreReajuste,
+  CoreReajusteRealizado,
+  LancField,
+} from './types'
 
 /* ─── motor de datas: intercala reajuste e renovação ─────────────────────────
    Reajustar tudo antes de renovar tudo produziria um contrato inteiro no preço de
@@ -53,7 +60,9 @@ export interface AvancarResultado {
 
 /** Contador de sequência compartilhado entre as várias aplicações de uma chamada,
  *  para que os ids gerados não colidam. */
-interface Seq { n: number }
+interface Seq {
+  n: number
+}
 
 /** Aplica, em ordem cronológica de competência, os reajustes AUTOMÁTICOS já vencidos
  *  cuja competência não passa de `ateInclusive` ('yyyy-mm-01'). MUTA o contrato
@@ -62,17 +71,31 @@ interface Seq { n: number }
  *  Só `planejarReajuste` decide o que aplica: linha AUTOMATICA, vencida, com a janela
  *  do índice completa. Linha MANUAL, janela incompleta ou índice sem série ficam de fora
  *  (o motor as reporta como pendentes noutra camada; aqui apenas não as aplicamos). */
-function drenarReajustes(c: CoreContract, opts: AvancarOpts, ateInclusive: string, seq: Seq): CoreReajusteRealizado[] {
+function drenarReajustes(
+  c: CoreContract,
+  opts: AvancarOpts,
+  ateInclusive: string,
+  seq: Seq,
+): CoreReajusteRealizado[] {
   const aplicados: CoreReajusteRealizado[] = []
   if (opts.reajustePausado) return aplicados
 
   let guard = 0
   while (guard++ < 200) {
     /* o mais antigo primeiro: reprecificar em ordem faz cada competência ancorar na anterior */
-    let alvo: { r: CoreReajuste; competencia: string; percentual: number; base: 'total' | 'parcela' } | null = null
+    let alvo: {
+      r: CoreReajuste
+      competencia: string
+      percentual: number
+      base: 'total' | 'parcela'
+    } | null = null
     for (const r of c.reajustes ?? []) {
       const plano = planejarReajuste(c, r, opts.serie(r.indice), opts.today)
-      if (plano.aplicar && plano.competencia <= ateInclusive && (!alvo || plano.competencia < alvo.competencia)) {
+      if (
+        plano.aplicar &&
+        plano.competencia <= ateInclusive &&
+        (!alvo || plano.competencia < alvo.competencia)
+      ) {
         alvo = { r, competencia: plano.competencia, percentual: plano.percentual, base: plano.base }
       }
     }
@@ -101,7 +124,12 @@ function drenarReajustes(c: CoreContract, opts: AvancarOpts, ateInclusive: strin
 
 /** Anexa uma renovação ao contrato (renovacoes[] + parcelas do período no lado certo).
  *  MUTA o contrato. Devolve true se o período gerou parcelas. */
-function anexarRenovacao(c: CoreContract, campo: LancField, renovacao: CoreRenovacao, lancamentos: CoreLancamento[]): boolean {
+function anexarRenovacao(
+  c: CoreContract,
+  campo: LancField,
+  renovacao: CoreRenovacao,
+  lancamentos: CoreLancamento[],
+): boolean {
   c.renovacoes = [...(c.renovacoes ?? []), renovacao]
   const gerou = lancamentos.length > 0
   if (gerou) c[campo] = [...((c[campo] as CoreLancamento[]) ?? []), ...lancamentos]
@@ -119,7 +147,10 @@ type ComPrazo = CoreContract & { prazoIndeterminado?: boolean }
  *
  *  `permitirRenovar: false` desliga a renovação (ex.: renovação automática global off, ou
  *  ação no término diferente de "Renovar"): o motor só aplica os reajustes já vencidos. */
-export function avancarContrato(c: CoreContract, opts: AvancarOpts & { permitirRenovar?: boolean }): AvancarResultado {
+export function avancarContrato(
+  c: CoreContract,
+  opts: AvancarOpts & { permitirRenovar?: boolean },
+): AvancarResultado {
   const reajustes: CoreReajusteRealizado[] = []
   const renovacoes: CoreRenovacao[] = []
   const temPrazo = !!(opts.prazo.anos || opts.prazo.meses || opts.prazo.dias)
@@ -138,15 +169,20 @@ export function avancarContrato(c: CoreContract, opts: AvancarOpts & { permitirR
        auditoria espúria). Renovando: mín = término (o próximo período nasce depois).
        Ativo: mín = hoje. Prazo indeterminado (sem término): sempre até hoje. */
     const indeterminado = !!(c as ComPrazo).prazoIndeterminado
-    const limiteDreno = (!indeterminado && termino && termino < opts.today) ? termino : opts.today
+    const limiteDreno = !indeterminado && termino && termino < opts.today ? termino : opts.today
     reajustes.push(...drenarReajustes(c, opts, limiteDreno, seq))
 
     if (!renovarAgora) break
 
     const r = renovarPeriodo(c, {
-      campo: opts.campo, anos: opts.prazo.anos, meses: opts.prazo.meses, dias: opts.prazo.dias,
-      data: opts.dataRegistro ?? opts.today, automatica: true,
-      id: opts.makeRenovacaoId(guard), makeId: i => opts.makeParcelaId(guard, i),
+      campo: opts.campo,
+      anos: opts.prazo.anos,
+      meses: opts.prazo.meses,
+      dias: opts.prazo.dias,
+      data: opts.dataRegistro ?? opts.today,
+      automatica: true,
+      id: opts.makeRenovacaoId(guard),
+      makeId: (i) => opts.makeParcelaId(guard, i),
     })
     if (!r) break // prazo que não avança a data → evita laço infinito
     if (anexarRenovacao(c, opts.campo, r.renovacao, r.lancamentos)) gerou = true
@@ -169,7 +205,10 @@ export interface RenovarManualResultado extends AvancarResultado {
  *
  *  MUTA o contrato. Devolve null quando não há como renovar (sem término ou prazo que
  *  não avança a data). É a função que o botão "Renovar período" do front usa. */
-export function renovarUmPeriodoComReajuste(c: CoreContract, opts: AvancarOpts): RenovarManualResultado | null {
+export function renovarUmPeriodoComReajuste(
+  c: CoreContract,
+  opts: AvancarOpts,
+): RenovarManualResultado | null {
   const termino = terminoVigente(c)
   if (!termino) return null
 
@@ -179,12 +218,23 @@ export function renovarUmPeriodoComReajuste(c: CoreContract, opts: AvancarOpts):
   const reajustes = drenarReajustes(c, opts, termino, seq)
 
   const r = renovarPeriodo(c, {
-    campo: opts.campo, anos: opts.prazo.anos, meses: opts.prazo.meses, dias: opts.prazo.dias,
-    data: opts.dataRegistro ?? opts.today, automatica: false,
-    id: opts.makeRenovacaoId(1), makeId: i => opts.makeParcelaId(1, i),
+    campo: opts.campo,
+    anos: opts.prazo.anos,
+    meses: opts.prazo.meses,
+    dias: opts.prazo.dias,
+    data: opts.dataRegistro ?? opts.today,
+    automatica: false,
+    id: opts.makeRenovacaoId(1),
+    makeId: (i) => opts.makeParcelaId(1, i),
   })
   if (!r) return null
 
   const gerou = anexarRenovacao(c, opts.campo, r.renovacao, r.lancamentos)
-  return { reajustes, renovacoes: [r.renovacao], gerouParcelas: gerou, renovacao: r.renovacao, lancamentos: r.lancamentos }
+  return {
+    reajustes,
+    renovacoes: [r.renovacao],
+    gerouParcelas: gerou,
+    renovacao: r.renovacao,
+    lancamentos: r.lancamentos,
+  }
 }

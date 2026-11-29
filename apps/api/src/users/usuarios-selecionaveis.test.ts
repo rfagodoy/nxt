@@ -17,13 +17,17 @@ describe('consultaDeSelecionaveis — busca', () => {
 
   it('com termo: procura no nome OU no e-mail, sem espaços nas pontas', () => {
     expect(consultaDeSelecionaveis(ORG, { q: '  pmoura ' }).where).toEqual({
-      organizationId: ORG, status: 'ATIVO',
+      organizationId: ORG,
+      status: 'ATIVO',
       OR: [{ name: { contains: 'pmoura' } }, { email: { contains: 'pmoura' } }],
     })
   })
 
   it('termo só de espaços conta como sem termo', () => {
-    expect(consultaDeSelecionaveis(ORG, { q: '   ' }).where).toEqual({ organizationId: ORG, status: 'ATIVO' })
+    expect(consultaDeSelecionaveis(ORG, { q: '   ' }).where).toEqual({
+      organizationId: ORG,
+      status: 'ATIVO',
+    })
   })
 
   it('limite pedido vale, mas não passa do máximo nem fica abaixo de 1', () => {
@@ -37,16 +41,26 @@ describe('consultaDeSelecionaveis — busca', () => {
 describe('consultaDeSelecionaveis — por ids (nomes de quem já está escolhido)', () => {
   it('traz exatamente os ids pedidos, ativos e da organização, sem o limite da busca', () => {
     const c = consultaDeSelecionaveis(ORG, { ids: 'u1,u2, u3 ,,u1' })
-    expect(c.where).toEqual({ organizationId: ORG, status: 'ATIVO', id: { in: ['u1', 'u2', 'u3'] } })
+    expect(c.where).toEqual({
+      organizationId: ORG,
+      status: 'ATIVO',
+      id: { in: ['u1', 'u2', 'u3'] },
+    })
     expect(c.take).toBe(3)
   })
 
   it('ids tem prioridade sobre o termo', () => {
-    expect(consultaDeSelecionaveis(ORG, { ids: 'u1', q: 'ana' }).where).toEqual({ organizationId: ORG, status: 'ATIVO', id: { in: ['u1'] } })
+    expect(consultaDeSelecionaveis(ORG, { ids: 'u1', q: 'ana' }).where).toEqual({
+      organizationId: ORG,
+      status: 'ATIVO',
+      id: { in: ['u1'] },
+    })
   })
 
   it('não aceita uma lista gigante de ids', () => {
     const muitos = Array.from({ length: 1000 }, (_, i) => `u${i}`).join(',')
-    expect((consultaDeSelecionaveis(ORG, { ids: muitos }).where as { id: { in: string[] } }).id.in).toHaveLength(LIMITE_MAXIMO)
+    expect(
+      (consultaDeSelecionaveis(ORG, { ids: muitos }).where as { id: { in: string[] } }).id.in,
+    ).toHaveLength(LIMITE_MAXIMO)
   })
 })

@@ -1,4 +1,10 @@
-import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand, ListObjectsV2Command } from '@aws-sdk/client-s3'
+import {
+  S3Client,
+  PutObjectCommand,
+  GetObjectCommand,
+  DeleteObjectCommand,
+  ListObjectsV2Command,
+} from '@aws-sdk/client-s3'
 import type { StorageDriver, StoredFileMeta, StoredObject } from './storage.service'
 
 function required(name: string): string {
@@ -35,14 +41,20 @@ export class R2Driver implements StorageDriver {
   }
 
   async save(key: string, buffer: Buffer, meta: StoredFileMeta): Promise<void> {
-    await this.client.send(new PutObjectCommand({
-      Bucket: this.bucket,
-      Key: key,
-      Body: buffer,
-      ContentType: meta.mimeType,
-      // metadata S3 deve ser ASCII → o nome (pode ter acentos) vai url-encoded.
-      Metadata: { name: encodeURIComponent(meta.name), size: String(meta.size), uploadedat: meta.uploadedAt },
-    }))
+    await this.client.send(
+      new PutObjectCommand({
+        Bucket: this.bucket,
+        Key: key,
+        Body: buffer,
+        ContentType: meta.mimeType,
+        // metadata S3 deve ser ASCII → o nome (pode ter acentos) vai url-encoded.
+        Metadata: {
+          name: encodeURIComponent(meta.name),
+          size: String(meta.size),
+          uploadedat: meta.uploadedAt,
+        },
+      }),
+    )
   }
 
   async read(key: string): Promise<{ buffer: Buffer; meta: StoredFileMeta }> {
@@ -67,8 +79,11 @@ export class R2Driver implements StorageDriver {
     const out: StoredObject[] = []
     let token: string | undefined
     do {
-      const res = await this.client.send(new ListObjectsV2Command({ Bucket: this.bucket, ContinuationToken: token }))
-      for (const o of res.Contents ?? []) if (o.Key) out.push({ key: o.Key, lastModified: o.LastModified })
+      const res = await this.client.send(
+        new ListObjectsV2Command({ Bucket: this.bucket, ContinuationToken: token }),
+      )
+      for (const o of res.Contents ?? [])
+        if (o.Key) out.push({ key: o.Key, lastModified: o.LastModified })
       token = res.IsTruncated ? res.NextContinuationToken : undefined
     } while (token)
     return out

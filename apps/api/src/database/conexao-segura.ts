@@ -39,28 +39,39 @@ function parametros(url: string): Map<string, string> {
 export function urlComLimites(url: string, env: Env = process.env): string {
   const tem = parametros(url)
   const extras: string[] = []
-  if (!tem.has('connectionlimit') && !tem.has('connection_limit')) extras.push(`connectionLimit=${inteiro(env.DB_POOL_MAX, 10)}`)
-  if (!tem.has('pooltimeout') && !tem.has('pool_timeout')) extras.push(`poolTimeout=${inteiro(env.DB_POOL_TIMEOUT_S, 10)}`)
-  if (!tem.has('sockettimeout') && !tem.has('socket_timeout')) extras.push(`socketTimeout=${inteiro(env.DB_QUERY_TIMEOUT_S, 120)}`)
+  if (!tem.has('connectionlimit') && !tem.has('connection_limit'))
+    extras.push(`connectionLimit=${inteiro(env.DB_POOL_MAX, 10)}`)
+  if (!tem.has('pooltimeout') && !tem.has('pool_timeout'))
+    extras.push(`poolTimeout=${inteiro(env.DB_POOL_TIMEOUT_S, 10)}`)
+  if (!tem.has('sockettimeout') && !tem.has('socket_timeout'))
+    extras.push(`socketTimeout=${inteiro(env.DB_QUERY_TIMEOUT_S, 120)}`)
   if (!extras.length) return url
   return `${url.replace(/;+\s*$/, '')};${extras.join(';')}`
 }
 
 /** Em produção, recusa conexão sem cifragem ou sem validar o certificado do servidor. */
-export function conferirConexaoSegura(url: string, nodeEnv: string | undefined = process.env.NODE_ENV): void {
+export function conferirConexaoSegura(
+  url: string,
+  nodeEnv: string | undefined = process.env.NODE_ENV,
+): void {
   if (nodeEnv !== 'production') return
   const p = parametros(url)
   if ((p.get('trustservercertificate') ?? '').toLowerCase() === 'true')
     throw new Error(
       'Conexão com o banco recusada: em produção o certificado do SQL Server precisa ser validado. ' +
-      'Tire "trustServerCertificate=true" do DATABASE_URL e instale um certificado confiável no servidor do banco.',
+        'Tire "trustServerCertificate=true" do DATABASE_URL e instale um certificado confiável no servidor do banco.',
     )
   if ((p.get('encrypt') ?? '').toLowerCase() === 'false')
-    throw new Error('Conexão com o banco recusada: em produção a conexão precisa ser cifrada. Use "encrypt=true" no DATABASE_URL.')
+    throw new Error(
+      'Conexão com o banco recusada: em produção a conexão precisa ser cifrada. Use "encrypt=true" no DATABASE_URL.',
+    )
 }
 
 /** Espera máxima para abrir e tempo máximo de uma transação. Valem para TODA
  *  `$transaction` da API (o PrismaClient recebe como padrão). */
 export function opcoesDeTransacao(env: Env = process.env): { maxWait: number; timeout: number } {
-  return { maxWait: inteiro(env.DB_TX_MAX_WAIT_MS, 5_000), timeout: inteiro(env.DB_TX_TIMEOUT_MS, 20_000) }
+  return {
+    maxWait: inteiro(env.DB_TX_MAX_WAIT_MS, 5_000),
+    timeout: inteiro(env.DB_TX_TIMEOUT_MS, 20_000),
+  }
 }

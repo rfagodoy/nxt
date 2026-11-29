@@ -11,10 +11,10 @@ const BRUNO = 'bruno.teste@nxt.local'
 const graph = {
   startId: 'start',
   nodes: {
-    start:     { id: 'start', type: 'start', name: 'Início' },
+    start: { id: 'start', type: 'start', name: 'Início' },
     preencher: { id: 'preencher', type: 'userTask', name: 'Preencher pedido', slaBusinessDays: 1 },
-    aprovar:   { id: 'aprovar', type: 'userTask', name: 'Aprovar pedido', slaBusinessDays: 1 },
-    end:       { id: 'end', type: 'end', name: 'Fim' },
+    aprovar: { id: 'aprovar', type: 'userTask', name: 'Aprovar pedido', slaBusinessDays: 1 },
+    end: { id: 'end', type: 'end', name: 'Fim' },
   },
   edges: [
     { id: 'e1', from: 'start', to: 'preencher' },
@@ -30,13 +30,19 @@ const formSchema = {
 }
 
 const run = async () => {
-  const admin = await p.user.findFirst({ where: { email: 'admin@nxt.local' }, select: { id: true, organizationId: true, name: true, passwordHash: true } })
+  const admin = await p.user.findFirst({
+    where: { email: 'admin@nxt.local' },
+    select: { id: true, organizationId: true, name: true, passwordHash: true },
+  })
   if (!admin) throw new Error('admin@nxt.local não encontrado')
   const organizationId = admin.organizationId
 
   const prev = await p.processDefinition.findFirst({ where: { name: NAME, organizationId } })
   if (prev) {
-    const insts = await p.processInstance.findMany({ where: { processDefinitionId: prev.id }, select: { id: true } })
+    const insts = await p.processInstance.findMany({
+      where: { processDefinitionId: prev.id },
+      select: { id: true },
+    })
     const ids = insts.map((i) => i.id)
     if (ids.length) {
       await p.notification.deleteMany({ where: { instanceId: { in: ids } } })
@@ -54,12 +60,15 @@ const run = async () => {
 
   const def = await p.processDefinition.create({
     data: {
-      organizationId, name: NAME,
+      organizationId,
+      name: NAME,
       description: 'Smoke das bordas: notificação, delegação e cancelamento',
       bpmnXml: '<seed/>',
       formSchema: JSON.stringify(formSchema),
       compiledGraph: JSON.stringify(graph),
-      version: 1, status: 'ACTIVE', kind: null,
+      version: 1,
+      status: 'ACTIVE',
+      kind: null,
     },
   })
 
@@ -67,7 +76,14 @@ const run = async () => {
   let bruno = await p.user.findFirst({ where: { email: BRUNO, organizationId } })
   if (!bruno) {
     bruno = await p.user.create({
-      data: { organizationId, email: BRUNO, name: 'Bruno Teste', passwordHash: admin.passwordHash, role: 'user', status: 'ATIVO' },
+      data: {
+        organizationId,
+        email: BRUNO,
+        name: 'Bruno Teste',
+        passwordHash: admin.passwordHash,
+        role: 'user',
+        status: 'ATIVO',
+      },
     })
   }
 
@@ -76,4 +92,8 @@ const run = async () => {
   await p.$disconnect()
 }
 
-run().catch(async (e) => { console.error('ERRO:', e); await p.$disconnect(); process.exit(1) })
+run().catch(async (e) => {
+  console.error('ERRO:', e)
+  await p.$disconnect()
+  process.exit(1)
+})

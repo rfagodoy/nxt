@@ -34,7 +34,8 @@ export function camposDaNatureza(natureza?: string | null): LancField[] {
 
 const presente = (x: unknown) => x !== undefined && x !== null && x !== ''
 /** modelo antigo: só tem `valor`, sem os dois campos novos */
-const ehLegado = (l: CoreLancamento) => !presente(l.valorPrevisto) && !presente(l.valorPago) && presente(l.valor)
+const ehLegado = (l: CoreLancamento) =>
+  !presente(l.valorPrevisto) && !presente(l.valorPago) && presente(l.valor)
 const legadoPago = (l: CoreLancamento) => (l.status || 'pago') === 'pago'
 
 /** A parcela foi baixada? Presença do valorPago — não `> 0`: uma baixa de R$ 0,00 é rara,
@@ -44,7 +45,8 @@ export const lancPago = (l: CoreLancamento): boolean =>
 
 /* Valores crus (número antigo, texto novo ou Decimal do Prisma): as somas partem DELES,
    em decimal exato — nunca de um `number` já convertido. */
-const brutoPrevisto = (l: CoreLancamento): unknown => (presente(l.valorPrevisto) ? l.valorPrevisto : l.valor)
+const brutoPrevisto = (l: CoreLancamento): unknown =>
+  presente(l.valorPrevisto) ? l.valorPrevisto : l.valor
 const brutoRealizado = (l: CoreLancamento): unknown =>
   presente(l.valorPago) ? l.valorPago : ehLegado(l) && legadoPago(l) ? l.valor : 0
 /** Previsto da parcela em decimal exato. */
@@ -79,7 +81,8 @@ export const lancReajustavel = (l: CoreLancamento) => l.reajustavel !== false
  *  (o último vence) e estendido pelas renovações (a mais tardia vence). */
 export function terminoVigente(c: CoreContract): string {
   let t = c.terminoVigencia ?? ''
-  for (const a of c.aditivos ?? []) if (aditivoAtivo(a) && a.alteraTermino && a.novoTermino) t = a.novoTermino
+  for (const a of c.aditivos ?? [])
+    if (aditivoAtivo(a) && a.alteraTermino && a.novoTermino) t = a.novoTermino
   for (const r of c.renovacoes ?? []) if (r.novoTermino && r.novoTermino > t) t = r.novoTermino
   return t
 }
@@ -106,11 +109,11 @@ export function parcelaVigente(c: CoreContract): number {
   let p = num(c.valorParcela)
   const eventos: { data: string; val: number }[] = [
     ...(c.aditivos ?? [])
-      .filter(a => aditivoAtivo(a) && a.alteraValor && num(a.novaParcela))
-      .map(a => ({ data: String(a.data ?? ''), val: num(a.novaParcela) })),
+      .filter((a) => aditivoAtivo(a) && a.alteraValor && num(a.novaParcela))
+      .map((a) => ({ data: String(a.data ?? ''), val: num(a.novaParcela) })),
     ...(c.reajustesRealizados ?? [])
-      .filter(r => num(r.parcelaNova))
-      .map(r => ({ data: String(r.competencia ?? ''), val: num(r.parcelaNova) })),
+      .filter((r) => num(r.parcelaNova))
+      .map((r) => ({ data: String(r.competencia ?? ''), val: num(r.parcelaNova) })),
   ].sort((x, y) => (x.data < y.data ? -1 : x.data > y.data ? 1 : 0))
   for (const e of eventos) if (e.val) p = e.val
   return p
@@ -141,7 +144,13 @@ export function consumo(c: CoreContract): number {
  *  tempo — filtro da listagem, card de resumo e rótulo da auditoria. O contrato
  *  cancelado aparecia na tela, entrava no Total e não se encaixava em nenhuma
  *  categoria: a soma dos cards não fechava e não havia como isolá-lo. */
-export const SITUACOES_PERSISTIDAS = ['EM_CADASTRO', 'VIGENTE', 'ENCERRADO', 'RESCINDIDO', 'CANCELADO'] as const
+export const SITUACOES_PERSISTIDAS = [
+  'EM_CADASTRO',
+  'VIGENTE',
+  'ENCERRADO',
+  'RESCINDIDO',
+  'CANCELADO',
+] as const
 
 /** A única situação DERIVADA: VIGENTE cujo término já passou. Nunca é gravada. */
 export const SITUACAO_DERIVADA = 'VENCIDO' as const
@@ -152,9 +161,14 @@ export const SITUACOES_EXIBIVEIS = [...SITUACOES_PERSISTIDAS, SITUACAO_DERIVADA]
 /** Converte situações do modelo antigo para o ciclo atual. */
 export function normalizeSituacao(s: string): string {
   switch (s) {
-    case 'ATIVO':                                     return 'VIGENTE'
-    case 'PENDENTE': case 'REVISAO': case 'SUSPENSO': return 'EM_CADASTRO'
-    default:                                          return s
+    case 'ATIVO':
+      return 'VIGENTE'
+    case 'PENDENTE':
+    case 'REVISAO':
+    case 'SUSPENSO':
+      return 'EM_CADASTRO'
+    default:
+      return s
   }
 }
 
@@ -168,16 +182,26 @@ export function isContratoEncerrado(situacao: string): boolean {
 /** Situação exibida: normaliza o legado e resolve 'VENCIDO'.
  *  `termino` deve ser o término VIGENTE (com aditivos e renovações) — prorrogou, não vence.
  *  Passe '' quando o prazo for indeterminado. */
-export function effectiveSituacao(situacao: string, termino: string | null | undefined, today: string): string {
+export function effectiveSituacao(
+  situacao: string,
+  termino: string | null | undefined,
+  today: string,
+): string {
   const s = normalizeSituacao(situacao)
   if (s === 'VIGENTE' && termino && termino < today) return 'VENCIDO'
   return s
 }
 
 /** Soma do que está CONTRATADO (previsto) numa lista de parcelas. */
-export const somaLancamentos = (arr: CoreLancamento[]) => numeroDecimal(arredondar(somar(...arr.map(brutoPrevisto))))
+export const somaLancamentos = (arr: CoreLancamento[]) =>
+  numeroDecimal(arredondar(somar(...arr.map(brutoPrevisto))))
 /** Soma do que foi efetivamente PAGO (realizado). */
-export const somaLancamentosPagos = (arr: CoreLancamento[]) => numeroDecimal(arredondar(somar(...arr.map(brutoRealizado))))
+export const somaLancamentosPagos = (arr: CoreLancamento[]) =>
+  numeroDecimal(arredondar(somar(...arr.map(brutoRealizado))))
 /** Soma dos desvios (realizado − previsto) das parcelas já pagas. */
 export const somaDesvios = (arr: CoreLancamento[]) =>
-  numeroDecimal(arredondar(somar(...arr.filter(lancPago).map(l => subtrair(brutoRealizado(l), brutoPrevisto(l))))))
+  numeroDecimal(
+    arredondar(
+      somar(...arr.filter(lancPago).map((l) => subtrair(brutoRealizado(l), brutoPrevisto(l)))),
+    ),
+  )

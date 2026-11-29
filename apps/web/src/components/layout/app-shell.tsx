@@ -15,7 +15,9 @@ import { useSession } from '@/lib/session-context'
 function DeactivateOnNav() {
   const pathname = usePathname()
   const { setActive } = useWorkspace()
-  useEffect(() => { setActive(null) }, [pathname]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    setActive(null)
+  }, [pathname]) // eslint-disable-line react-hooks/exhaustive-deps
   return null
 }
 

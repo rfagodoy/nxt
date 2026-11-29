@@ -27,7 +27,9 @@ export class RolesGuard implements CanActivate {
   canActivate(ctx: ExecutionContext): boolean {
     const declaracao = declaracaoDeAcesso(ctx.getHandler(), ctx.getClass())
     if (!declaracao) {
-      this.logger.error(`rota sem declaração de acesso recusada: ${ctx.getClass().name}.${ctx.getHandler().name}`)
+      this.logger.error(
+        `rota sem declaração de acesso recusada: ${ctx.getClass().name}.${ctx.getHandler().name}`,
+      )
       throw new ForbiddenException('Acesso restrito')
     }
     if (declaracao.tipo === 'publica') return true

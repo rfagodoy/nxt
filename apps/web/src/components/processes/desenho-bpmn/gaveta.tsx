@@ -26,11 +26,28 @@ export function ehEscDaGaveta(e: KeyboardEvent): boolean {
   if (e.key !== 'Escape') return false
   const alvo = e.target as Element | null
   if (!alvo?.closest?.(`[${ATRIBUTO_GAVETA}]`)) return false
-  return !document.querySelector('[role="dialog"][data-state="open"], [data-radix-popper-content-wrapper], [data-floating-menu]')
+  return !document.querySelector(
+    '[role="dialog"][data-state="open"], [data-radix-popper-content-wrapper], [data-floating-menu]',
+  )
 }
 
-export function GavetaLateral({ titulo, rotulo, onFechar, rodape, children, rotuloTom, rotuloIcone, rotuloFechar = 'Fechar', focarAoAbrir = true, resumo }: {
-  titulo: string; rotulo: string; onFechar: () => void; rodape?: ReactNode; children: ReactNode
+export function GavetaLateral({
+  titulo,
+  rotulo,
+  onFechar,
+  rodape,
+  children,
+  rotuloTom,
+  rotuloIcone,
+  rotuloFechar = 'Fechar',
+  focarAoAbrir = true,
+  resumo,
+}: {
+  titulo: string
+  rotulo: string
+  onFechar: () => void
+  rodape?: ReactNode
+  children: ReactNode
   /** o elemento numa linha, embaixo do nome (padrão dos cadastros, PO 07/11/2026) */
   resumo?: ReactNode
   /** classes de cor do chip do rótulo (ex.: 'bg-sky-500/10 text-sky-600'); sem elas, rótulo simples */
@@ -51,26 +68,63 @@ export function GavetaLateral({ titulo, rotulo, onFechar, rodape, children, rotu
       // devolve o foco a quem abriu — mas não rouba de quem já o pegou (outra gaveta, um campo)
       const agora = document.activeElement
       const perdido = !agora || agora === document.body || !agora.isConnected
-      if (perdido && antes && antes !== document.body && antes.isConnected) antes.focus({ preventScroll: true })
+      if (perdido && antes && antes !== document.body && antes.isConnected)
+        antes.focus({ preventScroll: true })
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps -- só na abertura: `focarAoAbrir` vale para o momento em que a gaveta nasce
   return (
     /* tabIndex -1: clicar no vazio da gaveta a deixa com o foco — o Esc continua sendo dela */
-    <aside aria-labelledby={idTitulo} tabIndex={-1} {...{ [ATRIBUTO_GAVETA]: '' }}
-      className="absolute inset-y-0 right-0 z-30 flex outline-none w-[440px] max-w-full flex-col border-l border-border bg-card text-card-foreground shadow-[-12px_0_32px_-18px_rgba(12,20,16,0.45)] dark:shadow-[-12px_0_32px_-18px_rgba(0,0,0,0.8)]">
+    <aside
+      aria-labelledby={idTitulo}
+      tabIndex={-1}
+      {...{ [ATRIBUTO_GAVETA]: '' }}
+      className="absolute inset-y-0 right-0 z-30 flex outline-none w-[440px] max-w-full flex-col border-l border-border bg-card text-card-foreground shadow-[-12px_0_32px_-18px_rgba(12,20,16,0.45)] dark:shadow-[-12px_0_32px_-18px_rgba(0,0,0,0.8)]"
+    >
       <header className="flex shrink-0 items-start gap-3 border-b bg-muted/20 px-4 py-3">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            {rotuloTom
-              ? <span className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold', rotuloTom)}>{rotuloIcone}{rotulo}</span>
-              : <p className="flex items-center gap-1 text-[10.5px] font-bold uppercase tracking-wider text-muted-foreground">{rotuloIcone}{rotulo}</p>}
+            {rotuloTom ? (
+              <span
+                className={cn(
+                  'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold',
+                  rotuloTom,
+                )}
+              >
+                {rotuloIcone}
+                {rotulo}
+              </span>
+            ) : (
+              <p className="flex items-center gap-1 text-[10.5px] font-bold uppercase tracking-wider text-muted-foreground">
+                {rotuloIcone}
+                {rotulo}
+              </p>
+            )}
           </div>
-          <h2 id={idTitulo} ref={tituloRef} tabIndex={-1} title={titulo}
-            className="mt-1 truncate text-[15px] font-bold leading-snug outline-none focus-visible:underline focus-visible:decoration-dotted">{titulo}</h2>
-          {resumo && <p className="mt-0.5 text-[11.5px] leading-snug text-muted-foreground" aria-live="polite">{resumo}</p>}
+          <h2
+            id={idTitulo}
+            ref={tituloRef}
+            tabIndex={-1}
+            title={titulo}
+            className="mt-1 truncate text-[15px] font-bold leading-snug outline-none focus-visible:underline focus-visible:decoration-dotted"
+          >
+            {titulo}
+          </h2>
+          {resumo && (
+            <p
+              className="mt-0.5 text-[11.5px] leading-snug text-muted-foreground"
+              aria-live="polite"
+            >
+              {resumo}
+            </p>
+          )}
         </div>
-        <button type="button" onClick={onFechar} aria-label={rotuloFechar} title={rotuloFechar}
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+        <button
+          type="button"
+          onClick={onFechar}
+          aria-label={rotuloFechar}
+          title={rotuloFechar}
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+        >
           <X className="h-4 w-4" />
         </button>
       </header>

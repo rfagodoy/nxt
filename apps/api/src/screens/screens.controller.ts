@@ -1,4 +1,15 @@
-import { Body, Controller, Delete, Get, Headers, Param, Post, Put, Query, UseGuards } from '@nestjs/common'
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Headers,
+  Param,
+  Post,
+  Put,
+  Query,
+  UseGuards,
+} from '@nestjs/common'
 import { ApiTags, ApiBearerAuth, ApiOperation, ApiQuery } from '@nestjs/swagger'
 import { ScreensService } from './screens.service'
 import { SaveScreenDto, PutValuesDto, BatchValuesDto, DuplicarTelaDto } from './dto/screen.dto'
@@ -57,7 +68,9 @@ export class ScreensController {
   }
 
   @Post('screens/:id/duplicate')
-  @ApiOperation({ summary: 'Duplica a Tela (rascunho; campos do tipo são referenciados, não recriados)' })
+  @ApiOperation({
+    summary: 'Duplica a Tela (rascunho; campos do tipo são referenciados, não recriados)',
+  })
   @UseGuards(RolesGuard)
   @Roles('admin')
   duplicate(@CurrentOrg() org: string, @Param('id') id: string, @Body() body: DuplicarTelaDto) {
@@ -88,17 +101,33 @@ export class ScreensController {
 
   @Put('screen-values')
   @ApiOperation({ summary: 'Grava (upsert) os valores preenchidos de um subject' })
-  async putValues(@CurrentOrg() org: string, @Body() dto: PutValuesDto, @CurrentUser() user: CurrentUserData, @Headers() headers: Record<string, unknown>) {
+  async putValues(
+    @CurrentOrg() org: string,
+    @Body() dto: PutValuesDto,
+    @CurrentUser() user: CurrentUserData,
+    @Headers() headers: Record<string, unknown>,
+  ) {
     /* Por aqui também valem as travas da tela (a mesma conferência da gravação do
        registro) — senão este seria o atalho para alterar o personalizado travado. E o
        registro tem de existir NESTA organização: antes, qualquer id era aceito. */
-    const subject: SujeitoTela | null = dto.subjectType === 'CONTRACT' ? 'CONTRATO' : dto.subjectType === 'PARTNER' ? 'FORNECEDOR' : null
+    const subject: SujeitoTela | null =
+      dto.subjectType === 'CONTRACT'
+        ? 'CONTRATO'
+        : dto.subjectType === 'PARTNER'
+          ? 'FORNECEDOR'
+          : null
     if (subject) {
       const antes = await this.conferencia.registro(org, subject, dto.subjectId)
       await this.conferencia.conferir({
-        organizationId: org, subject, actor: user, origem: ConferenciaTelaService.origemDe(headers),
-        entidadeId: dto.subjectId, antes, depois: {}, soPersonalizados: true,
-        customDepois: Object.fromEntries(dto.values.map(v => [v.fieldId, v.value])),
+        organizationId: org,
+        subject,
+        actor: user,
+        origem: ConferenciaTelaService.origemDe(headers),
+        entidadeId: dto.subjectId,
+        antes,
+        depois: {},
+        soPersonalizados: true,
+        customDepois: Object.fromEntries(dto.values.map((v) => [v.fieldId, v.value])),
       })
     }
     /* O autor vem do TOKEN, nunca do corpo: é ele que assina o histórico, e cliente

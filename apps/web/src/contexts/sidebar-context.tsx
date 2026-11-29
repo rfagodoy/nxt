@@ -27,11 +27,7 @@ export function SidebarProvider({ children }: { children: ReactNode }) {
       return !prev
     })
 
-  return (
-    <SidebarContext.Provider value={{ collapsed, toggle }}>
-      {children}
-    </SidebarContext.Provider>
-  )
+  return <SidebarContext.Provider value={{ collapsed, toggle }}>{children}</SidebarContext.Provider>
 }
 
 export const useSidebar = () => useContext(SidebarContext)

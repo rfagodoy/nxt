@@ -1,5 +1,14 @@
 import { describe, it, expect } from 'vitest'
-import { faltasDaAtividade, validarDesenho, validarDecisoes, validarAtividades, validarTelasDasAtividades, formatarProblemas, bloqueantes, avisos } from '../src/activation-guard'
+import {
+  faltasDaAtividade,
+  validarDesenho,
+  validarDecisoes,
+  validarAtividades,
+  validarTelasDasAtividades,
+  formatarProblemas,
+  bloqueantes,
+  avisos,
+} from '../src/activation-guard'
 import type { ProblemaAtivacao } from '../src/activation-guard'
 
 const g = (edges: Array<{ from: string; condition?: string; isDefault?: boolean }>) =>
@@ -7,10 +16,12 @@ const g = (edges: Array<{ from: string; condition?: string; isDefault?: boolean 
 
 describe('validarDecisoes', () => {
   it('aprova: uma padrão + demais com condição', () => {
-    expect(g([
-      { from: 'g1', condition: "contrato.x == 'Sim'" },
-      { from: 'g1', isDefault: true },
-    ])).toEqual([])
+    expect(
+      g([
+        { from: 'g1', condition: "contrato.x == 'Sim'" },
+        { from: 'g1', isDefault: true },
+      ]),
+    ).toEqual([])
   })
   it('recusa sem saída padrão, nomeando o losango e apontando o nó', () => {
     const [p] = g([
@@ -22,27 +33,30 @@ describe('validarDecisoes', () => {
     expect(p.tipo).toBe('decisao-sem-padrao')
   })
   it('recusa duas padrão', () => {
-    expect(g([
-      { from: 'g1', isDefault: true },
-      { from: 'g1', isDefault: true },
-    ])[0].mensagem).toMatch(/2 caminhos/)
+    expect(
+      g([
+        { from: 'g1', isDefault: true },
+        { from: 'g1', isDefault: true },
+      ])[0].mensagem,
+    ).toMatch(/2 caminhos/)
   })
   /* Regra derivada: a marca `isDefault` não cria nem tira o caso contrário — quem
      manda é a AUSÊNCIA de filtros. Duas saídas sem filtros seguem ambíguas. */
   it('recusa duas saídas sem filtros, mesmo com uma marcada como padrão', () => {
-    expect(g([
-      { from: 'g1', condition: '' },
-      { from: 'g1', isDefault: true },
-    ])[0].mensagem).toMatch(/2 caminhos sem filtros/)
+    expect(
+      g([
+        { from: 'g1', condition: '' },
+        { from: 'g1', isDefault: true },
+      ])[0].mensagem,
+    ).toMatch(/2 caminhos sem filtros/)
   })
   it('losango com UMA saída não exige nada (passagem)', () => {
     expect(g([{ from: 'g1' }])).toEqual([])
   })
   it('gateway paralelo fica de fora', () => {
-    expect(validarDecisoes(
-      [{ id: 'p1', type: 'parallelGateway' }],
-      [{ from: 'p1' }, { from: 'p1' }],
-    )).toEqual([])
+    expect(
+      validarDecisoes([{ id: 'p1', type: 'parallelGateway' }], [{ from: 'p1' }, { from: 'p1' }]),
+    ).toEqual([])
   })
   it('devolve TODOS os losangos com problema, não só o primeiro', () => {
     const problemas = validarDecisoes(
@@ -51,8 +65,10 @@ describe('validarDecisoes', () => {
         { id: 'g2', type: 'exclusiveGateway', name: 'Dois?' },
       ],
       [
-        { from: 'g1', condition: 'a == 1' }, { from: 'g1', condition: 'a == 2' },
-        { from: 'g2', condition: 'b == 1' }, { from: 'g2', condition: 'b == 2' },
+        { from: 'g1', condition: 'a == 1' },
+        { from: 'g1', condition: 'a == 2' },
+        { from: 'g2', condition: 'b == 1' },
+        { from: 'g2', condition: 'b == 2' },
       ],
     )
     expect(problemas).toHaveLength(2)
@@ -66,10 +82,12 @@ describe('validarDesenho — mensagens com nome, sem id interno', () => {
     { id: 'End_1', type: 'end', name: 'Fim' },
   ]
   it('desenho conectado passa', () => {
-    expect(validarDesenho(nos, [
-      { from: 'Start_1', to: 'Node_4rfpntj' },
-      { from: 'Node_4rfpntj', to: 'End_1' },
-    ])).toEqual([])
+    expect(
+      validarDesenho(nos, [
+        { from: 'Start_1', to: 'Node_4rfpntj' },
+        { from: 'Node_4rfpntj', to: 'End_1' },
+      ]),
+    ).toEqual([])
   })
   /* Beco sem saída volta a IMPEDIR a ativação (decisão do PO, 30/10/2026 — desenho livre:
      no desenho, uma etapa que não leva ao Fim costuma ser uma seta esquecida). A frase
@@ -122,13 +140,15 @@ describe('validarDesenho — mensagens com nome, sem id interno', () => {
 
 describe('validarAtividades — o que falta, por atividade', () => {
   it('completa passa', () => {
-    expect(validarAtividades([
-      { stepName: 'Aprovar', executor: { papelId: 'p1' }, slaBusinessDays: 2 },
-    ])).toEqual([])
+    expect(
+      validarAtividades([{ stepName: 'Aprovar', executor: { papelId: 'p1' }, slaBusinessDays: 2 }]),
+    ).toEqual([])
   })
   it('lista o que falta em linguagem natural, apontando o nó', () => {
     const [p] = validarAtividades([{ stepId: 'n1', stepName: 'Aprovar', executor: null }])
-    expect(p.mensagem).toBe('A atividade "Aprovar" está sem executor (papel) e prazo. Clique nela e complete a configuração.')
+    expect(p.mensagem).toBe(
+      'A atividade "Aprovar" está sem executor (papel) e prazo. Clique nela e complete a configuração.',
+    )
     expect(p.nodeId).toBe('n1')
     expect(p.rotulo).toBe('"Aprovar" — sem executor (papel) e prazo')
   })
@@ -139,15 +159,19 @@ describe('validarAtividades — o que falta, por atividade', () => {
 })
 
 describe('formatarProblemas — agregação por tipo', () => {
-  const prob = (tipo: ProblemaAtivacao['tipo'], rotulo: string, mensagem = `msg de ${rotulo}`): ProblemaAtivacao =>
-    ({ tipo, rotulo, mensagem })
+  const prob = (
+    tipo: ProblemaAtivacao['tipo'],
+    rotulo: string,
+    mensagem = `msg de ${rotulo}`,
+  ): ProblemaAtivacao => ({ tipo, rotulo, mensagem })
 
   it('um problema vai direto, sem cabeçalho', () => {
     expect(formatarProblemas([prob('sem-saida', '"A"', 'Só isso.')])).toBe('Só isso.')
   })
   it('grupo de 1 mantém a mensagem completa; grupo de 2+ agrega com contagem e instrução única', () => {
     const msg = formatarProblemas([
-      prob('sem-saida', '"A"'), prob('sem-saida', '"B"'),
+      prob('sem-saida', '"A"'),
+      prob('sem-saida', '"B"'),
       prob('decisao-sem-padrao', '"Aprovado?"'),
     ])
     expect(msg).toContain('Ajuste os pontos abaixo')
@@ -157,15 +181,24 @@ describe('formatarProblemas — agregação por tipo', () => {
   })
   it('nomes repetidos ganham contagem em vez de repetir a linha', () => {
     const msg = formatarProblemas([
-      prob('decisao-sem-padrao', '"Possui erros?"'), prob('decisao-sem-padrao', '"Possui erros?"'),
-      prob('decisao-sem-padrao', '"Possui erros?"'), prob('decisao-sem-padrao', '"Existem dúvidas?"'),
+      prob('decisao-sem-padrao', '"Possui erros?"'),
+      prob('decisao-sem-padrao', '"Possui erros?"'),
+      prob('decisao-sem-padrao', '"Possui erros?"'),
+      prob('decisao-sem-padrao', '"Existem dúvidas?"'),
     ])
-    expect(msg).toContain('4 decisões estão sem o caminho "caso contrário": "Possui erros?" (3) e "Existem dúvidas?".')
+    expect(msg).toContain(
+      '4 decisões estão sem o caminho "caso contrário": "Possui erros?" (3) e "Existem dúvidas?".',
+    )
   })
   it('singulares por natureza (início/fim) sempre usam a própria mensagem', () => {
     const msg = formatarProblemas([
-      { tipo: 'fim-inalcancavel', mensagem: 'Nenhum caminho chega ao evento de fim — o processo nunca terminaria. Ligue a última atividade a ele.' },
-      prob('sem-saida', '"A"'), prob('sem-saida', '"B"'),
+      {
+        tipo: 'fim-inalcancavel',
+        mensagem:
+          'Nenhum caminho chega ao evento de fim — o processo nunca terminaria. Ligue a última atividade a ele.',
+      },
+      prob('sem-saida', '"A"'),
+      prob('sem-saida', '"B"'),
     ])
     expect(msg).toContain('• Nenhum caminho chega ao evento de fim')
   })
@@ -177,8 +210,17 @@ describe('validarDesenho — caminho até o fim (regra do PO, 2026-08-27)', () =
 
   it('um ramo que não chega ao fim impede ativar, mesmo havendo outro caminho até ele', () => {
     const problemas = validarDesenho(
-      [start, { id: 'a', type: 'userTask', name: 'Analisar' }, { id: 'b', type: 'userTask', name: 'Arquivar' }, fim],
-      [{ from: 'Start_1', to: 'a' }, { from: 'a', to: 'End_1' }, { from: 'a', to: 'b' }],
+      [
+        start,
+        { id: 'a', type: 'userTask', name: 'Analisar' },
+        { id: 'b', type: 'userTask', name: 'Arquivar' },
+        fim,
+      ],
+      [
+        { from: 'Start_1', to: 'a' },
+        { from: 'a', to: 'End_1' },
+        { from: 'a', to: 'b' },
+      ],
     )
     const [erro] = bloqueantes(problemas)
     expect(erro.nodeId).toBe('b')
@@ -187,10 +229,26 @@ describe('validarDesenho — caminho até o fim (regra do PO, 2026-08-27)', () =
 
   it('atividade que tem saída mas cujo caminho NUNCA chega ao fim também impede ativar', () => {
     const problemas = validarDesenho(
-      [start, { id: 'a', type: 'userTask', name: 'Analisar' }, { id: 'b', type: 'userTask', name: 'Revisar' }, { id: 'c', type: 'userTask', name: 'Reprocessar' }, fim],
-      [{ from: 'Start_1', to: 'a' }, { from: 'a', to: 'End_1' }, { from: 'a', to: 'b' }, { from: 'b', to: 'c' }, { from: 'c', to: 'b' }],
+      [
+        start,
+        { id: 'a', type: 'userTask', name: 'Analisar' },
+        { id: 'b', type: 'userTask', name: 'Revisar' },
+        { id: 'c', type: 'userTask', name: 'Reprocessar' },
+        fim,
+      ],
+      [
+        { from: 'Start_1', to: 'a' },
+        { from: 'a', to: 'End_1' },
+        { from: 'a', to: 'b' },
+        { from: 'b', to: 'c' },
+        { from: 'c', to: 'b' },
+      ],
     )
-    expect(bloqueantes(problemas).map((p) => p.tipo).sort()).toEqual(['nao-alcanca-fim', 'nao-alcanca-fim'])
+    expect(
+      bloqueantes(problemas)
+        .map((p) => p.tipo)
+        .sort(),
+    ).toEqual(['nao-alcanca-fim', 'nao-alcanca-fim'])
   })
 
   it('NENHUM caminho chegando ao fim continua barrando a ativação', () => {
@@ -199,29 +257,51 @@ describe('validarDesenho — caminho até o fim (regra do PO, 2026-08-27)', () =
       [{ from: 'Start_1', to: 'a' }],
     )
     expect(bloqueantes(problemas).map((p) => p.tipo)).toEqual(['sem-saida', 'fim-inalcancavel'])
-    expect(bloqueantes(problemas).find((p) => p.tipo === 'fim-inalcancavel')!.mensagem).toContain('nunca terminaria')
+    expect(bloqueantes(problemas).find((p) => p.tipo === 'fim-inalcancavel')!.mensagem).toContain(
+      'nunca terminaria',
+    )
   })
 
   /* Grau de entrada/saída não bastava: um bloco ligado entre si, longe do início,
      passava na checagem antiga e nunca executaria. */
   it('bloco ligado entre si mas longe do início é ERRO (nunca executa)', () => {
     const problemas = validarDesenho(
-      [start, { id: 'a', type: 'userTask', name: 'Analisar' }, { id: 'x', type: 'userTask', name: 'Órfã 1' }, { id: 'y', type: 'userTask', name: 'Órfã 2' }, fim],
-      [{ from: 'Start_1', to: 'a' }, { from: 'a', to: 'End_1' }, { from: 'x', to: 'y' }, { from: 'y', to: 'x' }],
+      [
+        start,
+        { id: 'a', type: 'userTask', name: 'Analisar' },
+        { id: 'x', type: 'userTask', name: 'Órfã 1' },
+        { id: 'y', type: 'userTask', name: 'Órfã 2' },
+        fim,
+      ],
+      [
+        { from: 'Start_1', to: 'a' },
+        { from: 'a', to: 'End_1' },
+        { from: 'x', to: 'y' },
+        { from: 'y', to: 'x' },
+      ],
     )
     const tipos = bloqueantes(problemas).map((p) => p.tipo)
     expect(tipos).toContain('inalcancavel-do-inicio')
-    expect(bloqueantes(problemas).find((p) => p.nodeId === 'y')!.mensagem).toContain('nunca será executada')
+    expect(bloqueantes(problemas).find((p) => p.nodeId === 'y')!.mensagem).toContain(
+      'nunca será executada',
+    )
   })
 
   it('junção paralela que espera um ramo inalcançável trava o processo: ERRO', () => {
     const problemas = validarDesenho(
-      [start,
+      [
+        start,
         { id: 'a', type: 'userTask', name: 'Analisar' },
         { id: 'z', type: 'userTask', name: 'Ramo morto' },
         { id: 'j', type: 'parallelGateway', name: 'Reencontro' },
-        fim],
-      [{ from: 'Start_1', to: 'a' }, { from: 'a', to: 'j' }, { from: 'z', to: 'j' }, { from: 'j', to: 'End_1' }],
+        fim,
+      ],
+      [
+        { from: 'Start_1', to: 'a' },
+        { from: 'a', to: 'j' },
+        { from: 'z', to: 'j' },
+        { from: 'j', to: 'End_1' },
+      ],
     )
     const p = bloqueantes(problemas).find((x) => x.tipo === 'juncao-travada')!
     expect(p.nodeId).toBe('j')
@@ -229,22 +309,39 @@ describe('validarDesenho — caminho até o fim (regra do PO, 2026-08-27)', () =
   })
 
   it('desenho conectado de ponta a ponta não gera aviso nenhum', () => {
-    expect(validarDesenho(
-      [start, { id: 'a', type: 'userTask', name: 'Analisar' }, fim],
-      [{ from: 'Start_1', to: 'a' }, { from: 'a', to: 'End_1' }],
-    )).toEqual([])
+    expect(
+      validarDesenho(
+        [start, { id: 'a', type: 'userTask', name: 'Analisar' }, fim],
+        [
+          { from: 'Start_1', to: 'a' },
+          { from: 'a', to: 'End_1' },
+        ],
+      ),
+    ).toEqual([])
   })
 })
 
 describe('formatarProblemas — aviso não vira recusa', () => {
   it('só avisos: mensagem vazia (a ativação segue)', () => {
-    expect(formatarProblemas([
-      { tipo: 'sem-saida', severidade: 'aviso', rotulo: '"A"', mensagem: 'A executa sem terminar.' },
-    ])).toBe('')
+    expect(
+      formatarProblemas([
+        {
+          tipo: 'sem-saida',
+          severidade: 'aviso',
+          rotulo: '"A"',
+          mensagem: 'A executa sem terminar.',
+        },
+      ]),
+    ).toBe('')
   })
   it('erro + aviso: só o erro entra na recusa', () => {
     const msg = formatarProblemas([
-      { tipo: 'sem-saida', severidade: 'aviso', rotulo: '"A"', mensagem: 'A executa sem terminar.' },
+      {
+        tipo: 'sem-saida',
+        severidade: 'aviso',
+        rotulo: '"A"',
+        mensagem: 'A executa sem terminar.',
+      },
       { tipo: 'fim-inalcancavel', mensagem: 'Nenhum caminho chega ao fim.' },
     ])
     expect(msg).toBe('Nenhum caminho chega ao fim.')
@@ -258,10 +355,12 @@ describe('formatarProblemas — aviso não vira recusa', () => {
 describe('validarDecisoes — caso contrário derivado, sem depender da marca', () => {
   const losango = [{ id: 'g1', type: 'exclusiveGateway', name: 'Aprovação do RH?' }]
   it('saída sem filtros vale como "caso contrário" mesmo SEM isDefault', () => {
-    expect(validarDecisoes(losango, [
-      { from: 'g1', condition: 'contrato.maoDeObra == true' },
-      { from: 'g1' },
-    ])).toEqual([])
+    expect(
+      validarDecisoes(losango, [
+        { from: 'g1', condition: 'contrato.maoDeObra == true' },
+        { from: 'g1' },
+      ]),
+    ).toEqual([])
   })
   it('todas as saídas com filtro: continua faltando o caso contrário', () => {
     const [p] = validarDecisoes(losango, [
@@ -277,10 +376,7 @@ describe('validarDecisoes — caso contrário derivado, sem depender da marca', 
     expect(p.mensagem).toContain('todos menos um')
   })
   it('a marca isDefault sozinha (sem filtros nas outras) não inventa aprovação', () => {
-    const [p] = validarDecisoes(losango, [
-      { from: 'g1', isDefault: true },
-      { from: 'g1' },
-    ])
+    const [p] = validarDecisoes(losango, [{ from: 'g1', isDefault: true }, { from: 'g1' }])
     expect(p.tipo).toBe('decisao-multipadrao')
   })
 })
@@ -293,7 +389,9 @@ describe('validarTelasDasAtividades — a tela tem que servir ao que a atividade
 
   it('CRIAR numa tela somente consulta é beco sem saída', () => {
     const [p] = validarTelasDasAtividades(
-      [{ stepId: 'a1', stepName: 'Solicitar', screenRef: 't2', entityMode: 'CREATE' }], telas)
+      [{ stepId: 'a1', stepName: 'Solicitar', screenRef: 't2', entityMode: 'CREATE' }],
+      telas,
+    )
     expect(p.tipo).toBe('tela-so-consulta')
     expect(p.nodeId).toBe('a1')
     expect(p.mensagem).toContain('precisa criar')
@@ -301,28 +399,49 @@ describe('validarTelasDasAtividades — a tela tem que servir ao que a atividade
   })
   it('EDITAR numa tela somente consulta também', () => {
     const [p] = validarTelasDasAtividades(
-      [{ stepId: 'a2', stepName: 'Ajustar', screenRef: 't2', entityMode: 'EDIT' }], telas)
+      [{ stepId: 'a2', stepName: 'Ajustar', screenRef: 't2', entityMode: 'EDIT' }],
+      telas,
+    )
     expect(p.mensagem).toContain('precisa editar')
   })
   it('CONSULTAR numa tela somente consulta é o par CERTO — não acusa', () => {
-    expect(validarTelasDasAtividades(
-      [{ stepId: 'a3', stepName: 'Conferir', screenRef: 't2', entityMode: 'VIEW' }], telas)).toHaveLength(0)
+    expect(
+      validarTelasDasAtividades(
+        [{ stepId: 'a3', stepName: 'Conferir', screenRef: 't2', entityMode: 'VIEW' }],
+        telas,
+      ),
+    ).toHaveLength(0)
   })
   it('tela que permite alteração não acusa em nenhum modo', () => {
-    expect(validarTelasDasAtividades([
-      { stepId: 'a1', screenRef: 't1', entityMode: 'CREATE' },
-      { stepId: 'a2', screenRef: 't1', entityMode: 'EDIT' },
-    ], telas)).toHaveLength(0)
+    expect(
+      validarTelasDasAtividades(
+        [
+          { stepId: 'a1', screenRef: 't1', entityMode: 'CREATE' },
+          { stepId: 'a2', screenRef: 't1', entityMode: 'EDIT' },
+        ],
+        telas,
+      ),
+    ).toHaveLength(0)
   })
   it('atividade sem tela, e tela desconhecida, não acusam', () => {
-    expect(validarTelasDasAtividades([{ stepId: 'a1', entityMode: 'CREATE' }], telas)).toHaveLength(0)
-    expect(validarTelasDasAtividades([{ stepId: 'a1', screenRef: 'sumida', entityMode: 'CREATE' }], telas)).toHaveLength(0)
+    expect(validarTelasDasAtividades([{ stepId: 'a1', entityMode: 'CREATE' }], telas)).toHaveLength(
+      0,
+    )
+    expect(
+      validarTelasDasAtividades(
+        [{ stepId: 'a1', screenRef: 'sumida', entityMode: 'CREATE' }],
+        telas,
+      ),
+    ).toHaveLength(0)
   })
   it('sem entityMode vale CREATE (padrão histórico) e acusa', () => {
     expect(validarTelasDasAtividades([{ stepId: 'a1', screenRef: 't2' }], telas)).toHaveLength(1)
   })
   it('é BLOQUEANTE (não é aviso)', () => {
-    const ps = validarTelasDasAtividades([{ stepId: 'a1', stepName: 'X', screenRef: 't2', entityMode: 'CREATE' }], telas)
+    const ps = validarTelasDasAtividades(
+      [{ stepId: 'a1', stepName: 'X', screenRef: 't2', entityMode: 'CREATE' }],
+      telas,
+    )
     expect(bloqueantes(ps)).toHaveLength(1)
   })
 })
@@ -332,9 +451,13 @@ describe('faltasDaAtividade', () => {
     expect(faltasDaAtividade({})).toEqual(['nome', 'quem faz', 'prazo'])
   })
   it('completa: não falta nada', () => {
-    expect(faltasDaAtividade({ stepName: 'Analisar', executor: { papelId: 'p1' }, slaBusinessDays: 1 })).toEqual([])
+    expect(
+      faltasDaAtividade({ stepName: 'Analisar', executor: { papelId: 'p1' }, slaBusinessDays: 1 }),
+    ).toEqual([])
   })
   it('prazo só em horas também conta', () => {
-    expect(faltasDaAtividade({ stepName: 'Analisar', executor: { papelId: 'p1' }, slaBusinessHours: 4 })).toEqual([])
+    expect(
+      faltasDaAtividade({ stepName: 'Analisar', executor: { papelId: 'p1' }, slaBusinessHours: 4 }),
+    ).toEqual([])
   })
 })

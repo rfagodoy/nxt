@@ -15,7 +15,16 @@ import { PrismaService } from '../prisma.service'
 @Module({
   imports: [SettingsModule, ContractsModule, FilesModule],
   controllers: [NotificationsController],
-  providers: [NotificationsService, ContractSchedulerService, WorkflowNotifierService, MailerService, MailSettingsService, MailDigestService, ContractAlertsMailService, PrismaService],
+  providers: [
+    NotificationsService,
+    ContractSchedulerService,
+    WorkflowNotifierService,
+    MailerService,
+    MailSettingsService,
+    MailDigestService,
+    ContractAlertsMailService,
+    PrismaService,
+  ],
   // o motor de workflow (InstancesModule) emite avisos por aqui; o agendador dele
   // também roda o expurgo do histórico (NotificationsService.purgeOld)
   // MailerService sai daqui para o AuthModule usar na recuperação de senha.

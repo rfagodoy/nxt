@@ -1,4 +1,12 @@
-import { IsOptional, IsString, IsNumber, IsArray, ValidateNested, IsIn, IsBoolean } from 'class-validator'
+import {
+  IsOptional,
+  IsString,
+  IsNumber,
+  IsArray,
+  ValidateNested,
+  IsIn,
+  IsBoolean,
+} from 'class-validator'
 import { Type } from 'class-transformer'
 
 export class SortDto {

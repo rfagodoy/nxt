@@ -6,7 +6,8 @@ import { describe, expect, it } from 'vitest'
 describe('PrismaService', () => {
   it('em produção, recusa trustServerCertificate=true', async () => {
     const antes = { url: process.env.DATABASE_URL, env: process.env.NODE_ENV }
-    process.env.DATABASE_URL = 'sqlserver://db:1433;database=nxt;encrypt=true;trustServerCertificate=true'
+    process.env.DATABASE_URL =
+      'sqlserver://db:1433;database=nxt;encrypt=true;trustServerCertificate=true'
     process.env.NODE_ENV = 'production'
     try {
       const { PrismaService } = await import('../prisma.service')
@@ -18,7 +19,8 @@ describe('PrismaService', () => {
   })
 
   it('devolve sempre a mesma instância', async () => {
-    process.env.DATABASE_URL ??= 'sqlserver://db:1433;database=nxt;encrypt=true;trustServerCertificate=true'
+    process.env.DATABASE_URL ??=
+      'sqlserver://db:1433;database=nxt;encrypt=true;trustServerCertificate=true'
     const { PrismaService } = await import('../prisma.service')
     const a = new PrismaService()
     const b = new PrismaService()

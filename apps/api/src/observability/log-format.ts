@@ -24,11 +24,25 @@ export interface EventoLog {
 /** Chaves que nunca podem sair no log, mesmo que alguém as passe em `extra`.
  *  É rede de segurança: a regra principal é não coletar, esta é para quando falhar. */
 const PROIBIDAS = new Set([
-  'password', 'senha', 'newpassword', 'currentpassword', 'token', 'accesstoken',
-  'refreshtoken', 'authorization', 'cookie', 'secret', 'pass', 'documento', 'cpf', 'cnpj',
+  'password',
+  'senha',
+  'newpassword',
+  'currentpassword',
+  'token',
+  'accesstoken',
+  'refreshtoken',
+  'authorization',
+  'cookie',
+  'secret',
+  'pass',
+  'documento',
+  'cpf',
+  'cnpj',
 ])
 
-export function sanear(extra: Record<string, unknown> | undefined): Record<string, unknown> | undefined {
+export function sanear(
+  extra: Record<string, unknown> | undefined,
+): Record<string, unknown> | undefined {
   if (!extra) return undefined
   const saida: Record<string, unknown> = {}
   for (const [k, v] of Object.entries(extra)) {
@@ -46,7 +60,10 @@ const PADROES_SECRETOS: Array<[RegExp, string]> = [
   [/\bBearer\s+[\w.~+/=-]+/gi, `Bearer ${OCULTO}`],
   [/\beyJ[\w-]{5,}\.[\w-]{5,}\.[\w-]*/g, OCULTO],
   // chave=valor e chave: valor (com ou sem aspas). O valor vai até ; , espaço ou aspa.
-  [/(?<![A-Za-z])(password|senha|secret|segredo|token|pass|pwd|api[_-]?key)(\s*[=:]\s*)("[^"]*"|'[^']*'|[^\s;,&"']+)/gi, `$1$2${OCULTO}`],
+  [
+    /(?<![A-Za-z])(password|senha|secret|segredo|token|pass|pwd|api[_-]?key)(\s*[=:]\s*)("[^"]*"|'[^']*'|[^\s;,&"']+)/gi,
+    `$1$2${OCULTO}`,
+  ],
   // CPF e CNPJ formatados
   [/(?<!\d)\d{3}\.\d{3}\.\d{3}-\d{2}(?!\d)/g, OCULTO],
   [/(?<!\d)\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}(?!\d)/g, OCULTO],
@@ -77,7 +94,8 @@ export function formatarJson(e: EventoLog): string {
 export function formatarTexto(e: EventoLog): string {
   const req = e.requestId ? ` [${e.requestId}]` : ''
   const ctx = e.contexto ? ` [${e.contexto}]` : ''
-  const extra = e.extra && Object.keys(e.extra).length > 0 ? ` ${JSON.stringify(sanear(e.extra))}` : ''
+  const extra =
+    e.extra && Object.keys(e.extra).length > 0 ? ` ${JSON.stringify(sanear(e.extra))}` : ''
   return `${e.timestamp} ${e.nivel.toUpperCase().padEnd(5)}${ctx}${req} ${sanearTexto(e.mensagem)}${extra}`
 }
 
@@ -98,7 +116,7 @@ export function rotaGenerica(url: string): string {
     .split('/')
     .map((p) => {
       if (!p) return p
-      if (/^c[a-z0-9]{20,}$/i.test(p)) return ':id'                                   // cuid
+      if (/^c[a-z0-9]{20,}$/i.test(p)) return ':id' // cuid
       if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(p)) return ':id' // uuid
       if (/^\d+$/.test(p)) return ':n'
       return p

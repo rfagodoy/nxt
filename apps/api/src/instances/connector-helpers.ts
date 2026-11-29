@@ -40,7 +40,11 @@ export const resolveContractId = (v: Record<string, unknown>): string | undefine
   asStr(v.contratoId) ?? asStr(v.contractId) ?? asStr(v.contrato_id) ?? asStr(v.idContrato)
 
 export const resolvePartnerId = (v: Record<string, unknown>): string | undefined =>
-  asStr(v.partnerId) ?? asStr(v.parceiroId) ?? asStr(v.partner_id) ?? asStr(v.parceiro_id) ?? asStr(v.idParceiro)
+  asStr(v.partnerId) ??
+  asStr(v.parceiroId) ??
+  asStr(v.partner_id) ??
+  asStr(v.parceiro_id) ??
+  asStr(v.idParceiro)
 
 /** Um termo aditivo montado a partir das variáveis do processo. Espelha o shape que
  *  a UI de Contrato grava no array `aditivos` (id/situacao/data/altera*). Nasce ATIVO
@@ -77,8 +81,16 @@ export function aditivoFromVars(
 
   const a: AditivoInput = { id, situacao, data: hoje }
   if (numero) a.numero = numero
-  if (novoTermino) { a.alteraTermino = true; a.novoTermino = novoTermino }
-  if (novoValor != null) { a.alteraValor = true; a.novoValor = novoValor }
-  if (novaParcela != null) { a.novaParcela = novaParcela }
+  if (novoTermino) {
+    a.alteraTermino = true
+    a.novoTermino = novoTermino
+  }
+  if (novoValor != null) {
+    a.alteraValor = true
+    a.novoValor = novoValor
+  }
+  if (novaParcela != null) {
+    a.novaParcela = novaParcela
+  }
   return a
 }

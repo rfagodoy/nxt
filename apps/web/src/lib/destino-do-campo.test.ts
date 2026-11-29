@@ -23,20 +23,33 @@ const grafo: GrafoDaInstancia = {
 describe('destinosDoCampo', () => {
   it('cada resposta diz a próxima etapa (com o caso contrário)', () => {
     expect(Object.fromEntries(destinosDoCampo(grafo, 'A', C, ['SIM', 'NAO'])!)).toEqual({
-      SIM: 'Corrigir dados cadastrais', NAO: 'Validar a contratação',
+      SIM: 'Corrigir dados cadastrais',
+      NAO: 'Validar a contratação',
     })
   })
 
   it('atravessa losango de uma saída e aponta o fim do processo', () => {
     const g: GrafoDaInstancia = {
       nodes: { ...grafo.nodes, p: { type: 'exclusiveGateway' } },
-      edges: [{ from: 'A', to: 'p' }, { from: 'p', to: 'g' }, { from: 'g', to: 'fim', condition: `${C} == 'NAO'` }, { from: 'g', to: 'corrigir', isDefault: true }],
+      edges: [
+        { from: 'A', to: 'p' },
+        { from: 'p', to: 'g' },
+        { from: 'g', to: 'fim', condition: `${C} == 'NAO'` },
+        { from: 'g', to: 'corrigir', isDefault: true },
+      ],
     }
     expect(destinosDoCampo(g, 'A', C, ['NAO'])?.get('NAO')).toBe('o fim do processo')
   })
 
   it('filtro que testa outro campo junto: não promete destino', () => {
-    const g = { ...grafo, edges: grafo.edges.map((e) => (e.to === 'corrigir' && e.from === 'g' ? { ...e, condition: `${C} == 'SIM' && contrato.valorTotal > 10` } : e)) }
+    const g = {
+      ...grafo,
+      edges: grafo.edges.map((e) =>
+        e.to === 'corrigir' && e.from === 'g'
+          ? { ...e, condition: `${C} == 'SIM' && contrato.valorTotal > 10` }
+          : e,
+      ),
+    }
     expect(destinosDoCampo(g, 'A', C, ['SIM'])).toBeNull()
   })
 
@@ -47,7 +60,14 @@ describe('destinosDoCampo', () => {
   })
 
   it('texto entre aspas não é confundido com variável', () => {
-    const g = { ...grafo, edges: grafo.edges.map((e) => (e.to === 'corrigir' && e.from === 'g' ? { ...e, condition: `${C} == 'contrato.x'` } : e)) }
-    expect(destinosDoCampo(g, 'A', C, ['contrato.x'])?.get('contrato.x')).toBe('Corrigir dados cadastrais')
+    const g = {
+      ...grafo,
+      edges: grafo.edges.map((e) =>
+        e.to === 'corrigir' && e.from === 'g' ? { ...e, condition: `${C} == 'contrato.x'` } : e,
+      ),
+    }
+    expect(destinosDoCampo(g, 'A', C, ['contrato.x'])?.get('contrato.x')).toBe(
+      'Corrigir dados cadastrais',
+    )
   })
 })

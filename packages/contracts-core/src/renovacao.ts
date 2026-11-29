@@ -37,7 +37,10 @@ export interface RenovarPeriodoResult {
 
 /** Renova UM período. Devolve null quando não há como renovar (sem prazo, sem
  *  término, ou prazo que não avança a data — o que evitaria um laço infinito). */
-export function renovarPeriodo(c: CoreContract, input: RenovarPeriodoInput): RenovarPeriodoResult | null {
+export function renovarPeriodo(
+  c: CoreContract,
+  input: RenovarPeriodoInput,
+): RenovarPeriodoResult | null {
   if (!(input.anos || input.meses || input.dias)) return null
   const terminoAnterior = terminoVigente(c)
   if (!terminoAnterior) return null
@@ -49,7 +52,12 @@ export function renovarPeriodo(c: CoreContract, input: RenovarPeriodoInput): Ren
   const lista = c[input.campo] ?? []
   const qtd = int(c.qtdParcelas)
   const parcelaVig = parcelaVigente(c)
-  const ultimoVenc = lista.map(l => lancRef(l)).filter(Boolean).sort().pop() ?? ''
+  const ultimoVenc =
+    lista
+      .map((l) => lancRef(l))
+      .filter(Boolean)
+      .sort()
+      .pop() ?? ''
 
   let lancamentos: CoreLancamento[] = []
   let valorPeriodo = 0
@@ -68,7 +76,14 @@ export function renovarPeriodo(c: CoreContract, input: RenovarPeriodoInput): Ren
   }
 
   return {
-    renovacao: { id: input.id, data: input.data, terminoAnterior, novoTermino, automatica: input.automatica, valorPeriodo },
+    renovacao: {
+      id: input.id,
+      data: input.data,
+      terminoAnterior,
+      novoTermino,
+      automatica: input.automatica,
+      valorPeriodo,
+    },
     lancamentos,
   }
 }

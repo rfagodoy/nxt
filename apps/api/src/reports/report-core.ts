@@ -76,7 +76,9 @@ type ContratoBruto = CoreContract & {
 }
 
 const diasEntre = (de: string, ate: string): number =>
-  Math.round((new Date(ate + 'T00:00:00').getTime() - new Date(de + 'T00:00:00').getTime()) / 86_400_000)
+  Math.round(
+    (new Date(ate + 'T00:00:00').getTime() - new Date(de + 'T00:00:00').getTime()) / 86_400_000,
+  )
 
 type Parte = { nome?: string; papel?: string }
 
@@ -85,7 +87,9 @@ const partesDe = (partes: unknown): Parte[] =>
 
 /** Junta nomes sem repetir: o mesmo contrato costuma ter a mesma unidade como
  *  contratante, negociadora e gestora, e o relatório mostrava "TI - Sistemas" três vezes. */
-const semRepetir = (nomes: string[]): string[] => [...new Set(nomes.map((n) => n.trim()).filter(Boolean))]
+const semRepetir = (nomes: string[]): string[] => [
+  ...new Set(nomes.map((n) => n.trim()).filter(Boolean)),
+]
 
 function nomesDasPartes(partes: unknown): string {
   return semRepetir(partesDe(partes).map((p) => String(p.nome ?? ''))).join(', ')
@@ -96,7 +100,8 @@ function nomesDasPartes(partes: unknown): string {
  *  da contratante, que é como a pessoa reconhece o contrato. */
 export function partesPorPapel(partes: unknown): { contratada: string; contratante: string } {
   const lista = partesDe(partes)
-  const doPapel = (re: RegExp) => semRepetir(lista.filter((p) => re.test(String(p.papel ?? ''))).map((p) => String(p.nome ?? '')))
+  const doPapel = (re: RegExp) =>
+    semRepetir(lista.filter((p) => re.test(String(p.papel ?? ''))).map((p) => String(p.nome ?? '')))
   const contratada = doPapel(/^\s*contratad[ao]\s*$/i)
   const contratante = doPapel(/^\s*contratante\s*$/i)
   const unidade = doPapel(/^\s*unidade\s+contratante\s*$/i).filter((u) => !contratante.includes(u))
@@ -135,12 +140,16 @@ export function dentroDoPeriodo(l: LinhaRelatorio, de?: string, ate?: string): b
   const inicio = l.inicioVigencia
   const fim = l.prazoIndeterminado ? null : l.terminoVigencia
 
-  if (ate && inicio && inicio > ate) return false      // começou depois da janela
-  if (de && fim && fim < de) return false              // terminou antes da janela
+  if (ate && inicio && inicio > ate) return false // começou depois da janela
+  if (de && fim && fim < de) return false // terminou antes da janela
   return true
 }
 
-export function filtrar(linhas: LinhaRelatorio[], f: FiltroRelatorio, parceiroPorId?: Map<string, string[]>): LinhaRelatorio[] {
+export function filtrar(
+  linhas: LinhaRelatorio[],
+  f: FiltroRelatorio,
+  parceiroPorId?: Map<string, string[]>,
+): LinhaRelatorio[] {
   const busca = (f.busca ?? '').trim().toLowerCase()
   const sit = new Set(f.situacoes ?? [])
   const nat = new Set(f.naturezas ?? [])
@@ -156,7 +165,8 @@ export function filtrar(linhas: LinhaRelatorio[], f: FiltroRelatorio, parceiroPo
       const ids = parceiroPorId?.get(l.id) ?? []
       if (!ids.some((id) => par.has(id))) return false
     }
-    if (busca && !`${l.numero} ${l.titulo} ${l.parceiros}`.toLowerCase().includes(busca)) return false
+    if (busca && !`${l.numero} ${l.titulo} ${l.parceiros}`.toLowerCase().includes(busca))
+      return false
     return true
   })
 }
@@ -170,12 +180,14 @@ export function totalizar(linhas: LinhaRelatorio[]): TotaisRelatorio {
   for (const l of linhas) {
     valorTotal += somar(l.valor)
     const s = porSituacao.get(l.situacao) ?? { contratos: 0, valor: 0n }
-    s.contratos++; s.valor += somar(l.valor)
+    s.contratos++
+    s.valor += somar(l.valor)
     porSituacao.set(l.situacao, s)
 
     const chaveNat = l.natureza || '(não informada)'
     const n = porNatureza.get(chaveNat) ?? { contratos: 0, valor: 0n }
-    n.contratos++; n.valor += somar(l.valor)
+    n.contratos++
+    n.valor += somar(l.valor)
     porNatureza.set(chaveNat, n)
   }
 
@@ -183,17 +195,34 @@ export function totalizar(linhas: LinhaRelatorio[]): TotaisRelatorio {
   return {
     contratos: linhas.length,
     valorTotal: arred(valorTotal),
-    porSituacao: [...porSituacao.entries()].map(([situacao, v]) => ({ situacao, contratos: v.contratos, valor: arred(v.valor) })).sort((a, b) => b.valor - a.valor),
-    porNatureza: [...porNatureza.entries()].map(([natureza, v]) => ({ natureza, contratos: v.contratos, valor: arred(v.valor) })).sort((a, b) => b.valor - a.valor),
+    porSituacao: [...porSituacao.entries()]
+      .map(([situacao, v]) => ({ situacao, contratos: v.contratos, valor: arred(v.valor) }))
+      .sort((a, b) => b.valor - a.valor),
+    porNatureza: [...porNatureza.entries()]
+      .map(([natureza, v]) => ({ natureza, contratos: v.contratos, valor: arred(v.valor) }))
+      .sort((a, b) => b.valor - a.valor),
   }
 }
 
-export type CampoOrdenacao = 'numero' | 'titulo' | 'situacao' | 'terminoVigencia' | 'valor' | 'parceiros' | 'contratada' | 'contratante'
+export type CampoOrdenacao =
+  | 'numero'
+  | 'titulo'
+  | 'situacao'
+  | 'terminoVigencia'
+  | 'valor'
+  | 'parceiros'
+  | 'contratada'
+  | 'contratante'
 
-export function ordenar(linhas: LinhaRelatorio[], campo: CampoOrdenacao = 'numero', desc = false): LinhaRelatorio[] {
+export function ordenar(
+  linhas: LinhaRelatorio[],
+  campo: CampoOrdenacao = 'numero',
+  desc = false,
+): LinhaRelatorio[] {
   const sinal = desc ? -1 : 1
   return [...linhas].sort((a, b) => {
-    const va = a[campo], vb = b[campo]
+    const va = a[campo],
+      vb = b[campo]
     /* Nulo sempre por último, independentemente da direção: contrato sem término é
        "não se aplica", e jogá-lo para o topo ao inverter a ordem esconderia os
        contratos com data — que são o que a pessoa está procurando. */

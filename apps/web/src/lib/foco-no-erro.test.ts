@@ -22,7 +22,11 @@ describe('focarPrimeiroErro (F-02)', () => {
   })
   it('bloco sem controle próprio: foca o primeiro controle de dentro', () => {
     const controle = alvo()
-    const bloco = { ...alvo(), getAttribute: (n: string) => (n === 'data-invalido' ? 'true' : null), querySelector: () => controle }
+    const bloco = {
+      ...alvo(),
+      getAttribute: (n: string) => (n === 'data-invalido' ? 'true' : null),
+      querySelector: () => controle,
+    }
     expect(focarPrimeiroErro({ querySelector: () => bloco })).toBe(true)
     expect(controle.focus).toHaveBeenCalled()
     expect(bloco.focus).not.toHaveBeenCalled()
@@ -39,7 +43,12 @@ describe('camposComErro', () => {
 describe('ligarCampo (rótulo ligado ao controle e aria-invalid)', () => {
   const controle = (id = '') => {
     const attrs = new Map<string, string>()
-    return { id, setAttribute: (n: string, v: string) => attrs.set(n, v), removeAttribute: (n: string) => attrs.delete(n), attrs }
+    return {
+      id,
+      setAttribute: (n: string, v: string) => attrs.set(n, v),
+      removeAttribute: (n: string) => attrs.delete(n),
+      attrs,
+    }
   }
   it('controle sem id recebe o id do rótulo (htmlFor) e o estado de erro', () => {
     const c = controle()
@@ -61,7 +70,10 @@ describe('focarDepoisDeAbrir', () => {
   it('espera dois quadros e só então procura o campo', async () => {
     const { focarDepoisDeAbrir } = await import('./foco-no-erro')
     const quadros: Array<() => void> = []
-    vi.stubGlobal('requestAnimationFrame', (f: () => void) => { quadros.push(f); return quadros.length })
+    vi.stubGlobal('requestAnimationFrame', (f: () => void) => {
+      quadros.push(f)
+      return quadros.length
+    })
     const campo = alvo()
     const raiz = vi.fn(() => ({ querySelector: () => campo }))
     focarDepoisDeAbrir(raiz)

@@ -4,7 +4,6 @@ import { recusaOutraOrigem } from '@/lib/mesma-origem'
 import { cookies } from 'next/headers'
 import { setAuthCookies } from '@/lib/auth-cookies'
 
-
 /**
  * Login: encaminha credenciais à API e, em sucesso, guarda o access token e o
  * refresh token em cookies httpOnly. Repassa 423 (bloqueado) / 429 (throttle)
@@ -32,7 +31,10 @@ export async function POST(req: Request) {
   if (!res.ok) {
     const data = (await res.json().catch(() => null)) as { message?: string } | null
     if (res.status === 423 || res.status === 429) {
-      return NextResponse.json({ error: data?.message ?? 'Tente novamente mais tarde.' }, { status: res.status })
+      return NextResponse.json(
+        { error: data?.message ?? 'Tente novamente mais tarde.' },
+        { status: res.status },
+      )
     }
     return NextResponse.json({ error: 'E-mail ou senha inválidos.' }, { status: 401 })
   }

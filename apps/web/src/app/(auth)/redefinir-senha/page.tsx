@@ -52,7 +52,10 @@ function Formulario() {
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>Link incompleto. Abra o endereço exatamente como veio no e-mail.</span>
         </div>
-        <Link href="/esqueci-senha" className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline">
+        <Link
+          href="/esqueci-senha"
+          className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
+        >
           Pedir um novo link
         </Link>
       </div>
@@ -66,7 +69,9 @@ function Formulario() {
           <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
           <div className="space-y-1">
             <p>Senha alterada.</p>
-            <p className="text-white/55">As sessões abertas em outros dispositivos foram encerradas.</p>
+            <p className="text-white/55">
+              As sessões abertas em outros dispositivos foram encerradas.
+            </p>
           </div>
         </div>
         <Link
@@ -89,44 +94,72 @@ function Formulario() {
       )}
 
       <div className="space-y-1.5">
-        <label htmlFor="senha" className="text-xs font-medium text-white/80">Nova senha</label>
+        <label htmlFor="senha" className="text-xs font-medium text-white/80">
+          Nova senha
+        </label>
         <div className="relative">
           <input
-            id="senha" type={ver ? 'text' : 'password'} autoComplete="new-password" required autoFocus
-            value={senha} onChange={(e) => setSenha(e.target.value)} disabled={loading}
-            placeholder="pelo menos 10 caracteres" className={campoEscuro + ' pr-10'}
+            id="senha"
+            type={ver ? 'text' : 'password'}
+            autoComplete="new-password"
+            required
+            autoFocus
+            value={senha}
+            onChange={(e) => setSenha(e.target.value)}
+            disabled={loading}
+            placeholder="pelo menos 10 caracteres"
+            className={campoEscuro + ' pr-10'}
           />
           <button
-            type="button" onClick={() => setVer((v) => !v)} tabIndex={-1}
+            type="button"
+            onClick={() => setVer((v) => !v)}
+            tabIndex={-1}
             aria-label={ver ? 'Ocultar senha' : 'Mostrar senha'}
             className="absolute right-2 top-1/2 -translate-y-1/2 text-white/40 hover:text-white/70"
           >
             {ver ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
           </button>
         </div>
-        {curta && <p className="text-[11px] text-amber-300/90">Faltam {MIN - senha.length} caractere(s).</p>}
+        {curta && (
+          <p className="text-[11px] text-amber-300/90">Faltam {MIN - senha.length} caractere(s).</p>
+        )}
       </div>
 
       <div className="space-y-1.5">
-        <label htmlFor="confirma" className="text-xs font-medium text-white/80">Repita a nova senha</label>
+        <label htmlFor="confirma" className="text-xs font-medium text-white/80">
+          Repita a nova senha
+        </label>
         <input
-          id="confirma" type={ver ? 'text' : 'password'} autoComplete="new-password" required
-          value={confirma} onChange={(e) => setConfirma(e.target.value)} disabled={loading}
-          placeholder="••••••••" className={campoEscuro}
+          id="confirma"
+          type={ver ? 'text' : 'password'}
+          autoComplete="new-password"
+          required
+          value={confirma}
+          onChange={(e) => setConfirma(e.target.value)}
+          disabled={loading}
+          placeholder="••••••••"
+          className={campoEscuro}
         />
-        {divergem && <p className="text-[11px] text-amber-300/90">As duas senhas não são iguais.</p>}
+        {divergem && (
+          <p className="text-[11px] text-amber-300/90">As duas senhas não são iguais.</p>
+        )}
       </div>
 
       <button
-        type="submit" disabled={!podeEnviar}
+        type="submit"
+        disabled={!podeEnviar}
         className="inline-flex w-full items-center justify-center gap-2 h-10 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors"
       >
         {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />}
         {loading ? 'Salvando...' : 'Definir nova senha'}
       </button>
 
-      <Link href="/sign-in" className="inline-flex items-center gap-1.5 text-sm text-white/60 hover:text-white">
-        <ArrowLeft className="h-3.5 w-3.5" />Voltar para o login
+      <Link
+        href="/sign-in"
+        className="inline-flex items-center gap-1.5 text-sm text-white/60 hover:text-white"
+      >
+        <ArrowLeft className="h-3.5 w-3.5" />
+        Voltar para o login
       </Link>
     </form>
   )
@@ -134,7 +167,10 @@ function Formulario() {
 
 export default function RedefinirSenhaPage() {
   return (
-    <AuthShell titulo="Definir nova senha" subtitulo="Escolha uma senha que você não use em outro lugar.">
+    <AuthShell
+      titulo="Definir nova senha"
+      subtitulo="Escolha uma senha que você não use em outro lugar."
+    >
       <Suspense fallback={null}>
         <Formulario />
       </Suspense>

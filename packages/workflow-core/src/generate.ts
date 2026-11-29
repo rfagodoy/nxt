@@ -51,7 +51,11 @@ export function generateBpmn(graph: WfGraph): string {
     if (node.connector) attrs.push(`nxt:connector="${escAttr(node.connector)}"`)
     if (typeof node.slaMinutes === 'number') attrs.push(`nxt:sla="${node.slaMinutes}"`)
     // seta default do gateway
-    if (node.type === 'exclusiveGateway' || node.type === 'parallelGateway' || node.type === 'inclusiveGateway') {
+    if (
+      node.type === 'exclusiveGateway' ||
+      node.type === 'parallelGateway' ||
+      node.type === 'inclusiveGateway'
+    ) {
       const def = edges.find((e) => e.from === id && e.isDefault)
       if (def) attrs.push(`default="${escAttr(def.id)}"`)
     }
@@ -62,7 +66,9 @@ export function generateBpmn(graph: WfGraph): string {
     const attrs = `id="${escAttr(edge.id)}" sourceRef="${escAttr(edge.from)}" targetRef="${escAttr(edge.to)}"`
     if (edge.condition) {
       L.push(`    <bpmn:sequenceFlow ${attrs}>`)
-      L.push(`      <bpmn:conditionExpression>${escText(edge.condition)}</bpmn:conditionExpression>`)
+      L.push(
+        `      <bpmn:conditionExpression>${escText(edge.condition)}</bpmn:conditionExpression>`,
+      )
       L.push('    </bpmn:sequenceFlow>')
     } else {
       L.push(`    <bpmn:sequenceFlow ${attrs} />`)

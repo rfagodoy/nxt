@@ -5,8 +5,15 @@ import { varianteDe, rotuloDaVariante, executaHoje, LAYOUT_PADRAO } from '../src
 
 const base = (): DesenhoV2 => ({
   versao: 2,
-  formas: [{ id: 'start', tipo: 'start' }, { id: 'a1', tipo: 'userTask' }, { id: 'end', tipo: 'end' }],
-  setas: [{ id: 's1', de: 'start', para: 'a1' }, { id: 's2', de: 'a1', para: 'end' }],
+  formas: [
+    { id: 'start', tipo: 'start' },
+    { id: 'a1', tipo: 'userTask' },
+    { id: 'end', tipo: 'end' },
+  ],
+  setas: [
+    { id: 's1', de: 'start', para: 'a1' },
+    { id: 's2', de: 'a1', para: 'end' },
+  ],
   posicoes: { a1: { x: 10, y: 20 } },
   raias: [],
 })
@@ -15,7 +22,9 @@ const layoutValido = (): LayoutDesenho => ({
   orientacao: 'vertical',
   larguraPiscina: 900,
   fases: [{ id: 'f1', nome: 'Análise', largura: 400, prazoDiasUteis: 5 }],
-  piscinasExternas: [{ id: 'p1', nome: 'Contratada', altura: 120, quem: 'contratada', canal: 'portal' }],
+  piscinasExternas: [
+    { id: 'p1', nome: 'Contratada', altura: 120, quem: 'contratada', canal: 'portal' },
+  ],
   fluxosMensagem: [{ id: 'm1', de: 'a1', para: 'p1', rotulo: 'Pede documentos' }],
   tamanhos: { a1: { largura: 160, altura: 80 } },
 })
@@ -23,7 +32,12 @@ const layoutValido = (): LayoutDesenho => ({
 describe('lerDesenhoV2 (editor Bizagi)', () => {
   it('aceita os tipos novos e a variante', () => {
     const d = base()
-    const t: FormaDesenho = { id: 't', tipo: 'intermediateEvent', variante: 'temporizador', config: { espera: 'prazo', n: 5, unidade: 'diasUteis' } }
+    const t: FormaDesenho = {
+      id: 't',
+      tipo: 'intermediateEvent',
+      variante: 'temporizador',
+      config: { espera: 'prazo', n: 5, unidade: 'diasUteis' },
+    }
     d.formas.push(t)
     expect(lerDesenhoV2(d)?.formas.find((f) => f.id === 't')).toEqual(t)
   })
@@ -78,12 +92,20 @@ describe('variantes', () => {
     expect(rotuloDaVariante({ tipo: 'start', variante: 'agendado' })).toBe('um início agendado')
     expect(rotuloDaVariante({ tipo: 'start', variante: 'evento' })).toBe('um início por evento')
     expect(rotuloDaVariante({ tipo: 'userTask', variante: 'envio' })).toBe('um envio de mensagem')
-    expect(rotuloDaVariante({ tipo: 'userTask', variante: 'recebimento' })).toBe('um recebimento de mensagem')
+    expect(rotuloDaVariante({ tipo: 'userTask', variante: 'recebimento' })).toBe(
+      'um recebimento de mensagem',
+    )
     expect(rotuloDaVariante({ tipo: 'subProcess' })).toBe('um subprocesso')
-    expect(rotuloDaVariante({ tipo: 'subProcess', variante: 'embutido' })).toBe('um subprocesso embutido')
+    expect(rotuloDaVariante({ tipo: 'subProcess', variante: 'embutido' })).toBe(
+      'um subprocesso embutido',
+    )
     expect(rotuloDaVariante({ tipo: 'intermediateEvent' })).toBe('um temporizador')
-    expect(rotuloDaVariante({ tipo: 'intermediateEvent', variante: 'recebe' })).toBe('um evento que recebe mensagem')
-    expect(rotuloDaVariante({ tipo: 'intermediateEvent', variante: 'envia' })).toBe('um evento que envia mensagem')
+    expect(rotuloDaVariante({ tipo: 'intermediateEvent', variante: 'recebe' })).toBe(
+      'um evento que recebe mensagem',
+    )
+    expect(rotuloDaVariante({ tipo: 'intermediateEvent', variante: 'envia' })).toBe(
+      'um evento que envia mensagem',
+    )
     expect(rotuloDaVariante({ tipo: 'eventGateway' })).toBe('um losango baseado em evento')
     expect(rotuloDaVariante({ tipo: 'end', variante: 'cancela' })).toBe('um fim com cancelamento')
     expect(rotuloDaVariante({ tipo: 'end', variante: 'terminar' })).toBe('um fim que termina tudo')
@@ -91,7 +113,13 @@ describe('variantes', () => {
     expect(executaHoje({ tipo: 'subProcess' })).toBe(false)
   })
   it('LAYOUT_PADRAO', () => {
-    expect(LAYOUT_PADRAO).toEqual({ orientacao: 'horizontal', fases: [], piscinasExternas: [], fluxosMensagem: [], tamanhos: {} })
+    expect(LAYOUT_PADRAO).toEqual({
+      orientacao: 'horizontal',
+      fases: [],
+      piscinasExternas: [],
+      fluxosMensagem: [],
+      tamanhos: {},
+    })
   })
 })
 
@@ -101,22 +129,33 @@ describe('desenhoParaBlocos: o que não executa', () => {
   const comTemporizador = (): DesenhoV2 => ({
     versao: 2,
     formas: [
-      { id: 'start', tipo: 'start' }, { id: 'a1', tipo: 'userTask', nome: 'Analisar' },
-      { id: 't', tipo: 'intermediateEvent', variante: 'temporizador', nome: 'Esperar 5 dias' }, { id: 'end', tipo: 'end' },
+      { id: 'start', tipo: 'start' },
+      { id: 'a1', tipo: 'userTask', nome: 'Analisar' },
+      { id: 't', tipo: 'intermediateEvent', variante: 'temporizador', nome: 'Esperar 5 dias' },
+      { id: 'end', tipo: 'end' },
     ],
-    setas: [{ id: 's1', de: 'start', para: 'a1' }, { id: 's2', de: 'a1', para: 't' }, { id: 's3', de: 't', para: 'end' }],
-    posicoes: {}, raias: [],
+    setas: [
+      { id: 's1', de: 'start', para: 'a1' },
+      { id: 's2', de: 'a1', para: 't' },
+      { id: 's3', de: 't', para: 'end' },
+    ],
+    posicoes: {},
+    raias: [],
   })
 
   it('recusa temporizador com a frase da spec', () => {
     const r = desenhoParaBlocos(comTemporizador())
     expect(r.ok).toBe(false)
     if (r.ok) return
-    expect(r.problemas).toEqual([{
-      tipo: 'ainda-nao-executa',
-      mensagem: '"Esperar 5 dias" é um temporizador, que não executa. Troque por outro elemento ou deixe o workflow em rascunho.',
-      formas: ['t'], setas: [],
-    }])
+    expect(r.problemas).toEqual([
+      {
+        tipo: 'ainda-nao-executa',
+        mensagem:
+          '"Esperar 5 dias" é um temporizador, que não executa. Troque por outro elemento ou deixe o workflow em rascunho.',
+        formas: ['t'],
+        setas: [],
+      },
+    ])
   })
   it('lista todos os que não executam, um problema por forma', () => {
     const d = comTemporizador()
@@ -124,13 +163,19 @@ describe('desenhoParaBlocos: o que não executa', () => {
     const r = desenhoParaBlocos(d, { nomeDe: (id) => (id === 'end' ? 'Falhou' : '') })
     expect(r.ok).toBe(false)
     if (r.ok) return
-    expect(r.problemas.map((p) => [p.tipo, p.formas])).toEqual([['ainda-nao-executa', ['t']], ['ainda-nao-executa', ['end']]])
-    expect(r.problemas[1].mensagem).toBe('"Falhou" é um fim com erro, que não executa. Troque por outro elemento ou deixe o workflow em rascunho.')
+    expect(r.problemas.map((p) => [p.tipo, p.formas])).toEqual([
+      ['ainda-nao-executa', ['t']],
+      ['ainda-nao-executa', ['end']],
+    ])
+    expect(r.problemas[1].mensagem).toBe(
+      '"Falhou" é um fim com erro, que não executa. Troque por outro elemento ou deixe o workflow em rascunho.',
+    )
   })
   it('piscinas externas, fluxos de mensagem e fases não impedem', () => {
     const sem = base()
     const com: DesenhoV2 = { ...base(), layout: layoutValido() }
-    const a = desenhoParaBlocos(sem), b = desenhoParaBlocos(com)
+    const a = desenhoParaBlocos(sem),
+      b = desenhoParaBlocos(com)
     expect(b.ok).toBe(true)
     expect(a.ok && b.ok && b.fluxo).toEqual(a.ok && a.fluxo)
   })
@@ -146,7 +191,8 @@ describe('rótulo em seta de sequência (fora de Escolha)', () => {
     expect(lerDesenhoV2(comRotulo())?.setas.find((s) => s.id === 's2')?.rotulo).toBe('Concluído')
   })
   it('a conversão em blocos é a mesma com ou sem o rótulo', () => {
-    const a = desenhoParaBlocos(base()), b = desenhoParaBlocos(comRotulo())
+    const a = desenhoParaBlocos(base()),
+      b = desenhoParaBlocos(comRotulo())
     expect(b.ok).toBe(true)
     expect(b).toEqual(a)
   })

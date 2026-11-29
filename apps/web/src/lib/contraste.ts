@@ -21,7 +21,10 @@ export function razaoDeContraste(a: string, b: string): number {
 
 /** Variáveis de cor de cada tema, como o navegador as resolve: tudo herda o `:root`; os
  *  temas de base escura herdam também o `.dark`; por cima, o bloco `html[data-tema]`. */
-export function coresDosTemas<T extends string>(css: string, temas: ReadonlyArray<{ id: T; base: 'light' | 'dark' }>): Record<T, Record<string, string>> {
+export function coresDosTemas<T extends string>(
+  css: string,
+  temas: ReadonlyArray<{ id: T; base: 'light' | 'dark' }>,
+): Record<T, Record<string, string>> {
   const blocos: Record<string, Record<string, string>> = {}
   const bloco = /(:root|\.dark|html\[data-tema="([a-z-]+)"\])\s*\{([^{}]*)\}/g
   for (let m = bloco.exec(css); m; m = bloco.exec(css)) {
@@ -31,7 +34,11 @@ export function coresDosTemas<T extends string>(css: string, temas: ReadonlyArra
   }
   const saida = {} as Record<T, Record<string, string>>
   for (const t of temas) {
-    saida[t.id] = { ...blocos[':root'], ...(t.base === 'dark' ? blocos['.dark'] : {}), ...blocos[t.id] }
+    saida[t.id] = {
+      ...blocos[':root'],
+      ...(t.base === 'dark' ? blocos['.dark'] : {}),
+      ...blocos[t.id],
+    }
   }
   return saida
 }

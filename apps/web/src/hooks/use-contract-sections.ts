@@ -9,15 +9,17 @@ export interface CustomSection {
   name: string
 }
 
-const STORAGE_KEY  = 'nxt:sections:contratos'
-const ORDER_KEY    = 'nxt:sections:contratos:order'
+const STORAGE_KEY = 'nxt:sections:contratos'
+const ORDER_KEY = 'nxt:sections:contratos:order'
 const CHANGE_EVENT = 'nxt:sections:contratos:change'
 
 function readStorage(): CustomSection[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     return raw ? (JSON.parse(raw) as CustomSection[]) : []
-  } catch { return [] }
+  } catch {
+    return []
+  }
 }
 
 function writeStorage(sections: CustomSection[]) {
@@ -28,7 +30,9 @@ function readOrder(): string[] {
   try {
     const raw = localStorage.getItem(ORDER_KEY)
     return raw ? (JSON.parse(raw) as string[]) : []
-  } catch { return [] }
+  } catch {
+    return []
+  }
 }
 
 function writeOrder(order: string[]) {
@@ -36,10 +40,10 @@ function writeOrder(order: string[]) {
 }
 
 export function useContractSections() {
-  const ref      = useRef<CustomSection[]>([])
+  const ref = useRef<CustomSection[]>([])
   const orderRef = useRef<string[]>([])
-  const [sections,     setSectionsState] = useState<CustomSection[]>([])
-  const [sectionOrder, setSectionOrder]  = useState<string[]>([])
+  const [sections, setSectionsState] = useState<CustomSection[]>([])
+  const [sectionOrder, setSectionOrder] = useState<string[]>([])
 
   const commit = useCallback((next: CustomSection[]) => {
     ref.current = next
@@ -56,9 +60,9 @@ export function useContractSections() {
   }, [])
 
   useEffect(() => {
-    const initial      = readStorage()
+    const initial = readStorage()
     const initialOrder = readOrder()
-    ref.current      = initial
+    ref.current = initial
     orderRef.current = initialOrder
     setSectionsState(initial)
     setSectionOrder(initialOrder)
@@ -66,9 +70,9 @@ export function useContractSections() {
     void hydrateSetting(ORDER_KEY, CHANGE_EVENT)
 
     const handler = () => {
-      const fresh      = readStorage()
+      const fresh = readStorage()
       const freshOrder = readOrder()
-      ref.current      = fresh
+      ref.current = fresh
       orderRef.current = freshOrder
       setSectionsState(fresh)
       setSectionOrder(freshOrder)
@@ -77,22 +81,34 @@ export function useContractSections() {
     return () => window.removeEventListener(CHANGE_EVENT, handler)
   }, [])
 
-  const addSection = useCallback((s: CustomSection) => {
-    commit([...ref.current, s])
-    commitOrder([...orderRef.current, s.id])
-  }, [commit, commitOrder])
+  const addSection = useCallback(
+    (s: CustomSection) => {
+      commit([...ref.current, s])
+      commitOrder([...orderRef.current, s.id])
+    },
+    [commit, commitOrder],
+  )
 
-  const removeSection = useCallback((id: string) => {
-    commit(ref.current.filter(s => s.id !== id))
-    commitOrder(orderRef.current.filter(oid => oid !== id))
-  }, [commit, commitOrder])
+  const removeSection = useCallback(
+    (id: string) => {
+      commit(ref.current.filter((s) => s.id !== id))
+      commitOrder(orderRef.current.filter((oid) => oid !== id))
+    },
+    [commit, commitOrder],
+  )
 
-  const updateSection = useCallback((id: string, updated: CustomSection) =>
-    commit(ref.current.map(s => s.id === id ? updated : s)), [commit])
+  const updateSection = useCallback(
+    (id: string, updated: CustomSection) =>
+      commit(ref.current.map((s) => (s.id === id ? updated : s))),
+    [commit],
+  )
 
-  const reorderSections = useCallback((order: string[]) => {
-    commitOrder(order)
-  }, [commitOrder])
+  const reorderSections = useCallback(
+    (order: string[]) => {
+      commitOrder(order)
+    },
+    [commitOrder],
+  )
 
   return { sections, sectionOrder, addSection, removeSection, updateSection, reorderSections }
 }

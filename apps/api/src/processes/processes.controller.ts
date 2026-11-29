@@ -19,7 +19,10 @@ export class ProcessesController {
   @Get()
   @ApiOperation({ summary: 'Lista processos da organização (?arquivados=1 inclui os arquivados)' })
   findAll(@CurrentOrg() organizationId: string, @Query('arquivados') arquivados?: string) {
-    return this.processesService.findAll(organizationId, arquivados === '1' || arquivados === 'true')
+    return this.processesService.findAll(
+      organizationId,
+      arquivados === '1' || arquivados === 'true',
+    )
   }
 
   @Get('iniciaveis')
@@ -29,8 +32,14 @@ export class ProcessesController {
   }
 
   @Get(':id/contratos-para-iniciar')
-  @ApiOperation({ summary: '"Qual contrato?": contratos vivos em que quem chama pode iniciar este workflow' })
-  contratosParaIniciar(@Param('id') id: string, @CurrentOrg() organizationId: string, @CurrentUser() actor: CurrentUserData) {
+  @ApiOperation({
+    summary: '"Qual contrato?": contratos vivos em que quem chama pode iniciar este workflow',
+  })
+  contratosParaIniciar(
+    @Param('id') id: string,
+    @CurrentOrg() organizationId: string,
+    @CurrentUser() actor: CurrentUserData,
+  ) {
     return this.processesService.contratosParaIniciar(id, organizationId, actor)
   }
 
@@ -44,12 +53,18 @@ export class ProcessesController {
   @UseGuards(RolesGuard)
   @Roles('admin')
   @ApiOperation({ summary: 'Cria novo processo — admin' })
-  create(@Body() dto: CreateProcessDto, @CurrentOrg() organizationId: string, @CurrentUser() actor: CurrentUserData) {
+  create(
+    @Body() dto: CreateProcessDto,
+    @CurrentOrg() organizationId: string,
+    @CurrentUser() actor: CurrentUserData,
+  ) {
     return this.processesService.create(dto, organizationId, { name: actor.name, sub: actor.sub })
   }
 
   @Get(':id/inicio')
-  @ApiOperation({ summary: 'Prévia de início: onde a pessoa entra, quem recebe e o tamanho do fluxo' })
+  @ApiOperation({
+    summary: 'Prévia de início: onde a pessoa entra, quem recebe e o tamanho do fluxo',
+  })
   resumoInicio(@Param('id') id: string, @CurrentOrg() organizationId: string) {
     return this.processesService.resumoInicio(id, organizationId)
   }
@@ -70,15 +85,27 @@ export class ProcessesController {
   @UseGuards(RolesGuard)
   @Roles('admin')
   @ApiOperation({ summary: 'Repõe uma versão anterior da definição — admin' })
-  restore(@Param('id') id: string, @Param('versionId') versionId: string, @CurrentOrg() organizationId: string, @CurrentUser() actor: CurrentUserData) {
-    return this.processesService.restoreVersion(id, versionId, organizationId, { name: actor.name, sub: actor.sub })
+  restore(
+    @Param('id') id: string,
+    @Param('versionId') versionId: string,
+    @CurrentOrg() organizationId: string,
+    @CurrentUser() actor: CurrentUserData,
+  ) {
+    return this.processesService.restoreVersion(id, versionId, organizationId, {
+      name: actor.name,
+      sub: actor.sub,
+    })
   }
 
   @Patch(':id/activate')
   @UseGuards(RolesGuard)
   @Roles('admin')
   @ApiOperation({ summary: 'Ativa processo e gera módulo dinâmico — admin' })
-  activate(@Param('id') id: string, @CurrentOrg() organizationId: string, @CurrentUser() actor: CurrentUserData) {
+  activate(
+    @Param('id') id: string,
+    @CurrentOrg() organizationId: string,
+    @CurrentUser() actor: CurrentUserData,
+  ) {
     return this.processesService.activate(id, organizationId, { name: actor.name, sub: actor.sub })
   }
 
@@ -86,24 +113,46 @@ export class ProcessesController {
   @UseGuards(RolesGuard)
   @Roles('admin')
   @ApiOperation({ summary: 'Inativa um workflow ativo (sai de "Novo processo") — admin' })
-  inactivate(@Param('id') id: string, @CurrentOrg() organizationId: string, @CurrentUser() actor: CurrentUserData) {
-    return this.processesService.inactivate(id, organizationId, { name: actor.name, sub: actor.sub })
+  inactivate(
+    @Param('id') id: string,
+    @CurrentOrg() organizationId: string,
+    @CurrentUser() actor: CurrentUserData,
+  ) {
+    return this.processesService.inactivate(id, organizationId, {
+      name: actor.name,
+      sub: actor.sub,
+    })
   }
 
   @Patch(':id/reactivate')
   @UseGuards(RolesGuard)
   @Roles('admin')
   @ApiOperation({ summary: 'Reativa um workflow inativo — admin' })
-  reactivate(@Param('id') id: string, @CurrentOrg() organizationId: string, @CurrentUser() actor: CurrentUserData) {
-    return this.processesService.reactivate(id, organizationId, { name: actor.name, sub: actor.sub })
+  reactivate(
+    @Param('id') id: string,
+    @CurrentOrg() organizationId: string,
+    @CurrentUser() actor: CurrentUserData,
+  ) {
+    return this.processesService.reactivate(id, organizationId, {
+      name: actor.name,
+      sub: actor.sub,
+    })
   }
 
   @Patch(':id')
   @UseGuards(RolesGuard)
   @Roles('admin')
   @ApiOperation({ summary: 'Edita um processo (diagrama/campos volta a Rascunho) — admin' })
-  update(@Param('id') id: string, @Body() dto: UpdateProcessDto, @CurrentOrg() organizationId: string, @CurrentUser() actor: CurrentUserData) {
-    return this.processesService.update(id, organizationId, dto, { name: actor.name, sub: actor.sub })
+  update(
+    @Param('id') id: string,
+    @Body() dto: UpdateProcessDto,
+    @CurrentOrg() organizationId: string,
+    @CurrentUser() actor: CurrentUserData,
+  ) {
+    return this.processesService.update(id, organizationId, dto, {
+      name: actor.name,
+      sub: actor.sub,
+    })
   }
 
   /* "Excluir" virou "Arquivar" (L-04, decisão do PO de 29/11/2026): nada é apagado. Arquivar
@@ -112,15 +161,29 @@ export class ProcessesController {
   @Roles('admin')
   @UseGuards(RolesGuard)
   @ApiOperation({ summary: 'Arquiva o workflow (some das listas; nada é apagado) — admin' })
-  arquivar(@Param('id') id: string, @Body() body: { motivo?: string }, @CurrentOrg() organizationId: string, @CurrentUser() actor: CurrentUserData) {
-    return this.processesService.arquivar(id, organizationId, { name: actor.name, sub: actor.sub }, body?.motivo)
+  arquivar(
+    @Param('id') id: string,
+    @Body() body: { motivo?: string },
+    @CurrentOrg() organizationId: string,
+    @CurrentUser() actor: CurrentUserData,
+  ) {
+    return this.processesService.arquivar(
+      id,
+      organizationId,
+      { name: actor.name, sub: actor.sub },
+      body?.motivo,
+    )
   }
 
   @Post(':id/restaurar')
   @Roles('admin')
   @UseGuards(RolesGuard)
   @ApiOperation({ summary: 'Restaura o workflow arquivado — admin' })
-  restaurar(@Param('id') id: string, @CurrentOrg() organizationId: string, @CurrentUser() actor: CurrentUserData) {
+  restaurar(
+    @Param('id') id: string,
+    @CurrentOrg() organizationId: string,
+    @CurrentUser() actor: CurrentUserData,
+  ) {
     return this.processesService.restaurar(id, organizationId, { name: actor.name, sub: actor.sub })
   }
 }

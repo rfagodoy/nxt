@@ -18,11 +18,18 @@ export function ordemDaLista(
 
 /** Comparador da ordenação em memória (campo personalizado): vazios sempre por último,
  *  texto em pt-BR com número dentro do texto, e desempate por id. */
-export function compararValoresDaLista(va: string, vb: string, idA: string, idB: string, dir: Direcao): number {
+export function compararValoresDaLista(
+  va: string,
+  vb: string,
+  idA: string,
+  idB: string,
+  dir: Direcao,
+): number {
   const desempate = idA < idB ? -1 : idA > idB ? 1 : 0
   if (va === vb) return desempate
   if (!va) return 1
   if (!vb) return -1
-  const c = (dir === 'asc' ? 1 : -1) * va.localeCompare(vb, 'pt-BR', { numeric: true, sensitivity: 'base' })
+  const c =
+    (dir === 'asc' ? 1 : -1) * va.localeCompare(vb, 'pt-BR', { numeric: true, sensitivity: 'base' })
   return c || desempate
 }

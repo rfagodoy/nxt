@@ -39,28 +39,81 @@ export interface LinhaAvaliada<T> {
 /* ─── colunas ───────────────────────────────────────────────────────────────── */
 
 export const COLUNAS_PARCEIRO: ColunaImport[] = [
-  { chave: 'categoria', titulo: 'Tipo', obrigatoria: true, ajuda: 'PJ_BR, PF_BR, PJ_EST ou PF_EST', exemplo: 'PJ_BR' },
-  { chave: 'razaoSocial', titulo: 'Razão social', obrigatoria: true, exemplo: 'Acme Serviços LTDA' },
-  { chave: 'documento', titulo: 'CNPJ/CPF', ajuda: 'Com ou sem máscara. Obrigatório para PJ_BR e PF_BR.', exemplo: '12.345.678/0001-95' },
+  {
+    chave: 'categoria',
+    titulo: 'Tipo',
+    obrigatoria: true,
+    ajuda: 'PJ_BR, PF_BR, PJ_EST ou PF_EST',
+    exemplo: 'PJ_BR',
+  },
+  {
+    chave: 'razaoSocial',
+    titulo: 'Razão social',
+    obrigatoria: true,
+    exemplo: 'Acme Serviços LTDA',
+  },
+  {
+    chave: 'documento',
+    titulo: 'CNPJ/CPF',
+    ajuda: 'Com ou sem máscara. Obrigatório para PJ_BR e PF_BR.',
+    exemplo: '12.345.678/0001-95',
+  },
   { chave: 'nomeFantasia', titulo: 'Nome fantasia', exemplo: 'Acme' },
   { chave: 'ie', titulo: 'Inscrição estadual' },
   { chave: 'im', titulo: 'Inscrição municipal' },
   { chave: 'dataAbertura', titulo: 'Data de abertura', ajuda: 'dd/mm/aaaa', exemplo: '01/03/2015' },
   { chave: 'dataNascimento', titulo: 'Data de nascimento', ajuda: 'dd/mm/aaaa (pessoa física)' },
-  { chave: 'status', titulo: 'Situação', ajuda: 'ATIVO, INATIVO ou EM_CADASTRAMENTO (vazio = EM_CADASTRAMENTO)', exemplo: 'ATIVO' },
+  {
+    chave: 'status',
+    titulo: 'Situação',
+    ajuda: 'ATIVO, INATIVO ou EM_CADASTRAMENTO (vazio = EM_CADASTRAMENTO)',
+    exemplo: 'ATIVO',
+  },
   { chave: 'email', titulo: 'E-mail', ajuda: 'Vira o primeiro contato do parceiro' },
   { chave: 'telefone', titulo: 'Telefone' },
 ]
 
 export const COLUNAS_CONTRATO: ColunaImport[] = [
-  { chave: 'numero', titulo: 'Número', obrigatoria: true, ajuda: 'O número que o contrato já tem hoje', exemplo: 'CCT-2024-014' },
+  {
+    chave: 'numero',
+    titulo: 'Número',
+    obrigatoria: true,
+    ajuda: 'O número que o contrato já tem hoje',
+    exemplo: 'CCT-2024-014',
+  },
   { chave: 'titulo', titulo: 'Título', obrigatoria: true, exemplo: 'Manutenção predial' },
-  { chave: 'documentoParceiro', titulo: 'CNPJ/CPF do parceiro', obrigatoria: true, ajuda: 'O parceiro precisa existir (importe parceiros antes)', exemplo: '12.345.678/0001-95' },
-  { chave: 'tipo', titulo: 'Tipo', ajuda: 'Texto livre — o rótulo usado hoje', exemplo: 'Prestação de serviços' },
+  {
+    chave: 'documentoParceiro',
+    titulo: 'CNPJ/CPF do parceiro',
+    obrigatoria: true,
+    ajuda: 'O parceiro precisa existir (importe parceiros antes)',
+    exemplo: '12.345.678/0001-95',
+  },
+  {
+    chave: 'tipo',
+    titulo: 'Tipo',
+    ajuda: 'Texto livre — o rótulo usado hoje',
+    exemplo: 'Prestação de serviços',
+  },
   { chave: 'natureza', titulo: 'Natureza', ajuda: 'DESPESA, RECEITA ou AMBOS', exemplo: 'DESPESA' },
-  { chave: 'situacao', titulo: 'Situação', ajuda: 'EM_CADASTRO, VIGENTE, ENCERRADO, RESCINDIDO ou CANCELADO', exemplo: 'VIGENTE' },
-  { chave: 'inicioVigencia', titulo: 'Início da vigência', ajuda: 'dd/mm/aaaa', exemplo: '01/01/2024' },
-  { chave: 'terminoVigencia', titulo: 'Término da vigência', ajuda: 'dd/mm/aaaa. Vazio = prazo indeterminado.', exemplo: '31/12/2026' },
+  {
+    chave: 'situacao',
+    titulo: 'Situação',
+    ajuda: 'EM_CADASTRO, VIGENTE, ENCERRADO, RESCINDIDO ou CANCELADO',
+    exemplo: 'VIGENTE',
+  },
+  {
+    chave: 'inicioVigencia',
+    titulo: 'Início da vigência',
+    ajuda: 'dd/mm/aaaa',
+    exemplo: '01/01/2024',
+  },
+  {
+    chave: 'terminoVigencia',
+    titulo: 'Término da vigência',
+    ajuda: 'dd/mm/aaaa. Vazio = prazo indeterminado.',
+    exemplo: '31/12/2026',
+  },
   { chave: 'valorTotal', titulo: 'Valor total', ajuda: 'Ex.: 120.000,00', exemplo: '120000,00' },
   { chave: 'moeda', titulo: 'Moeda', ajuda: 'Vazio = BRL', exemplo: 'BRL' },
   { chave: 'dataAssinatura', titulo: 'Data de assinatura', ajuda: 'dd/mm/aaaa' },
@@ -78,8 +131,10 @@ export const colunasDe = (tipo: TipoImport): ColunaImport[] =>
  *  acento faria o usuário desistir antes da primeira linha. */
 export function chaveDeTitulo(titulo: string): string {
   return String(titulo ?? '')
-    .normalize('NFD').replace(/[̀-ͯ]/g, '')
-    .toLowerCase().replace(/[^a-z0-9]/g, '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '')
 }
 
 export function texto(v: unknown): string {
@@ -108,13 +163,17 @@ export function dataISO(v: unknown): string | null | undefined {
   const br = s.match(/^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{4})$/)
   if (br) {
     const [, d, m, a] = br
-    return valida(Number(a), Number(m), Number(d)) ? `${a}-${m.padStart(2, '0')}-${d.padStart(2, '0')}` : null
+    return valida(Number(a), Number(m), Number(d))
+      ? `${a}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`
+      : null
   }
 
   const iso = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/)
   if (iso) {
     const [, a, m, d] = iso
-    return valida(Number(a), Number(m), Number(d)) ? `${a}-${m.padStart(2, '0')}-${d.padStart(2, '0')}` : null
+    return valida(Number(a), Number(m), Number(d))
+      ? `${a}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`
+      : null
   }
   return null
 }
@@ -140,7 +199,7 @@ function valida(ano: number, mes: number, dia: number): boolean {
  *  gravar um valor plausível e errado. */
 export function numero(v: unknown): number | null | undefined {
   if (typeof v === 'number') return Number.isFinite(v) ? v : null
-  let s = texto(v).replace(/[\s\u00a0]|R\$/gi, '')   // \u00a0 = NBSP, comum em valor copiado do Excel
+  let s = texto(v).replace(/[\s\u00a0]|R\$/gi, '') // \u00a0 = NBSP, comum em valor copiado do Excel
   if (!s) return undefined
   const negativo = /^\(.*\)$/.test(s) || s.startsWith('-')
   s = s.replace(/^[-(]|\)$/g, '')
@@ -150,7 +209,10 @@ export function numero(v: unknown): number | null | undefined {
 
   if (temVirgula && temPonto) {
     // o separador decimal é o ÚLTIMO que aparece
-    s = s.lastIndexOf(',') > s.lastIndexOf('.') ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '')
+    s =
+      s.lastIndexOf(',') > s.lastIndexOf('.')
+        ? s.replace(/\./g, '').replace(',', '.')
+        : s.replace(/,/g, '')
   } else if (temVirgula) {
     s = s.replace(',', '.')
   } else if (temPonto) {
@@ -203,7 +265,13 @@ export function cpfValido(doc: string): boolean {
 
 export const CATEGORIAS_PARCEIRO = ['PJ_BR', 'PJ_EST', 'PF_BR', 'PF_EST']
 export const STATUS_PARCEIRO = ['ATIVO', 'INATIVO', 'EM_CADASTRAMENTO']
-export const SITUACOES_CONTRATO_IMPORT = ['EM_CADASTRO', 'VIGENTE', 'ENCERRADO', 'RESCINDIDO', 'CANCELADO']
+export const SITUACOES_CONTRATO_IMPORT = [
+  'EM_CADASTRO',
+  'VIGENTE',
+  'ENCERRADO',
+  'RESCINDIDO',
+  'CANCELADO',
+]
 export const NATUREZAS_CONTRATO = ['DESPESA', 'RECEITA', 'AMBOS']
 
 export interface ParceiroImportado {
@@ -244,7 +312,11 @@ export function avaliarParceiro(bruta: Bruta, linha: number): LinhaAvaliada<Parc
 
   const categoria = texto(bruta.categoria).toUpperCase().replace(/[\s-]/g, '_')
   if (!categoria) erro('Tipo', 'Tipo é obrigatório (PJ_BR, PF_BR, PJ_EST ou PF_EST).')
-  else if (!CATEGORIAS_PARCEIRO.includes(categoria)) erro('Tipo', `"${texto(bruta.categoria)}" não é um tipo válido. Use PJ_BR, PF_BR, PJ_EST ou PF_EST.`)
+  else if (!CATEGORIAS_PARCEIRO.includes(categoria))
+    erro(
+      'Tipo',
+      `"${texto(bruta.categoria)}" não é um tipo válido. Use PJ_BR, PF_BR, PJ_EST ou PF_EST.`,
+    )
 
   const razaoSocial = texto(bruta.razaoSocial)
   if (!razaoSocial) erro('Razão social', 'Razão social é obrigatória.')
@@ -252,22 +324,42 @@ export function avaliarParceiro(bruta: Bruta, linha: number): LinhaAvaliada<Parc
   const documento = somenteDigitos(bruta.documento)
   if (categoria === 'PJ_BR') {
     if (!documento) erro('CNPJ/CPF', 'CNPJ é obrigatório para PJ_BR.')
-    else if (!cnpjValido(documento)) erro('CNPJ/CPF', `CNPJ "${texto(bruta.documento)}" é inválido (dígito verificador não confere).`)
+    else if (!cnpjValido(documento))
+      erro(
+        'CNPJ/CPF',
+        `CNPJ "${texto(bruta.documento)}" é inválido (dígito verificador não confere).`,
+      )
   } else if (categoria === 'PF_BR') {
     if (!documento) erro('CNPJ/CPF', 'CPF é obrigatório para PF_BR.')
-    else if (!cpfValido(documento)) erro('CNPJ/CPF', `CPF "${texto(bruta.documento)}" é inválido (dígito verificador não confere).`)
+    else if (!cpfValido(documento))
+      erro(
+        'CNPJ/CPF',
+        `CPF "${texto(bruta.documento)}" é inválido (dígito verificador não confere).`,
+      )
   }
 
   const abertura = dataISO(bruta.dataAbertura)
-  if (abertura === null) erro('Data de abertura', `"${texto(bruta.dataAbertura)}" não é uma data válida (use dd/mm/aaaa).`)
+  if (abertura === null)
+    erro(
+      'Data de abertura',
+      `"${texto(bruta.dataAbertura)}" não é uma data válida (use dd/mm/aaaa).`,
+    )
   const nascimento = dataISO(bruta.dataNascimento)
-  if (nascimento === null) erro('Data de nascimento', `"${texto(bruta.dataNascimento)}" não é uma data válida (use dd/mm/aaaa).`)
+  if (nascimento === null)
+    erro(
+      'Data de nascimento',
+      `"${texto(bruta.dataNascimento)}" não é uma data válida (use dd/mm/aaaa).`,
+    )
 
   let status = texto(bruta.status).toUpperCase().replace(/[\s-]/g, '_')
   if (!status) status = 'EM_CADASTRAMENTO'
   else if (status === 'ATIVA') status = 'ATIVO'
   else if (status === 'INATIVA') status = 'INATIVO'
-  if (!STATUS_PARCEIRO.includes(status)) erro('Situação', `"${texto(bruta.status)}" não é uma situação válida. Use ATIVO, INATIVO ou EM_CADASTRAMENTO.`)
+  if (!STATUS_PARCEIRO.includes(status))
+    erro(
+      'Situação',
+      `"${texto(bruta.status)}" não é uma situação válida. Use ATIVO, INATIVO ou EM_CADASTRAMENTO.`,
+    )
 
   /* Chave natural: documento quando existe; senão a razão social. Sem chave não há como
      reimportar sem duplicar — e reimportar depois de corrigir a planilha é a regra, não
@@ -280,7 +372,10 @@ export function avaliarParceiro(bruta: Bruta, linha: number): LinhaAvaliada<Parc
     chave,
     problemas: [],
     dados: {
-      categoria, razaoSocial, documento, status,
+      categoria,
+      razaoSocial,
+      documento,
+      status,
       nomeFantasia: texto(bruta.nomeFantasia) || undefined,
       ie: texto(bruta.ie) || undefined,
       im: texto(bruta.im) || undefined,
@@ -297,13 +392,21 @@ export function avaliarContrato(bruta: Bruta, linha: number): LinhaAvaliada<Cont
   const erro = (coluna: string, mensagem: string) => p.push({ linha, coluna, mensagem })
 
   const numero = texto(bruta.numero)
-  if (!numero) erro('Número', 'Número é obrigatório — é ele que identifica o contrato e evita duplicar na reimportação.')
+  if (!numero)
+    erro(
+      'Número',
+      'Número é obrigatório — é ele que identifica o contrato e evita duplicar na reimportação.',
+    )
 
   const titulo = texto(bruta.titulo)
   if (!titulo) erro('Título', 'Título é obrigatório.')
 
   const documentoParceiro = somenteDigitos(bruta.documentoParceiro)
-  if (!documentoParceiro) erro('CNPJ/CPF do parceiro', 'Informe o CNPJ/CPF do parceiro (ele precisa já estar cadastrado).')
+  if (!documentoParceiro)
+    erro(
+      'CNPJ/CPF do parceiro',
+      'Informe o CNPJ/CPF do parceiro (ele precisa já estar cadastrado).',
+    )
 
   let situacao = texto(bruta.situacao).toUpperCase().replace(/[\s-]/g, '_')
   if (!situacao) situacao = 'EM_CADASTRO'
@@ -314,22 +417,44 @@ export function avaliarContrato(bruta: Bruta, linha: number): LinhaAvaliada<Cont
        reescrever a planilha inteira. */
     situacao = 'VIGENTE'
   }
-  if (!SITUACOES_CONTRATO_IMPORT.includes(situacao)) erro('Situação', `"${texto(bruta.situacao)}" não é uma situação válida. Use EM_CADASTRO, VIGENTE, ENCERRADO, RESCINDIDO ou CANCELADO.`)
+  if (!SITUACOES_CONTRATO_IMPORT.includes(situacao))
+    erro(
+      'Situação',
+      `"${texto(bruta.situacao)}" não é uma situação válida. Use EM_CADASTRO, VIGENTE, ENCERRADO, RESCINDIDO ou CANCELADO.`,
+    )
 
   const natureza = texto(bruta.natureza).toUpperCase()
-  if (natureza && !NATUREZAS_CONTRATO.includes(natureza)) erro('Natureza', `"${texto(bruta.natureza)}" não é válida. Use DESPESA, RECEITA ou AMBOS.`)
+  if (natureza && !NATUREZAS_CONTRATO.includes(natureza))
+    erro('Natureza', `"${texto(bruta.natureza)}" não é válida. Use DESPESA, RECEITA ou AMBOS.`)
 
   const inicio = dataISO(bruta.inicioVigencia)
-  if (inicio === null) erro('Início da vigência', `"${texto(bruta.inicioVigencia)}" não é uma data válida (use dd/mm/aaaa).`)
+  if (inicio === null)
+    erro(
+      'Início da vigência',
+      `"${texto(bruta.inicioVigencia)}" não é uma data válida (use dd/mm/aaaa).`,
+    )
   const termino = dataISO(bruta.terminoVigencia)
-  if (termino === null) erro('Término da vigência', `"${texto(bruta.terminoVigencia)}" não é uma data válida (use dd/mm/aaaa).`)
-  if (inicio && termino && termino < inicio) erro('Término da vigência', 'O término é anterior ao início.')
+  if (termino === null)
+    erro(
+      'Término da vigência',
+      `"${texto(bruta.terminoVigencia)}" não é uma data válida (use dd/mm/aaaa).`,
+    )
+  if (inicio && termino && termino < inicio)
+    erro('Término da vigência', 'O término é anterior ao início.')
 
   const assinatura = dataISO(bruta.dataAssinatura)
-  if (assinatura === null) erro('Data de assinatura', `"${texto(bruta.dataAssinatura)}" não é uma data válida (use dd/mm/aaaa).`)
+  if (assinatura === null)
+    erro(
+      'Data de assinatura',
+      `"${texto(bruta.dataAssinatura)}" não é uma data válida (use dd/mm/aaaa).`,
+    )
 
   const valor = numeroDeValor(bruta.valorTotal)
-  if (valor === null) erro('Valor total', `"${texto(bruta.valorTotal)}" é ambíguo ou inválido. Escreva 120000,00 (ou 120000.00).`)
+  if (valor === null)
+    erro(
+      'Valor total',
+      `"${texto(bruta.valorTotal)}" é ambíguo ou inválido. Escreva 120000,00 (ou 120000.00).`,
+    )
   else if (valor !== undefined && valor < 0) erro('Valor total', 'O valor não pode ser negativo.')
 
   if (p.length > 0) return { linha, dados: null, problemas: p, chave: numero || null }
@@ -338,7 +463,10 @@ export function avaliarContrato(bruta: Bruta, linha: number): LinhaAvaliada<Cont
     chave: numero,
     problemas: [],
     dados: {
-      numero, titulo, documentoParceiro, situacao,
+      numero,
+      titulo,
+      documentoParceiro,
+      situacao,
       tipo: texto(bruta.tipo) || undefined,
       natureza: natureza || undefined,
       inicioVigencia: inicio ?? undefined,
@@ -374,7 +502,13 @@ export function marcarDuplicadasNoArquivo<T>(linhas: LinhaAvaliada<T>[]): LinhaA
     return {
       ...l,
       dados: null,
-      problemas: [...l.problemas, { linha: l.linha, mensagem: `Repetido na planilha: a linha ${anterior} já tem esta mesma identificação.` }],
+      problemas: [
+        ...l.problemas,
+        {
+          linha: l.linha,
+          mensagem: `Repetido na planilha: a linha ${anterior} já tem esta mesma identificação.`,
+        },
+      ],
     }
   })
 }

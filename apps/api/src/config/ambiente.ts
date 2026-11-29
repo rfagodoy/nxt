@@ -12,10 +12,19 @@
 type Ambiente = Record<string, string | undefined>
 
 const INTEIROS_POSITIVOS = [
-  'PORT', 'THROTTLE_TTL', 'THROTTLE_LIMIT', 'AUTH_REFRESH_TTL_DAYS', 'AUTH_MAX_FAILED',
-  'AUTH_LOCK_MINUTES', 'AUTH_IP_MAX', 'AUTH_IP_WINDOW_MS', 'MAIL_PORT', 'ERROS_RETENCAO_DIAS',
+  'PORT',
+  'THROTTLE_TTL',
+  'THROTTLE_LIMIT',
+  'AUTH_REFRESH_TTL_DAYS',
+  'AUTH_MAX_FAILED',
+  'AUTH_LOCK_MINUTES',
+  'AUTH_IP_MAX',
+  'AUTH_IP_WINDOW_MS',
+  'MAIL_PORT',
+  'ERROS_RETENCAO_DIAS',
   // da E2 (sessão): opcionais, padrões 12 h e 5000 ms
-  'AUTH_SESSION_MAX_HOURS', 'AUTH_SESSION_CACHE_MS',
+  'AUTH_SESSION_MAX_HOURS',
+  'AUTH_SESSION_CACHE_MS',
 ] as const
 
 const LISTAS: Record<string, string[]> = {
@@ -32,13 +41,17 @@ export function validarAmbiente(env: Ambiente): string[] {
   const producao = env.NODE_ENV === 'production'
 
   if (!definida(env.DATABASE_URL)) {
-    problemas.push('DATABASE_URL: obrigatória. Informe a conexão com o SQL Server (modelo em .env.example).')
+    problemas.push(
+      'DATABASE_URL: obrigatória. Informe a conexão com o SQL Server (modelo em .env.example).',
+    )
   } else if (!/^sqlserver:\/\//i.test(env.DATABASE_URL.trim())) {
     problemas.push('DATABASE_URL: precisa começar com sqlserver:// (o Nxt usa SQL Server).')
   }
 
   if (!definida(env.AUTH_JWT_SECRET)) {
-    problemas.push('AUTH_JWT_SECRET: obrigatória. Gere um valor aleatório de 64 caracteres (ex.: openssl rand -base64 48).')
+    problemas.push(
+      'AUTH_JWT_SECRET: obrigatória. Gere um valor aleatório de 64 caracteres (ex.: openssl rand -base64 48).',
+    )
   }
 
   for (const chave of INTEIROS_POSITIVOS) {
@@ -66,7 +79,9 @@ export function validarAmbiente(env: Ambiente): string[] {
       const u = new URL(env.WEB_URL.trim())
       if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new Error('protocolo')
     } catch {
-      problemas.push('WEB_URL: precisa ser um endereço http:// ou https:// (ex.: https://nxt.suaempresa.com.br).')
+      problemas.push(
+        'WEB_URL: precisa ser um endereço http:// ou https:// (ex.: https://nxt.suaempresa.com.br).',
+      )
     }
   }
 
@@ -84,7 +99,9 @@ export function validarAmbiente(env: Ambiente): string[] {
   if (producao) {
     const chave = env.MAIL_ENCRYPTION_KEY
     if (!definida(chave)) {
-      problemas.push('MAIL_ENCRYPTION_KEY: obrigatória em produção. Gere um valor aleatório de 64 caracteres; se já havia senha de e-mail guardada, rode tools/rotate-mail-key.mjs (com a API parada) para recifrá-la.')
+      problemas.push(
+        'MAIL_ENCRYPTION_KEY: obrigatória em produção. Gere um valor aleatório de 64 caracteres; se já havia senha de e-mail guardada, rode tools/rotate-mail-key.mjs (com a API parada) para recifrá-la.',
+      )
     } else if (chave.trim().length < 32) {
       problemas.push('MAIL_ENCRYPTION_KEY: precisa ter pelo menos 32 caracteres.')
     } else if (chave === env.AUTH_JWT_SECRET) {

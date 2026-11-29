@@ -9,7 +9,9 @@ import { aguardandoLinhas, situacaoDaInstancia, encerrouAgora } from './instance
    segue em andamento até as outras terminarem. Quem acompanha precisa saber o porquê. */
 describe('aguardandoLinhas', () => {
   it('em andamento e já passou pelo Fim: lista as atividades abertas, sem repetir', () => {
-    expect(aguardandoLinhas('RUNNING', { reachedEnd: true }, ['Tomar ciência', 'Validar', 'Validar'])).toEqual(['Tomar ciência', 'Validar'])
+    expect(
+      aguardandoLinhas('RUNNING', { reachedEnd: true }, ['Tomar ciência', 'Validar', 'Validar']),
+    ).toEqual(['Tomar ciência', 'Validar'])
   })
   it('ainda não passou pelo Fim: não há o que aguardar', () => {
     expect(aguardandoLinhas('RUNNING', { reachedEnd: false }, ['Analisar'])).toEqual([])
@@ -23,14 +25,20 @@ describe('aguardandoLinhas', () => {
 describe('situacaoDaInstancia', () => {
   it('erro do motor/conector vence tudo', () => {
     expect(situacaoDaInstancia({ errored: 'conector falhou', completed: false })).toBe('ERROR')
-    expect(situacaoDaInstancia({ errored: 'x', completed: true, endedIncomplete: 'sem-fim' })).toBe('ERROR')
+    expect(situacaoDaInstancia({ errored: 'x', completed: true, endedIncomplete: 'sem-fim' })).toBe(
+      'ERROR',
+    )
   })
   it('passou pelo fim → concluída', () => {
     expect(situacaoDaInstancia({ completed: true })).toBe('COMPLETED')
   })
   it('acabou sem passar pelo fim → encerrada sem conclusão', () => {
-    expect(situacaoDaInstancia({ completed: false, endedIncomplete: 'sem-fim' })).toBe('ENDED_INCOMPLETE')
-    expect(situacaoDaInstancia({ completed: false, endedIncomplete: 'juncao-travada' })).toBe('ENDED_INCOMPLETE')
+    expect(situacaoDaInstancia({ completed: false, endedIncomplete: 'sem-fim' })).toBe(
+      'ENDED_INCOMPLETE',
+    )
+    expect(situacaoDaInstancia({ completed: false, endedIncomplete: 'juncao-travada' })).toBe(
+      'ENDED_INCOMPLETE',
+    )
   })
   it('ainda há tarefa em aberto → em andamento', () => {
     expect(situacaoDaInstancia({ completed: false })).toBe('RUNNING')

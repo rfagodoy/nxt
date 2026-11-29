@@ -25,15 +25,23 @@ const EMAIL = 'smoke-reset@nxt-smoke.com.br'
 const SENHA_ANTIGA = 'SenhaAntiga@2026'
 const SENHA_NOVA = 'SenhaNova@2026xyz'
 
-let pass = 0, fail = 0
+let pass = 0,
+  fail = 0
 const check = (ok, label, extra = '') => {
-  if (ok) { pass++; console.log(`  OK   ${label}`) }
-  else { fail++; console.log(`  FALHA ${label} ${extra}`) }
+  if (ok) {
+    pass++
+    console.log(`  OK   ${label}`)
+  } else {
+    fail++
+    console.log(`  FALHA ${label} ${extra}`)
+  }
 }
 
 const post = async (rota, body) => {
   const r = await fetch(`${API}${rota}`, {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
   })
   return { status: r.status, body: await r.json().catch(() => null) }
 }
@@ -67,15 +75,25 @@ async function main() {
   await prisma.user.deleteMany({ where: { email: EMAIL } })
   const user = await prisma.user.create({
     data: {
-      organizationId: org.id, email: EMAIL, name: 'Smoke Reset',
-      role: 'user', status: 'ATIVO', passwordHash: hashSenha(SENHA_ANTIGA),
+      organizationId: org.id,
+      email: EMAIL,
+      name: 'Smoke Reset',
+      role: 'user',
+      status: 'ATIVO',
+      passwordHash: hashSenha(SENHA_ANTIGA),
     },
   })
 
   console.log('\n1) Pedido de link não revela quem tem conta')
-  const inexistente = await post('/auth/forgot-password', { email: 'nao-existe-mesmo@nxt-smoke.com.br' })
+  const inexistente = await post('/auth/forgot-password', {
+    email: 'nao-existe-mesmo@nxt-smoke.com.br',
+  })
   const existente = await post('/auth/forgot-password', { email: EMAIL })
-  check(inexistente.status === existente.status, 'mesmo código HTTP', `${inexistente.status} vs ${existente.status}`)
+  check(
+    inexistente.status === existente.status,
+    'mesmo código HTTP',
+    `${inexistente.status} vs ${existente.status}`,
+  )
   check(
     JSON.stringify(inexistente.body) === JSON.stringify(existente.body),
     'mesma resposta',
@@ -84,12 +102,25 @@ async function main() {
   check(existente.status === 200, 'responde 200')
 
   console.log('\n2) Token inválido, usado e vencido são indistinguíveis')
-  const inventado = await post('/auth/reset-password', { token: randomBytes(32).toString('hex'), newPassword: SENHA_NOVA })
-  const vencido = await post('/auth/reset-password', { token: await criarToken(user.id, { minutos: -1 }), newPassword: SENHA_NOVA })
-  const jaUsado = await post('/auth/reset-password', { token: await criarToken(user.id, { usado: true }), newPassword: SENHA_NOVA })
-  check(inventado.status === 400 && vencido.status === 400 && jaUsado.status === 400, 'os três recusam com 400')
+  const inventado = await post('/auth/reset-password', {
+    token: randomBytes(32).toString('hex'),
+    newPassword: SENHA_NOVA,
+  })
+  const vencido = await post('/auth/reset-password', {
+    token: await criarToken(user.id, { minutos: -1 }),
+    newPassword: SENHA_NOVA,
+  })
+  const jaUsado = await post('/auth/reset-password', {
+    token: await criarToken(user.id, { usado: true }),
+    newPassword: SENHA_NOVA,
+  })
   check(
-    inventado.body?.message === vencido.body?.message && vencido.body?.message === jaUsado.body?.message,
+    inventado.status === 400 && vencido.status === 400 && jaUsado.status === 400,
+    'os três recusam com 400',
+  )
+  check(
+    inventado.body?.message === vencido.body?.message &&
+      vencido.body?.message === jaUsado.body?.message,
     'os três dão a MESMA mensagem',
     `${inventado.body?.message} | ${vencido.body?.message} | ${jaUsado.body?.message}`,
   )
@@ -98,7 +129,9 @@ async function main() {
   const tokenFraca = await criarToken(user.id)
   const fraca = await post('/auth/reset-password', { token: tokenFraca, newPassword: 'curta' })
   check(fraca.status === 400, 'recusa senha curta', String(fraca.status))
-  const aindaVale = await prisma.passwordResetToken.findFirst({ where: { tokenHash: hash(tokenFraca) } })
+  const aindaVale = await prisma.passwordResetToken.findFirst({
+    where: { tokenHash: hash(tokenFraca) },
+  })
   check(aindaVale?.usedAt === null, 'token NÃO é gasto quando a senha é recusada')
 
   console.log('\n4) Conta bloqueada por tentativas é liberada ao redefinir')
@@ -132,7 +165,11 @@ async function main() {
   const tokenMaisAntigo = await criarToken(user.id)
   await post('/auth/reset-password', { token: tokenMaisAntigo, newPassword: 'TerceiraSenha@2026' })
   const usandoRefresh = await post('/auth/refresh', { refreshToken: refreshAntigo })
-  check(usandoRefresh.status === 401, 'refresh emitido antes da troca deixou de valer', String(usandoRefresh.status))
+  check(
+    usandoRefresh.status === 401,
+    'refresh emitido antes da troca deixou de valer',
+    String(usandoRefresh.status),
+  )
 
   await prisma.user.deleteMany({ where: { email: EMAIL } })
   console.log(`\nResultado: ${pass} OK, ${fail} falha(s)`)

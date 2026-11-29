@@ -36,8 +36,12 @@ export interface StorageDriver {
 export class LocalDiskDriver implements StorageDriver {
   private readonly dir = path.resolve(process.env.STORAGE_DIR || 'uploads')
 
-  private filePath(key: string) { return path.join(this.dir, key) }
-  private metaPath(key: string) { return path.join(this.dir, `${key}.meta.json`) }
+  private filePath(key: string) {
+    return path.join(this.dir, key)
+  }
+  private metaPath(key: string) {
+    return path.join(this.dir, `${key}.meta.json`)
+  }
 
   async save(key: string, buffer: Buffer, meta: StoredFileMeta): Promise<void> {
     await fs.mkdir(this.dir, { recursive: true })
@@ -62,13 +66,21 @@ export class LocalDiskDriver implements StorageDriver {
 
   async list(): Promise<StoredObject[]> {
     let names: string[]
-    try { names = await fs.readdir(this.dir) }
-    catch (e) { if ((e as NodeJS.ErrnoException).code === 'ENOENT') return []; throw e }
+    try {
+      names = await fs.readdir(this.dir)
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === 'ENOENT') return []
+      throw e
+    }
     const out: StoredObject[] = []
     for (const name of names) {
       if (name.endsWith('.meta.json')) continue // sidecar de metadado, não é um blob próprio
       let lastModified: Date | undefined
-      try { lastModified = (await fs.stat(path.join(this.dir, name))).mtime } catch { /* idade desconhecida */ }
+      try {
+        lastModified = (await fs.stat(path.join(this.dir, name))).mtime
+      } catch {
+        /* idade desconhecida */
+      }
       out.push({ key: name, lastModified })
     }
     return out
@@ -93,8 +105,16 @@ export class StorageService implements StorageDriver {
     new Logger('StorageService').log(`Driver de anexos: ${kind}`)
   }
 
-  save(key: string, buffer: Buffer, meta: StoredFileMeta) { return this.driver.save(key, buffer, meta) }
-  read(key: string) { return this.driver.read(key) }
-  delete(key: string) { return this.driver.delete(key) }
-  list() { return this.driver.list() }
+  save(key: string, buffer: Buffer, meta: StoredFileMeta) {
+    return this.driver.save(key, buffer, meta)
+  }
+  read(key: string) {
+    return this.driver.read(key)
+  }
+  delete(key: string) {
+    return this.driver.delete(key)
+  }
+  list() {
+    return this.driver.list()
+  }
 }

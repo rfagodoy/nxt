@@ -3,7 +3,7 @@ import { buildNativeSeed, reconcileNative } from './screen-native-structure'
 import type { Screen, ScreenField } from './screen-types'
 
 const campo = (screen: { fields: ScreenField[] }, nativeKey: string) =>
-  screen.fields.find(f => f.nativeKey === nativeKey)
+  screen.fields.find((f) => f.nativeKey === nativeKey)
 
 describe('buildNativeSeed — o tipo do campo nativo é o widget real do formulário', () => {
   it('Contrato: data, valor, lista e texto longo não são todos "texto"', () => {
@@ -38,9 +38,13 @@ describe('reconcileNative — o sistema é dono da forma do campo nativo', () =>
   const telaAntiga = (): Screen => {
     const seed = buildNativeSeed('CONTRATO')
     return {
-      id: 's1', name: 'Antiga', subjectType: 'CONTRATO', status: 'ACTIVE', isDefault: false,
+      id: 's1',
+      name: 'Antiga',
+      subjectType: 'CONTRATO',
+      status: 'ACTIVE',
+      isDefault: false,
       sections: seed.sections,
-      fields: seed.fields.map(f => ({ ...f, type: 'text' as const })),
+      fields: seed.fields.map((f) => ({ ...f, type: 'text' as const })),
     }
   }
 
@@ -56,18 +60,28 @@ describe('reconcileNative — o sistema é dono da forma do campo nativo', () =>
   it('não inventa tipo para campo personalizado — esse é do usuário', () => {
     const base = telaAntiga()
     const meu: ScreenField = {
-      id: 'sf_1', sectionId: base.sections[0].id, name: 'meu', label: 'Meu campo',
-      type: 'select', source: 'CUSTOM', mode: 'EDIT', visible: true, required: false, order: 99,
+      id: 'sf_1',
+      sectionId: base.sections[0].id,
+      name: 'meu',
+      label: 'Meu campo',
+      type: 'select',
+      source: 'CUSTOM',
+      mode: 'EDIT',
+      visible: true,
+      required: false,
+      order: 99,
     }
     const depois = reconcileNative({ ...base, fields: [...base.fields, meu] })
-    expect(depois.fields.find(f => f.id === 'sf_1')?.type).toBe('select')
+    expect(depois.fields.find((f) => f.id === 'sf_1')?.type).toBe('select')
   })
 
   it('mantém as marcações da tela (aparece / travado) ao corrigir o tipo', () => {
     const base = telaAntiga()
     const comMarcas = {
       ...base,
-      fields: base.fields.map(f => f.nativeKey === 'valor_total' ? { ...f, visible: false, locked: true } : f),
+      fields: base.fields.map((f) =>
+        f.nativeKey === 'valor_total' ? { ...f, visible: false, locked: true } : f,
+      ),
     }
     const alvo = campo(reconcileNative(comMarcas), 'valor_total')
     expect(alvo?.type).toBe('currency')

@@ -19,12 +19,19 @@ describe('declaração de acesso em todas as rotas', () => {
   })
 
   it('nenhuma rota fica sem declaração', () => {
-    const sem = rotas.filter((r) => r.acesso === null).map((r) => `${chave(r)} (${r.controlador}.${r.metodo})`)
+    const sem = rotas
+      .filter((r) => r.acesso === null)
+      .map((r) => `${chave(r)} (${r.controlador}.${r.metodo})`)
     expect(sem, `rotas sem @Public/@Autenticado/@Roles:\n${sem.join('\n')}`).toEqual([])
   })
 
   it('as públicas são só as de entrar, sair, recuperar senha e saúde', () => {
-    expect(rotas.filter((r) => r.acesso?.tipo === 'publica').map(chave).sort()).toEqual([
+    expect(
+      rotas
+        .filter((r) => r.acesso?.tipo === 'publica')
+        .map(chave)
+        .sort(),
+    ).toEqual([
       'GET /api/health',
       'GET /api/health/ready',
       'POST /api/auth/forgot-password',
@@ -36,23 +43,30 @@ describe('declaração de acesso em todas as rotas', () => {
   })
 
   it('com senha provisória só passam o /auth/me e a troca da própria senha', () => {
-    expect(rotas.filter((r) => r.senhaProvisoria).map(chave).sort()).toEqual([
-      'GET /api/auth/me',
-      'POST /api/auth/change-password',
-    ])
+    expect(
+      rotas
+        .filter((r) => r.senhaProvisoria)
+        .map(chave)
+        .sort(),
+    ).toEqual(['GET /api/auth/me', 'POST /api/auth/change-password'])
   })
 
   it('arquivar e restaurar contrato e parceiro é só de admin, e não há rota de excluir (decisão do PO)', () => {
     for (const c of [
-      'POST /api/contracts/:id/arquivar', 'POST /api/contracts/:id/restaurar',
-      'POST /api/partners/:id/arquivar', 'POST /api/partners/:id/restaurar',
+      'POST /api/contracts/:id/arquivar',
+      'POST /api/contracts/:id/restaurar',
+      'POST /api/partners/:id/arquivar',
+      'POST /api/partners/:id/restaurar',
     ]) {
       const r = rotas.find((x) => chave(x) === c)
       expect(r, c).toBeDefined()
       expect(r!.acesso).toEqual({ tipo: 'papeis', papeis: ['admin'] })
     }
     for (const c of ['DELETE /api/contracts/:id', 'DELETE /api/partners/:id']) {
-      expect(rotas.find((x) => chave(x) === c), c).toBeUndefined()
+      expect(
+        rotas.find((x) => chave(x) === c),
+        c,
+      ).toBeUndefined()
     }
   })
 

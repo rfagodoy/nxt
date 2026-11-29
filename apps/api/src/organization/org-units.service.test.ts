@@ -4,14 +4,26 @@ import { OrgUnitsService } from './org-units.service'
 
 /* Árvore falsa: org1/empresa e1 → raiz r ─ a ─ a1 ; r ─ b. A unidade x é de outra empresa
    (e2); a y é de OUTRA organização. O prisma falso respeita o `where` das consultas. */
-type U = { id: string; nome: string; organizationId: string; groupCompanyId: string; parentId: string | null }
+type U = {
+  id: string
+  nome: string
+  organizationId: string
+  groupCompanyId: string
+  parentId: string | null
+}
 const UNIDADES: U[] = [
   { id: 'r', nome: 'Raiz', organizationId: 'org1', groupCompanyId: 'e1', parentId: null },
   { id: 'a', nome: 'Área A', organizationId: 'org1', groupCompanyId: 'e1', parentId: 'r' },
   { id: 'a1', nome: 'Setor A1', organizationId: 'org1', groupCompanyId: 'e1', parentId: 'a' },
   { id: 'b', nome: 'Área B', organizationId: 'org1', groupCompanyId: 'e1', parentId: 'r' },
   { id: 'x', nome: 'Outra empresa', organizationId: 'org1', groupCompanyId: 'e2', parentId: null },
-  { id: 'y', nome: 'Outra organização', organizationId: 'org2', groupCompanyId: 'e9', parentId: null },
+  {
+    id: 'y',
+    nome: 'Outra organização',
+    organizationId: 'org2',
+    groupCompanyId: 'e9',
+    parentId: null,
+  },
 ]
 
 type Onde = Record<string, unknown>
@@ -31,11 +43,25 @@ function casa(u: U, where: Onde): boolean {
 function prismaFalso(unidades = UNIDADES) {
   return {
     orgUnit: {
-      findFirst: vi.fn(async ({ where }: { where: Onde }) => unidades.find((u) => casa(u, where)) ?? null),
+      findFirst: vi.fn(
+        async ({ where }: { where: Onde }) => unidades.find((u) => casa(u, where)) ?? null,
+      ),
       findMany: vi.fn(async ({ where }: { where: Onde }) =>
-        unidades.filter((u) => casa(u, where)).map((u) => ({ ...u, _count: { children: 0 }, groupCompany: { razaoSocial: 'E', nomeFantasia: null } }))),
-      update: vi.fn(async ({ where, data }: { where: { id: string }; data: Onde }) => ({ ...unidades.find((u) => u.id === where.id), ...data })),
-      deleteMany: vi.fn(async ({ where }: { where: Onde }) => ({ count: unidades.filter((u) => casa(u, where)).length })),
+        unidades
+          .filter((u) => casa(u, where))
+          .map((u) => ({
+            ...u,
+            _count: { children: 0 },
+            groupCompany: { razaoSocial: 'E', nomeFantasia: null },
+          })),
+      ),
+      update: vi.fn(async ({ where, data }: { where: { id: string }; data: Onde }) => ({
+        ...unidades.find((u) => u.id === where.id),
+        ...data,
+      })),
+      deleteMany: vi.fn(async ({ where }: { where: Onde }) => ({
+        count: unidades.filter((u) => casa(u, where)).length,
+      })),
       create: vi.fn(async ({ data }: { data: Onde }) => data),
     },
   }
@@ -48,7 +74,10 @@ beforeEach(() => {
   svc = new OrgUnitsService(prisma as never)
 })
 
-const idsApagados = () => (prisma.orgUnit.deleteMany.mock.calls[0][0].where as { id: { in: string[] } }).id.in.slice().sort()
+const idsApagados = () =>
+  (prisma.orgUnit.deleteMany.mock.calls[0][0].where as { id: { in: string[] } }).id.in
+    .slice()
+    .sort()
 
 describe('OrgUnitsService — isolamento por organização', () => {
   it('toda leitura leva o organizationId do token', async () => {
@@ -56,38 +85,55 @@ describe('OrgUnitsService — isolamento por organização', () => {
     await svc.search('e1', 'Área', 'org1')
     await svc.searchForOrg('org1', '')
     expect(prisma.orgUnit.findMany).toHaveBeenCalledTimes(3)
-    for (const call of prisma.orgUnit.findMany.mock.calls) expect(call[0].where.organizationId).toBe('org1')
+    for (const call of prisma.orgUnit.findMany.mock.calls)
+      expect(call[0].where.organizationId).toBe('org1')
   })
   it('unidade de outra organização não é encontrada e nada é alterado', async () => {
     await expect(svc.findOne('y', 'org1')).rejects.toBeInstanceOf(NotFoundException)
-    await expect(svc.update('y', { nome: 'x' } as never, 'org1')).rejects.toBeInstanceOf(NotFoundException)
+    await expect(svc.update('y', { nome: 'x' } as never, 'org1')).rejects.toBeInstanceOf(
+      NotFoundException,
+    )
     await expect(svc.remove('y', 'org1')).rejects.toBeInstanceOf(NotFoundException)
     expect(prisma.orgUnit.update).not.toHaveBeenCalled()
     expect(prisma.orgUnit.deleteMany).not.toHaveBeenCalled()
   })
   it('a criação grava na organização do token, mesmo que o corpo traga outra', async () => {
-    await svc.create({ nome: 'Nova', groupCompanyId: 'e1', organizationId: 'org2' } as never, 'org1')
+    await svc.create(
+      { nome: 'Nova', groupCompanyId: 'e1', organizationId: 'org2' } as never,
+      'org1',
+    )
     expect(prisma.orgUnit.create.mock.calls[0][0].data.organizationId).toBe('org1')
   })
 })
 
 describe('OrgUnitsService — mover sem soltar a árvore', () => {
   it('não pode ser subordinada a si mesma', async () => {
-    await expect(svc.update('a', { parentId: 'a' } as never, 'org1')).rejects.toBeInstanceOf(BadRequestException)
+    await expect(svc.update('a', { parentId: 'a' } as never, 'org1')).rejects.toBeInstanceOf(
+      BadRequestException,
+    )
   })
   it('destino de outra empresa é recusado', async () => {
-    await expect(svc.update('a', { parentId: 'x' } as never, 'org1')).rejects.toThrow(/outra empresa/)
+    await expect(svc.update('a', { parentId: 'x' } as never, 'org1')).rejects.toThrow(
+      /outra empresa/,
+    )
   })
   it('destino de outra organização não é encontrado', async () => {
-    await expect(svc.update('a', { parentId: 'y' } as never, 'org1')).rejects.toBeInstanceOf(NotFoundException)
+    await expect(svc.update('a', { parentId: 'y' } as never, 'org1')).rejects.toBeInstanceOf(
+      NotFoundException,
+    )
   })
   it('destino abaixo dela é recusado, com o nome das duas', async () => {
-    await expect(svc.update('a', { parentId: 'a1' } as never, 'org1')).rejects.toThrow(/Área A.*Setor A1/)
+    await expect(svc.update('a', { parentId: 'a1' } as never, 'org1')).rejects.toThrow(
+      /Área A.*Setor A1/,
+    )
     expect(prisma.orgUnit.update).not.toHaveBeenCalled()
   })
   it('mover para um ramo vizinho grava o novo pai', async () => {
     await svc.update('a', { parentId: 'b' } as never, 'org1')
-    expect(prisma.orgUnit.update).toHaveBeenCalledWith({ where: { id: 'a' }, data: { parentId: 'b' } })
+    expect(prisma.orgUnit.update).toHaveBeenCalledWith({
+      where: { id: 'a' },
+      data: { parentId: 'b' },
+    })
   })
   it('pai vazio vira raiz (null)', async () => {
     await svc.update('a', { parentId: '' } as never, 'org1')

@@ -1,7 +1,17 @@
 import { describe, it, expect } from 'vitest'
-import { layoutGraph, titleLineCount, nodeSize, LANE_SEM_RESPONSAVEL, type FlowGraph } from './flow-layout'
+import {
+  layoutGraph,
+  titleLineCount,
+  nodeSize,
+  LANE_SEM_RESPONSAVEL,
+  type FlowGraph,
+} from './flow-layout'
 
-const g = (nodes: FlowGraph['nodes'], edges: FlowGraph['edges']): FlowGraph => ({ nodes, edges, startId: 'start' })
+const g = (nodes: FlowGraph['nodes'], edges: FlowGraph['edges']): FlowGraph => ({
+  nodes,
+  edges,
+  startId: 'start',
+})
 
 describe('titleLineCount / altura dinâmica do card', () => {
   it('nome vazio/curto = 1 linha; cresce com o comprimento; capa em 3', () => {
@@ -113,13 +123,16 @@ describe('layoutGraph', () => {
 
   it('o rótulo externo do gateway cabe no desenho (não é cortado na borda)', () => {
     const graph = g(
-      [ { id: 'start', type: 'start' }, { id: 'gw', type: 'exclusiveGateway', name: 'Necessita de aprovação?' } ],
-      [ { id: 'e1', from: 'start', to: 'gw' } ],
+      [
+        { id: 'start', type: 'start' },
+        { id: 'gw', type: 'exclusiveGateway', name: 'Necessita de aprovação?' },
+      ],
+      [{ id: 'e1', from: 'start', to: 'gw' }],
     )
     const L = layoutGraph(graph)
     const p = L.nodes.gw
     expect(L.height).toBeGreaterThan(p.y + p.h) // sobra vertical para o nome embaixo
-    expect(L.width).toBeGreaterThan(p.x + p.w)  // e horizontal para ele transbordar centrado
+    expect(L.width).toBeGreaterThan(p.x + p.w) // e horizontal para ele transbordar centrado
   })
 
   it('decisão exclusiva: saída PADRÃO segue reto, condicional abre', () => {
@@ -134,35 +147,45 @@ describe('layoutGraph', () => {
       [
         { id: 'e0', from: 'start', to: 'g' },
         { id: 'e1', from: 'g', to: 'n2', condition: 'valor > 100000' }, // condicional → abre
-        { id: 'e2', from: 'g', to: 'm', isDefault: true },              // padrão → reto
+        { id: 'e2', from: 'g', to: 'm', isDefault: true }, // padrão → reto
         { id: 'e3', from: 'n2', to: 'm' },
         { id: 'e4', from: 'm', to: 'end' },
       ],
     )
     const L = layoutGraph(graph)
     expect(L.nodes.g.lane).toBe(0)
-    expect(L.nodes.m.lane).toBe(0)      // reencontro volta ao eixo (padrão era reto)
+    expect(L.nodes.m.lane).toBe(0) // reencontro volta ao eixo (padrão era reto)
     expect(L.nodes.n2.lane).not.toBe(0) // condicional abriu para fora do eixo
   })
 
   it('Início e Fim não se sobrepõem quando o fluxo fica sem atividades', () => {
     // só start e end, sem aresta (caso: criei atividades e deletei todas)
     const graph = g(
-      [ { id: 'start', type: 'start' }, { id: 'end', type: 'end' } ],
+      [
+        { id: 'start', type: 'start' },
+        { id: 'end', type: 'end' },
+      ],
       [],
     )
     const L = layoutGraph(graph)
     // colunas diferentes → não colam
     expect(L.nodes.end.x).toBeGreaterThan(L.nodes.start.x + L.nodes.start.w - 1)
     // sem sobreposição de bounding box
-    const overlap = L.nodes.end.x < L.nodes.start.x + L.nodes.start.w && L.nodes.start.x < L.nodes.end.x + L.nodes.end.w
+    const overlap =
+      L.nodes.end.x < L.nodes.start.x + L.nodes.start.w &&
+      L.nodes.start.x < L.nodes.end.x + L.nodes.end.w
     expect(overlap).toBe(false)
   })
 
   it('dois nós órfãos no mesmo rank não se sobrepõem', () => {
     const graph = g(
-      [ { id: 'start', type: 'start' }, { id: 'a', type: 'userTask' }, { id: 'b', type: 'userTask' }, { id: 'end', type: 'end' } ],
-      [ { id: 'e1', from: 'start', to: 'end' } ], // a e b desconectados (rank 0)
+      [
+        { id: 'start', type: 'start' },
+        { id: 'a', type: 'userTask' },
+        { id: 'b', type: 'userTask' },
+        { id: 'end', type: 'end' },
+      ],
+      [{ id: 'e1', from: 'start', to: 'end' }], // a e b desconectados (rank 0)
     )
     const L = layoutGraph(graph)
     expect(L.nodes.a.lane).not.toBe(L.nodes.b.lane)
@@ -200,16 +223,30 @@ describe('layoutGraph', () => {
 
   it('sem swimlanes não há bandas (o canvas de sempre)', () => {
     const graph = g(
-      [ { id: 'start', type: 'start' }, { id: 'a', type: 'userTask', name: 'A', lane: 'Solicitante' }, { id: 'end', type: 'end' } ],
-      [ { id: 'e1', from: 'start', to: 'a' }, { id: 'e2', from: 'a', to: 'end' } ],
+      [
+        { id: 'start', type: 'start' },
+        { id: 'a', type: 'userTask', name: 'A', lane: 'Solicitante' },
+        { id: 'end', type: 'end' },
+      ],
+      [
+        { id: 'e1', from: 'start', to: 'a' },
+        { id: 'e2', from: 'a', to: 'end' },
+      ],
     )
     expect(layoutGraph(graph).lanes).toBeUndefined()
   })
 
   it('posição manual sobrepõe o auto-layout (só do nó informado)', () => {
     const graph = g(
-      [ { id: 'start', type: 'start' }, { id: 'a', type: 'userTask' }, { id: 'end', type: 'end' } ],
-      [ { id: 'e1', from: 'start', to: 'a' }, { id: 'e2', from: 'a', to: 'end' } ],
+      [
+        { id: 'start', type: 'start' },
+        { id: 'a', type: 'userTask' },
+        { id: 'end', type: 'end' },
+      ],
+      [
+        { id: 'e1', from: 'start', to: 'a' },
+        { id: 'e2', from: 'a', to: 'end' },
+      ],
     )
     const auto = layoutGraph(graph)
     const L = layoutGraph(graph, { a: { x: 999, y: 777 } })
@@ -239,33 +276,39 @@ describe('layoutGraph', () => {
       ],
     )
     const L = layoutGraph(graph)
-    const a = L.nodes.x, b = L.nodes.y
-    const gap = Math.abs((a.y + a.h / 2) - (b.y + b.h / 2))
+    const a = L.nodes.x,
+      b = L.nodes.y
+    const gap = Math.abs(a.y + a.h / 2 - (b.y + b.h / 2))
     expect(gap).toBeGreaterThanOrEqual(a.h) // sem sobreposição vertical
   })
 })
 
 describe('raias (swimlanes)', () => {
   /* Fluxo com 3 papéis: Solicitante preenche → Aprovador decide → Sistema formaliza. */
-  const fluxo = (): FlowGraph => g(
-    [
-      { id: 'start', type: 'start' },
-      { id: 'preencher', type: 'userTask', name: 'Preencher', lane: 'Solicitante' },
-      { id: 'gw', type: 'exclusiveGateway', name: 'Aprova?' },
-      { id: 'aprovar', type: 'userTask', name: 'Aprovar', lane: 'Aprovador' },
-      { id: 'criar', type: 'serviceTask', name: 'Criar contrato', lane: 'Sistema' },
-      { id: 'end', type: 'end' },
-    ],
-    [
-      { id: 'e1', from: 'start', to: 'preencher' },
-      { id: 'e2', from: 'preencher', to: 'gw' },
-      { id: 'e3', from: 'gw', to: 'aprovar' },
-      { id: 'e4', from: 'aprovar', to: 'criar' },
-      { id: 'e5', from: 'criar', to: 'end' },
-    ],
-  )
+  const fluxo = (): FlowGraph =>
+    g(
+      [
+        { id: 'start', type: 'start' },
+        { id: 'preencher', type: 'userTask', name: 'Preencher', lane: 'Solicitante' },
+        { id: 'gw', type: 'exclusiveGateway', name: 'Aprova?' },
+        { id: 'aprovar', type: 'userTask', name: 'Aprovar', lane: 'Aprovador' },
+        { id: 'criar', type: 'serviceTask', name: 'Criar contrato', lane: 'Sistema' },
+        { id: 'end', type: 'end' },
+      ],
+      [
+        { id: 'e1', from: 'start', to: 'preencher' },
+        { id: 'e2', from: 'preencher', to: 'gw' },
+        { id: 'e3', from: 'gw', to: 'aprovar' },
+        { id: 'e4', from: 'aprovar', to: 'criar' },
+        { id: 'e5', from: 'criar', to: 'end' },
+      ],
+    )
   const bandaDe = (L: ReturnType<typeof layoutGraph>, id: string) =>
-    L.lanes!.find((b) => { const p = L.nodes[id]; const c = p.y + p.h / 2; return c >= b.y && c < b.y + b.h })
+    L.lanes!.find((b) => {
+      const p = L.nodes[id]
+      const c = p.y + p.h / 2
+      return c >= b.y && c < b.y + b.h
+    })
 
   it('uma banda por papel, na ordem em que APARECEM no fluxo', () => {
     const L = layoutGraph(fluxo(), undefined, { swimlanes: true })
@@ -294,20 +337,34 @@ describe('raias (swimlanes)', () => {
         { id: 'b', type: 'userTask', name: 'B', lane: LANE_SEM_RESPONSAVEL },
         { id: 'end', type: 'end' },
       ],
-      [ { id: 'e1', from: 'start', to: 'a' }, { id: 'e2', from: 'a', to: 'b' }, { id: 'e3', from: 'b', to: 'end' } ],
+      [
+        { id: 'e1', from: 'start', to: 'a' },
+        { id: 'e2', from: 'a', to: 'b' },
+        { id: 'e3', from: 'b', to: 'end' },
+      ],
     )
     const L = layoutGraph(graph, undefined, { swimlanes: true })
     expect(L.lanes![0].label).toBe(LANE_SEM_RESPONSAVEL)
     expect(L.lanes![0].atividades).toBe(1)
 
-    const manual = layoutGraph(graph, undefined, { swimlanes: true, laneOrder: ['Solicitante', LANE_SEM_RESPONSAVEL] })
+    const manual = layoutGraph(graph, undefined, {
+      swimlanes: true,
+      laneOrder: ['Solicitante', LANE_SEM_RESPONSAVEL],
+    })
     expect(manual.lanes![0].label).toBe('Solicitante')
   })
 
   it('atividade sem executor vai para a raia "Sem responsável"', () => {
     const graph = g(
-      [ { id: 'start', type: 'start' }, { id: 'a', type: 'userTask', name: 'A', lane: LANE_SEM_RESPONSAVEL }, { id: 'end', type: 'end' } ],
-      [ { id: 'e1', from: 'start', to: 'a' }, { id: 'e2', from: 'a', to: 'end' } ],
+      [
+        { id: 'start', type: 'start' },
+        { id: 'a', type: 'userTask', name: 'A', lane: LANE_SEM_RESPONSAVEL },
+        { id: 'end', type: 'end' },
+      ],
+      [
+        { id: 'e1', from: 'start', to: 'a' },
+        { id: 'e2', from: 'a', to: 'end' },
+      ],
     )
     const L = layoutGraph(graph, undefined, { swimlanes: true })
     expect(L.lanes!.map((b) => b.label)).toContain(LANE_SEM_RESPONSAVEL)
@@ -319,7 +376,8 @@ describe('raias (swimlanes)', () => {
       expect(L.lanes![i].y).toBe(L.lanes![i - 1].y + L.lanes![i - 1].h) // encostadas
     }
     for (const id of Object.keys(L.nodes)) {
-      const b = bandaDe(L, id)!, p = L.nodes[id]
+      const b = bandaDe(L, id)!,
+        p = L.nodes[id]
       expect(p.y).toBeGreaterThanOrEqual(b.y)
       expect(p.y + p.h).toBeLessThanOrEqual(b.y + b.h)
     }
@@ -343,10 +401,14 @@ describe('raias (swimlanes)', () => {
       ],
       [
         { id: 'e0', from: 'start', to: 'p' },
-        { id: 'e1', from: 'p', to: 'a' }, { id: 'e2', from: 'p', to: 'b' },
-        { id: 'e3', from: 'p', to: 'c' }, { id: 'e4', from: 'p', to: 'd' },
-        { id: 'e5', from: 'a', to: 'end' }, { id: 'e6', from: 'b', to: 'end' },
-        { id: 'e7', from: 'c', to: 'end' }, { id: 'e8', from: 'd', to: 'end' },
+        { id: 'e1', from: 'p', to: 'a' },
+        { id: 'e2', from: 'p', to: 'b' },
+        { id: 'e3', from: 'p', to: 'c' },
+        { id: 'e4', from: 'p', to: 'd' },
+        { id: 'e5', from: 'a', to: 'end' },
+        { id: 'e6', from: 'b', to: 'end' },
+        { id: 'e7', from: 'c', to: 'end' },
+        { id: 'e8', from: 'd', to: 'end' },
       ],
     )
     const L = layoutGraph(graph, undefined, { swimlanes: true })
@@ -381,10 +443,10 @@ describe('raias (swimlanes)', () => {
       ],
     )
     const L = layoutGraph(graph, undefined, { swimlanes: true })
-    expect(L.nodes.z.x).toBeGreaterThan(L.nodes.a.x)          // colunas diferentes
-    expect(L.nodes.a.y).toBeCloseTo(L.nodes.z.y)              // mesma linha
+    expect(L.nodes.z.x).toBeGreaterThan(L.nodes.a.x) // colunas diferentes
+    expect(L.nodes.a.y).toBeCloseTo(L.nodes.z.y) // mesma linha
     const banda = L.lanes!.find((b) => b.label === 'Solicitante')!
-    expect(banda.h).toBeLessThan(2 * (L.nodes.a.h + 22))      // uma linha só
+    expect(banda.h).toBeLessThan(2 * (L.nodes.a.h + 22)) // uma linha só
   })
 
   it('banda só de losangos não herda a altura do cartão mais alto do fluxo', () => {
@@ -412,7 +474,10 @@ describe('raias (swimlanes)', () => {
       const auto = layoutGraph(fluxo(), undefined, { swimlanes: true })
       expect(auto.lanes!.map((b) => b.label)).toEqual(['Solicitante', 'Aprovador', 'Sistema'])
 
-      const L = layoutGraph(fluxo(), undefined, { swimlanes: true, laneOrder: ['Sistema', 'Aprovador', 'Solicitante'] })
+      const L = layoutGraph(fluxo(), undefined, {
+        swimlanes: true,
+        laneOrder: ['Sistema', 'Aprovador', 'Solicitante'],
+      })
       expect(L.lanes!.map((b) => b.label)).toEqual(['Sistema', 'Aprovador', 'Solicitante'])
       // a atividade do Sistema, que era a última, passou a ficar ACIMA das outras
       expect(L.nodes.criar.y).toBeLessThan(L.nodes.preencher.y)
@@ -432,7 +497,10 @@ describe('raias (swimlanes)', () => {
     })
 
     it('as bandas continuam encostadas depois de reordenar', () => {
-      const L = layoutGraph(fluxo(), undefined, { swimlanes: true, laneOrder: ['Sistema', 'Solicitante', 'Aprovador'] })
+      const L = layoutGraph(fluxo(), undefined, {
+        swimlanes: true,
+        laneOrder: ['Sistema', 'Solicitante', 'Aprovador'],
+      })
       for (let i = 1; i < L.lanes!.length; i++) {
         expect(L.lanes![i].y).toBe(L.lanes![i - 1].y + L.lanes![i - 1].h)
       }
@@ -445,8 +513,9 @@ describe('raias (swimlanes)', () => {
   it('o desenho não reserva mais espaço para a coluna do rótulo', () => {
     const comRaia = layoutGraph(fluxo(), undefined, { swimlanes: true })
     const semRaia = layoutGraph(fluxo())
-    expect(Math.min(...Object.values(comRaia.nodes).map((p) => p.x)))
-      .toBe(Math.min(...Object.values(semRaia.nodes).map((p) => p.x)))
+    expect(Math.min(...Object.values(comRaia.nodes).map((p) => p.x))).toBe(
+      Math.min(...Object.values(semRaia.nodes).map((p) => p.x)),
+    )
   })
 
   /* Arrastar continua valendo com raia — organizar o desenho é legítimo. O que não pode
@@ -459,7 +528,9 @@ describe('raias (swimlanes)', () => {
   })
 
   it('com raias o arrasto é PRESO à banda na vertical', () => {
-    const alvo = layoutGraph(fluxo(), undefined, { swimlanes: true }).lanes!.find((b) => b.label === 'Aprovador')!
+    const alvo = layoutGraph(fluxo(), undefined, { swimlanes: true }).lanes!.find(
+      (b) => b.label === 'Aprovador',
+    )!
 
     // puxar muito para CIMA (para dentro da banda de outro papel) para no topo da própria
     const acima = layoutGraph(fluxo(), { aprovar: { x: 300, y: -5000 } }, { swimlanes: true })
@@ -479,7 +550,13 @@ describe('raias (swimlanes)', () => {
   })
 
   it('fluxo sem nenhuma atividade não quebra: uma banda só', () => {
-    const graph = g([ { id: 'start', type: 'start' }, { id: 'end', type: 'end' } ], [ { id: 'e1', from: 'start', to: 'end' } ])
+    const graph = g(
+      [
+        { id: 'start', type: 'start' },
+        { id: 'end', type: 'end' },
+      ],
+      [{ id: 'e1', from: 'start', to: 'end' }],
+    )
     const L = layoutGraph(graph, undefined, { swimlanes: true })
     expect(L.lanes).toHaveLength(1)
   })
@@ -494,7 +571,11 @@ describe('nodeSize com os tipos novos do editor', () => {
     }
   })
   it('subprocesso é uma caixa do tamanho da tarefa', () => {
-    const sub = nodeSize({ id: 's', type: 'subProcess' as FlowGraph['nodes'][number]['type'], name: 'Aprovar' }, 0, 0)
+    const sub = nodeSize(
+      { id: 's', type: 'subProcess' as FlowGraph['nodes'][number]['type'], name: 'Aprovar' },
+      0,
+      0,
+    )
     expect(sub).toEqual(nodeSize({ id: 't', type: 'userTask', name: 'Aprovar' }, 0, 0))
   })
 })

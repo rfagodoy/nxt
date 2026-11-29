@@ -2,9 +2,13 @@ import type { Config } from 'tailwindcss'
 
 /* Paletas que seguem o TEMA (globals.css, "Escalas de cor por tema"): nos temas Nxt valem o
    original do Tailwind; nos outros, a escala do tema. `<alpha-value>` mantém o `/40` etc. */
-const escalaDoTema = (nome: string) => Object.fromEntries(
-  ['50', '100', '200', '300', '400', '500', '600', '700', '800', '900', '950'].map((k) => [k, `rgb(var(--${nome}-${k}) / <alpha-value>)`]),
-)
+const escalaDoTema = (nome: string) =>
+  Object.fromEntries(
+    ['50', '100', '200', '300', '400', '500', '600', '700', '800', '900', '950'].map((k) => [
+      k,
+      `rgb(var(--${nome}-${k}) / <alpha-value>)`,
+    ]),
+  )
 
 const config: Config = {
   darkMode: ['class'],
@@ -58,13 +62,13 @@ const config: Config = {
           foreground: 'hsl(var(--popover-foreground))',
         },
         sidebar: {
-          DEFAULT:    'hsl(var(--sidebar-bg))',
+          DEFAULT: 'hsl(var(--sidebar-bg))',
           foreground: 'hsl(var(--sidebar-fg))',
-          border:     'hsl(var(--sidebar-border))',
-          muted:      'hsl(var(--sidebar-muted))',
-          active:     'hsl(var(--sidebar-active-bg))',
-          'active-fg':'hsl(var(--sidebar-active-fg))',
-          hover:      'hsl(var(--sidebar-hover-bg))',
+          border: 'hsl(var(--sidebar-border))',
+          muted: 'hsl(var(--sidebar-muted))',
+          active: 'hsl(var(--sidebar-active-bg))',
+          'active-fg': 'hsl(var(--sidebar-active-fg))',
+          hover: 'hsl(var(--sidebar-hover-bg))',
         },
       },
       borderRadius: {

@@ -22,16 +22,25 @@ if (!process.argv[2] || !existsSync(join(pasta, 'VERSAO.txt'))) {
   process.exit(2)
 }
 for (const v of ['DATABASE_URL', 'AUTH_JWT_SECRET']) {
-  if (!process.env[v]) { console.error(`Defina ${v}.`); process.exit(2) }
+  if (!process.env[v]) {
+    console.error(`Defina ${v}.`)
+    process.exit(2)
+  }
 }
 
 const processos = []
 function subir(nome, args, cwd, env) {
-  const p = spawn(process.execPath, args, { cwd, env: { ...process.env, NODE_ENV: 'production', ...env }, stdio: ['ignore', 'pipe', 'pipe'] })
+  const p = spawn(process.execPath, args, {
+    cwd,
+    env: { ...process.env, NODE_ENV: 'production', ...env },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
   const log = []
   p.stdout.on('data', (d) => log.push(String(d)))
   p.stderr.on('data', (d) => log.push(String(d)))
-  p.on('exit', (c) => { if (c) log.push(`[${nome} saiu com ${c}]`) })
+  p.on('exit', (c) => {
+    if (c) log.push(`[${nome} saiu com ${c}]`)
+  })
   processos.push({ nome, p, log })
   return p
 }
@@ -51,7 +60,9 @@ async function esperar(url, ms, aceita = (r) => r.ok) {
       const r = await fetch(url, { redirect: 'manual' })
       if (aceita(r)) return r
       ultimo = `HTTP ${r.status}`
-    } catch (e) { ultimo = e.cause?.code ?? e.message }
+    } catch (e) {
+      ultimo = e.cause?.code ?? e.message
+    }
     if (processos.some(({ p }) => p.exitCode !== null)) break
     await new Promise((ok) => setTimeout(ok, 1000))
   }
@@ -60,17 +71,41 @@ async function esperar(url, ms, aceita = (r) => r.ok) {
 
 async function main() {
   console.log('1) Migrações com o Prisma do pacote')
-  const m = spawnSync(process.execPath, [join('node_modules', 'prisma', 'build', 'index.js'), 'migrate', 'deploy', '--schema', join('packages', 'database', 'prisma', 'schema.prisma')], { cwd: pasta, stdio: 'inherit' })
+  const m = spawnSync(
+    process.execPath,
+    [
+      join('node_modules', 'prisma', 'build', 'index.js'),
+      'migrate',
+      'deploy',
+      '--schema',
+      join('packages', 'database', 'prisma', 'schema.prisma'),
+    ],
+    { cwd: pasta, stdio: 'inherit' },
+  )
   if (m.status !== 0) throw new Error('prisma migrate deploy falhou com o Prisma do pacote')
 
   console.log(`2) API (porta ${PORTA_API}), como o serviço nxt-api`)
-  subir('api', [join('dist', 'apps', 'api', 'src', 'main')], join(pasta, 'apps', 'api'), { PORT: String(PORTA_API) })
+  subir('api', [join('dist', 'apps', 'api', 'src', 'main')], join(pasta, 'apps', 'api'), {
+    PORT: String(PORTA_API),
+  })
   const saude = await esperar(`http://127.0.0.1:${PORTA_API}/api/health`, 90_000)
   console.log(`   /api/health → ${saude.status} ${await saude.text()}`)
 
   console.log(`3) Web (porta ${PORTA_WEB}), como o serviço nxt-web`)
   const api = `http://127.0.0.1:${PORTA_API}`
-  subir('web', [join('..', '..', 'node_modules', 'next', 'dist', 'bin', 'next'), 'start', '-p', String(PORTA_WEB), '-H', '127.0.0.1'], join(pasta, 'apps', 'web'), { PORT: String(PORTA_WEB), NXT_API_URL: api, NEXT_PUBLIC_API_URL: api })
+  subir(
+    'web',
+    [
+      join('..', '..', 'node_modules', 'next', 'dist', 'bin', 'next'),
+      'start',
+      '-p',
+      String(PORTA_WEB),
+      '-H',
+      '127.0.0.1',
+    ],
+    join(pasta, 'apps', 'web'),
+    { PORT: String(PORTA_WEB), NXT_API_URL: api, NEXT_PUBLIC_API_URL: api },
+  )
   const login = await esperar(`http://127.0.0.1:${PORTA_WEB}/sign-in`, 90_000)
   console.log(`   /sign-in → ${login.status}`)
   console.log('\nO pacote sobe: API e web responderam.')
@@ -79,7 +114,8 @@ async function main() {
 main()
   .catch((e) => {
     console.error(`\nO pacote NÃO subiu: ${e.message}`)
-    for (const { nome, log } of processos) console.error(`\n--- ${nome} (fim do log) ---\n${log.join('').slice(-3000)}`)
+    for (const { nome, log } of processos)
+      console.error(`\n--- ${nome} (fim do log) ---\n${log.join('').slice(-3000)}`)
     process.exitCode = 1
   })
   .finally(encerrar)

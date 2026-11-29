@@ -48,38 +48,68 @@ export function motivoParaNaoRestaurar(e: Entidade, r: Arquivavel): string | nul
 export function conferirNaoArquivado(e: Entidade, r: Arquivavel): void {
   if (r.arquivadoEm)
     throw new ConflictException({
-      statusCode: 409, error: 'Conflict', code: 'ARQUIVADO',
+      statusCode: 409,
+      error: 'Conflict',
+      code: 'ARQUIVADO',
       message: `${NOME[e].artigo} ${NOME[e].o} está arquivado. Peça a um administrador para restaurá-lo antes de alterar.`,
     })
 }
 
 /** Lança 409 com o motivo, se houver. */
 export function exigir(motivo: string | null): void {
-  if (motivo) throw new ConflictException({ statusCode: 409, error: 'Conflict', code: 'ARQUIVAMENTO', message: motivo })
+  if (motivo)
+    throw new ConflictException({
+      statusCode: 409,
+      error: 'Conflict',
+      code: 'ARQUIVAMENTO',
+      message: motivo,
+    })
 }
 
 /** Dados de gravação do arquivamento. */
-export const dadosDeArquivar = (autor: Autor, agora = new Date()) =>
-  ({ arquivadoEm: agora, arquivadoPor: autor.nome, arquivadoPorId: autor.id ?? null })
+export const dadosDeArquivar = (autor: Autor, agora = new Date()) => ({
+  arquivadoEm: agora,
+  arquivadoPor: autor.nome,
+  arquivadoPorId: autor.id ?? null,
+})
 
 /** Dados de gravação da restauração. */
-export const dadosDeRestaurar = () => ({ arquivadoEm: null, arquivadoPor: null, arquivadoPorId: null })
+export const dadosDeRestaurar = () => ({
+  arquivadoEm: null,
+  arquivadoPor: null,
+  arquivadoPorId: null,
+})
 
-export interface Mudanca { field: string; label: string; before: string; after: string }
+export interface Mudanca {
+  field: string
+  label: string
+  before: string
+  after: string
+}
 
 /** Antes/depois do arquivamento para a trilha. */
-export function mudancasDoArquivamento(evento: 'ARQUIVADO' | 'RESTAURADO', antes: Arquivavel, depoisEm: Date | null, autor: Autor): Mudanca[] {
-  const situacao = (em: Date | null, por?: string | null) => (em ? `Arquivado em ${quando(em)}${por ? ` por ${por}` : ''}` : 'Em uso')
-  return [{
-    field: 'arquivamento',
-    label: 'Arquivamento',
-    before: situacao(antes.arquivadoEm, antes.arquivadoPor),
-    after: evento === 'ARQUIVADO' ? situacao(depoisEm, autor.nome) : 'Em uso',
-  }]
+export function mudancasDoArquivamento(
+  evento: 'ARQUIVADO' | 'RESTAURADO',
+  antes: Arquivavel,
+  depoisEm: Date | null,
+  autor: Autor,
+): Mudanca[] {
+  const situacao = (em: Date | null, por?: string | null) =>
+    em ? `Arquivado em ${quando(em)}${por ? ` por ${por}` : ''}` : 'Em uso'
+  return [
+    {
+      field: 'arquivamento',
+      label: 'Arquivamento',
+      before: situacao(antes.arquivadoEm, antes.arquivadoPor),
+      after: evento === 'ARQUIVADO' ? situacao(depoisEm, autor.nome) : 'Em uso',
+    },
+  ]
 }
 
 /** Filtro das listas: arquivado fica de fora, a menos que peçam para mostrar. */
-export function filtroDeArquivados(mostrar?: boolean | string | null): { arquivadoEm: null } | Record<string, never> {
+export function filtroDeArquivados(
+  mostrar?: boolean | string | null,
+): { arquivadoEm: null } | Record<string, never> {
   return mostrar === true || mostrar === 'true' || mostrar === '1' ? {} : { arquivadoEm: null }
 }
 

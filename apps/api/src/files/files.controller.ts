@@ -1,6 +1,15 @@
 import {
-  Controller, Post, Get, Delete, Param, UploadedFile, UseInterceptors,
-  BadRequestException, NotFoundException, ForbiddenException, StreamableFile,
+  Controller,
+  Post,
+  Get,
+  Delete,
+  Param,
+  UploadedFile,
+  UseInterceptors,
+  BadRequestException,
+  NotFoundException,
+  ForbiddenException,
+  StreamableFile,
 } from '@nestjs/common'
 import { FileInterceptor } from '@nestjs/platform-express'
 import { ApiTags, ApiBearerAuth, ApiOperation, ApiConsumes } from '@nestjs/swagger'
@@ -11,7 +20,12 @@ import { Autenticado } from '../auth/acesso.decorators'
 import { detectarTipoDoArquivo, TIPOS_ACEITOS } from './tipo-do-arquivo'
 
 /** Forma mínima do arquivo do multer (memory storage) — evita depender de @types/multer. */
-interface UploadedFileLike { originalname: string; buffer: Buffer; size: number; mimetype: string }
+interface UploadedFileLike {
+  originalname: string
+  buffer: Buffer
+  size: number
+  mimetype: string
+}
 
 const MAX_BYTES = 25 * 1024 * 1024 // 25 MB
 
@@ -22,7 +36,10 @@ const MAX_BYTES = 25 * 1024 * 1024 // 25 MB
 // gravados com o tipo que o navegador declarou.
 const SAFE_INLINE_TYPES = new Set([
   'application/pdf',
-  'image/png', 'image/jpeg', 'image/gif', 'image/webp',
+  'image/png',
+  'image/jpeg',
+  'image/gif',
+  'image/webp',
   'text/plain',
 ])
 export function tipoParaEntrega(mime: string): string {
@@ -52,7 +69,10 @@ export class FilesController {
   @ApiOperation({ summary: 'Faz upload de um arquivo (anexo)' })
   @ApiConsumes('multipart/form-data')
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_BYTES } }))
-  async upload(@UploadedFile() file: UploadedFileLike, @CurrentOrg() organizationId: string): Promise<StoredFileMeta> {
+  async upload(
+    @UploadedFile() file: UploadedFileLike,
+    @CurrentOrg() organizationId: string,
+  ): Promise<StoredFileMeta> {
     if (!file) throw new BadRequestException('Escolha um arquivo para enviar.')
     // Tipo pelo CONTEÚDO, não pelo que o navegador declarou (S-39, S-39d).
     const tipo = detectarTipoDoArquivo(file.buffer, file.originalname || '')
@@ -72,7 +92,10 @@ export class FilesController {
 
   @Get(':key')
   @ApiOperation({ summary: 'Baixa um arquivo pela key' })
-  async download(@Param('key') key: string, @CurrentOrg() organizationId: string): Promise<StreamableFile> {
+  async download(
+    @Param('key') key: string,
+    @CurrentOrg() organizationId: string,
+  ): Promise<StreamableFile> {
     conferirChave(key, organizationId)
     let read: { buffer: Buffer; meta: StoredFileMeta }
     try {
@@ -89,7 +112,10 @@ export class FilesController {
 
   @Delete(':key')
   @ApiOperation({ summary: 'Remove um arquivo pela key' })
-  async remove(@Param('key') key: string, @CurrentOrg() organizationId: string): Promise<{ ok: true }> {
+  async remove(
+    @Param('key') key: string,
+    @CurrentOrg() organizationId: string,
+  ): Promise<{ ok: true }> {
     conferirChave(key, organizationId)
     await this.storage.delete(key)
     return { ok: true }

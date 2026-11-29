@@ -28,16 +28,31 @@ const BOTAO = `grid h-8 w-8 cursor-grab place-items-center rounded-[7px] border-
 
 export function ProximoItem({ onEscolher, onArrastar }: ProximoItemProps): JSX.Element {
   return (
-    <div role="toolbar" aria-label="Próximo item" aria-orientation="vertical"
-      className="nodrag nopan flex flex-col items-center gap-0.5 rounded-[10px] bg-white p-1 shadow-[0_0_0_1px_rgba(20,36,32,0.12),0_12px_24px_-12px_rgba(12,20,16,0.45)] dark:bg-[var(--e-0F1914)] dark:shadow-[0_0_0_1px_var(--e-2A3B32),0_12px_24px_-12px_rgba(0,0,0,0.7)]">
+    <div
+      role="toolbar"
+      aria-label="Próximo item"
+      aria-orientation="vertical"
+      className="nodrag nopan flex flex-col items-center gap-0.5 rounded-[10px] bg-white p-1 shadow-[0_0_0_1px_rgba(20,36,32,0.12),0_12px_24px_-12px_rgba(12,20,16,0.45)] dark:bg-[var(--e-0F1914)] dark:shadow-[0_0_0_1px_var(--e-2A3B32),0_12px_24px_-12px_rgba(0,0,0,0.7)]"
+    >
       {PROXIMOS.map((grupo, g) => (
         <div key={g} className="contents">
-          {g > 0 && <span aria-hidden className="my-0.5 h-px w-5 bg-[var(--e-D2DCD5)] dark:bg-[var(--e-2A3B32)]" />}
+          {g > 0 && (
+            <span
+              aria-hidden
+              className="my-0.5 h-px w-5 bg-[var(--e-D2DCD5)] dark:bg-[var(--e-2A3B32)]"
+            />
+          )}
           {grupo.map((item) => (
-            <button key={`${item.grupo}-${item.nome}`} type="button" draggable className={BOTAO}
+            <button
+              key={`${item.grupo}-${item.nome}`}
+              type="button"
+              draggable
+              className={BOTAO}
               aria-label={`Próximo: ${item.nome}`}
               title={`Próximo: ${item.nome}. Clique para pôr ao lado e ligar, ou arraste para onde quiser.`}
-              onClick={() => onEscolher(item)} onDragStart={(e) => onArrastar(item, e)}>
+              onClick={() => onEscolher(item)}
+              onDragStart={(e) => onArrastar(item, e)}
+            >
               <IconeDoItem item={item} tamanho={26} />
             </button>
           ))}

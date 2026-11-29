@@ -28,6 +28,12 @@ const r = spawnSync(process.execPath, [cli, 'run', 'src/auth/catalogo-de-rotas.t
   stdio: 'inherit',
   env: { ...process.env, NXT_GERAR_ROTAS: gerar ? '1' : '' },
 })
-if (r.status === 0) console.log(gerar ? '\ndocs/rotas-e-permissoes.md regravado.' : '\nCatálogo de rotas em dia.')
-else console.error(gerar ? '\nFalha ao gerar o catálogo.' : '\nCatálogo desatualizado: rode node tools/rotas-e-permissoes.mjs --gerar')
+if (r.status === 0)
+  console.log(gerar ? '\ndocs/rotas-e-permissoes.md regravado.' : '\nCatálogo de rotas em dia.')
+else
+  console.error(
+    gerar
+      ? '\nFalha ao gerar o catálogo.'
+      : '\nCatálogo desatualizado: rode node tools/rotas-e-permissoes.mjs --gerar',
+  )
 process.exit(r.status ?? 1)

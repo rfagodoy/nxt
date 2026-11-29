@@ -39,7 +39,11 @@ export class GroupCompaniesController {
   @ApiOperation({ summary: 'Atualiza empresa do grupo' })
   @UseGuards(RolesGuard)
   @Roles('admin')
-  update(@Param('id') id: string, @Body() dto: UpdateGroupCompanyDto, @CurrentOrg() organizationId: string) {
+  update(
+    @Param('id') id: string,
+    @Body() dto: UpdateGroupCompanyDto,
+    @CurrentOrg() organizationId: string,
+  ) {
     return this.service.update(id, dto, organizationId)
   }
 

@@ -1,7 +1,11 @@
 import 'reflect-metadata'
 import { RequestMethod } from '@nestjs/common'
 import { METHOD_METADATA, MODULE_METADATA, PATH_METADATA } from '@nestjs/common/constants'
-import { declaracaoDeAcesso, permiteSenhaProvisoria, type DeclaracaoDeAcesso } from './declaracao-de-acesso'
+import {
+  declaracaoDeAcesso,
+  permiteSenhaProvisoria,
+  type DeclaracaoDeAcesso,
+} from './declaracao-de-acesso'
 
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-function-type */
 
@@ -40,10 +44,13 @@ export function controladoresDoModulo(raiz: Function): Function[] {
     fila.push(...imports)
     if (!modulo || vistos.has(modulo)) continue
     vistos.add(modulo)
-    for (const c of (Reflect.getMetadata(MODULE_METADATA.CONTROLLERS, modulo) as Function[] | undefined) ?? []) {
+    for (const c of (Reflect.getMetadata(MODULE_METADATA.CONTROLLERS, modulo) as
+      Function[] | undefined) ?? []) {
       controladores.add(c)
     }
-    fila.push(...((Reflect.getMetadata(MODULE_METADATA.IMPORTS, modulo) as any[] | undefined) ?? []))
+    fila.push(
+      ...((Reflect.getMetadata(MODULE_METADATA.IMPORTS, modulo) as any[] | undefined) ?? []),
+    )
   }
   return [...controladores]
 }

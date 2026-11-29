@@ -18,11 +18,20 @@ const DEPENDENCIA_FORA = new Set([502, 503, 504])
 
 function motivo(corpo: unknown): string {
   const m = (corpo as { message?: unknown } | null)?.message
-  const texto = Array.isArray(m) ? m.filter((x): x is string => typeof x === 'string').join('; ') : typeof m === 'string' ? m : ''
+  const texto = Array.isArray(m)
+    ? m.filter((x): x is string => typeof x === 'string').join('; ')
+    : typeof m === 'string'
+      ? m
+      : ''
   return texto.trim()
 }
 
-export function textoDoErro(status: number, corpo: unknown, refCabecalho: string | null, padrao: string): string {
+export function textoDoErro(
+  status: number,
+  corpo: unknown,
+  refCabecalho: string | null,
+  padrao: string,
+): string {
   const m = motivo(corpo)
   if (status >= 500 && !(DEPENDENCIA_FORA.has(status) && m)) {
     const r = (corpo as { referencia?: unknown } | null)?.referencia

@@ -59,59 +59,93 @@ export type DesfechoInicio = { tom: 'erro' | 'ok'; msg: string } | null
  *  comunicar quando não houve aba para abrir. */
 /** `variables`: o que o processo já sabe na partida — Aditivo e Encerramento levam o
  *  `contratoId` escolhido em "Qual contrato?" (a API confere que é desta organização). */
-export function useIniciarProcesso(): (proc: ProcessoParaIniciar, variables?: Record<string, unknown>) => Promise<DesfechoInicio> {
+export function useIniciarProcesso(): (
+  proc: ProcessoParaIniciar,
+  variables?: Record<string, unknown>,
+) => Promise<DesfechoInicio> {
   const ws = useWorkspace()
   const { data: session } = useSession()
   const eu = session?.user.id
 
-  return useCallback(async (proc: ProcessoParaIniciar, variables?: Record<string, unknown>): Promise<DesfechoInicio> => {
-    const res = await apiFetch('/api/instances', {
-      method: 'POST',
-      body: JSON.stringify({ processDefinitionId: proc.id, ...(variables ? { variables } : {}) }),
-    })
-    if (!res.ok) {
-      const e = await res.json().catch(() => null) as { message?: string } | null
-      return { tom: 'erro', msg: e?.message || 'Não foi possível iniciar o processo.' }
-    }
+  return useCallback(
+    async (
+      proc: ProcessoParaIniciar,
+      variables?: Record<string, unknown>,
+    ): Promise<DesfechoInicio> => {
+      const res = await apiFetch('/api/instances', {
+        method: 'POST',
+        body: JSON.stringify({ processDefinitionId: proc.id, ...(variables ? { variables } : {}) }),
+      })
+      if (!res.ok) {
+        const e = (await res.json().catch(() => null)) as { message?: string } | null
+        return { tom: 'erro', msg: e?.message || 'Não foi possível iniciar o processo.' }
+      }
 
-    const data = await res.json() as InicioResposta
-    const numero = data.instance?.numero
-    const rotulo = numero != null ? `#${numero}` : 'O processo'
+      const data = (await res.json()) as InicioResposta
+      const numero = data.instance?.numero
+      const rotulo = numero != null ? `#${numero}` : 'O processo'
 
-    /* Nem todo início para numa atividade humana: o desenho pode ir direto ao fim, ou
+      /* Nem todo início para numa atividade humana: o desenho pode ir direto ao fim, ou
        travar numa ação automática. Nesses casos não há aba para abrir — e ficar em
        silêncio faria parecer que o clique não funcionou. */
-    /* Abre a primeira atividade DE QUEM INICIOU. O início devolve todas as pendentes: com
+      /* Abre a primeira atividade DE QUEM INICIOU. O início devolve todas as pendentes: com
        frentes em paralelo ou executor pelo contrato, a primeira da lista pode ser de outra
        pessoa — e abrir a aba dela deixava quem iniciou diante de uma tarefa que não é sua. */
-    const minha = (t: TarefaCriada) => t.assignee === eu || (t.assignees ?? []).includes(eu ?? '')
-    const primeira = eu ? data.tasks?.find(minha) : data.tasks?.[0]
-    if (!primeira) {
-      if (data.errored) return { tom: 'erro', msg: `${rotulo} parou com erro numa etapa automática. Veja em Processos.` }
-      if (data.endedIncomplete) return { tom: 'erro', msg: `${rotulo} encerrou sem conclusão — nenhum caminho chegou ao fim.` }
-      if (data.completed) return { tom: 'ok', msg: `${rotulo} foi concluído sem precisar de nenhuma atividade sua.` }
-      return { tom: 'ok', msg: `${rotulo} foi iniciado. Nenhuma atividade ficou com você.` }
-    }
+      const minha = (t: TarefaCriada) => t.assignee === eu || (t.assignees ?? []).includes(eu ?? '')
+      const primeira = eu ? data.tasks?.find(minha) : data.tasks?.[0]
+      if (!primeira) {
+        if (data.errored)
+          return {
+            tom: 'erro',
+            msg: `${rotulo} parou com erro numa etapa automática. Veja em Processos.`,
+          }
+        if (data.endedIncomplete)
+          return {
+            tom: 'erro',
+            msg: `${rotulo} encerrou sem conclusão — nenhum caminho chegou ao fim.`,
+          }
+        if (data.completed)
+          return {
+            tom: 'ok',
+            msg: `${rotulo} foi concluído sem precisar de nenhuma atividade sua.`,
+          }
+        return { tom: 'ok', msg: `${rotulo} foi iniciado. Nenhuma atividade ficou com você.` }
+      }
 
-    /* Monta a tarefa no formato da caixa de Tarefas SEM uma segunda ida à API: a linha
+      /* Monta a tarefa no formato da caixa de Tarefas SEM uma segunda ida à API: a linha
        crua já traz nodeId/prazo/papel, e o nome do processo é conhecido por quem chama. */
-    const tarefa: Task = {
-      id: primeira.id,
-      instanceId: primeira.instanceId,
-      nodeId: primeira.nodeId,
-      name: primeira.name,
-      role: primeira.role,
-      dueAt: primeira.dueAt,
-      executorNota: primeira.executorNota,
-      semExecutor: primeira.semExecutor,
-      createdAt: primeira.createdAt ?? new Date().toISOString(),
-      instance: { numero: numero ?? null, processDefinition: { name: proc.name, kind: proc.kind } },
-    }
+      const tarefa: Task = {
+        id: primeira.id,
+        instanceId: primeira.instanceId,
+        nodeId: primeira.nodeId,
+        name: primeira.name,
+        role: primeira.role,
+        dueAt: primeira.dueAt,
+        executorNota: primeira.executorNota,
+        semExecutor: primeira.semExecutor,
+        createdAt: primeira.createdAt ?? new Date().toISOString(),
+        instance: {
+          numero: numero ?? null,
+          processDefinition: { name: proc.name, kind: proc.kind },
+        },
+      }
 
-    ws.open({ id: `task:${tarefa.id}`, kind: 'task', mode: 'detail', label: tarefa.name || tarefa.nodeId, data: tarefa })
-    /* A caixa de Tarefas, se estiver aberta, precisa saber que nasceu tarefa nova — é o
+      ws.open({
+        id: `task:${tarefa.id}`,
+        kind: 'task',
+        mode: 'detail',
+        label: tarefa.name || tarefa.nodeId,
+        data: tarefa,
+      })
+      /* A caixa de Tarefas, se estiver aberta, precisa saber que nasceu tarefa nova — é o
        mesmo evento que o host dispara ao concluir. */
-    try { window.dispatchEvent(new CustomEvent('nxt:workspace:refresh')) } catch { /* SSR */ }
-    return null
-  }, [ws, eu])
+      try {
+        window.dispatchEvent(new CustomEvent('nxt:workspace:refresh'))
+      } catch {
+        /* SSR */
+      }
+      return null
+    },
+    [ws, eu],
+  )
 }

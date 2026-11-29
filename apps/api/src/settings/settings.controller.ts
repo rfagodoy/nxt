@@ -46,7 +46,9 @@ export class SettingsController {
     const minhas = legiveis.filter((k) => k.startsWith(USER_PREF_PREFIX))
     const [org, pessoais] = await Promise.all([
       daOrg.length ? this.service.getMany(organizationId, daOrg, '') : {},
-      minhas.length ? this.service.getMany(organizationId, minhas, escopoDaChave(minhas[0], user.sub)) : {},
+      minhas.length
+        ? this.service.getMany(organizationId, minhas, escopoDaChave(minhas[0], user.sub))
+        : {},
     ])
     return { ...vazias, ...org, ...pessoais }
   }

@@ -8,7 +8,8 @@ export class OrgUnitsService {
   constructor(private readonly prisma: PrismaService) {}
 
   create(dto: CreateOrgUnitDto, organizationId: string) {
-    const { user, ...data } = dto; void user  // `user` é só p/ auditoria futura
+    const { user, ...data } = dto
+    void user // `user` é só p/ auditoria futura
     return this.prisma.orgUnit.create({ data: { ...data, organizationId } as never })
   }
 
@@ -26,11 +27,11 @@ export class OrgUnitsService {
   /** Filhos diretos de um nó (parentId vazio = raízes). Carga sob demanda. */
   async findChildren(groupCompanyId: string, parentId: string | undefined, organizationId: string) {
     const rows = await this.prisma.orgUnit.findMany({
-      where:   { organizationId, groupCompanyId, parentId: parentId ?? null },
+      where: { organizationId, groupCompanyId, parentId: parentId ?? null },
       orderBy: [{ codigo: 'asc' }, { nome: 'asc' }],
       include: { _count: { select: { children: true } } },
     })
-    return rows.map(u => this.toNode(u))
+    return rows.map((u) => this.toNode(u))
   }
 
   /** Busca de unidades em toda a organização (seleção como parte do contrato e como
@@ -45,21 +46,18 @@ export class OrgUnitsService {
     const rows = await this.prisma.orgUnit.findMany({
       where: {
         organizationId,
-        ...(t ? { OR: [
-          { nome:   { contains: t } },
-          { codigo: { contains: t } },
-        ] } : {}),
+        ...(t ? { OR: [{ nome: { contains: t } }, { codigo: { contains: t } }] } : {}),
       },
       orderBy: [{ codigo: 'asc' }, { nome: 'asc' }],
-      take:    1000,
+      take: 1000,
       include: { groupCompany: { select: { razaoSocial: true, nomeFantasia: true } } },
     })
-    return rows.map(u => ({
-      id:       u.id,
-      codigo:   u.codigo,
-      nome:     u.nome,
+    return rows.map((u) => ({
+      id: u.id,
+      codigo: u.codigo,
+      nome: u.nome,
       natureza: u.natureza,
-      empresa:  u.groupCompany.nomeFantasia || u.groupCompany.razaoSocial,
+      empresa: u.groupCompany.nomeFantasia || u.groupCompany.razaoSocial,
     }))
   }
 
@@ -70,16 +68,16 @@ export class OrgUnitsService {
         organizationId,
         groupCompanyId,
         OR: [
-          { nome:        { contains: term } },
-          { codigo:      { contains: term } },
+          { nome: { contains: term } },
+          { codigo: { contains: term } },
           { responsavel: { contains: term } },
         ],
       },
       orderBy: [{ codigo: 'asc' }, { nome: 'asc' }],
-      take:    200,
+      take: 200,
       include: { _count: { select: { children: true } } },
     })
-    return rows.map(u => this.toNode(u))
+    return rows.map((u) => this.toNode(u))
   }
 
   private async ensure(id: string, organizationId: string) {
@@ -101,7 +99,10 @@ export class OrgUnitsService {
         select: { id: true },
       })
       frente = filhos.map((c) => c.id).filter((c) => !visto.has(c))
-      for (const c of frente) { visto.add(c); ids.push(c) }
+      for (const c of frente) {
+        visto.add(c)
+        ids.push(c)
+      }
     }
     return ids
   }
@@ -122,21 +123,29 @@ export class OrgUnitsService {
 
   async update(id: string, dto: UpdateOrgUnitDto, organizationId: string) {
     const atual = await this.ensure(id, organizationId)
-    const { user, ...data } = dto; void user
+    const { user, ...data } = dto
+    void user
 
     // ── MOVER: trocar de pai exige checar o destino, senão a árvore se corrompe ──
     if (data.parentId !== undefined && data.parentId !== atual.parentId) {
       const destinoId = data.parentId || null
       if (destinoId) {
-        if (destinoId === id) throw new BadRequestException('Uma unidade não pode ser subordinada a si mesma.')
-        const destino = await this.prisma.orgUnit.findFirst({ where: { id: destinoId, organizationId } })
+        if (destinoId === id)
+          throw new BadRequestException('Uma unidade não pode ser subordinada a si mesma.')
+        const destino = await this.prisma.orgUnit.findFirst({
+          where: { id: destinoId, organizationId },
+        })
         if (!destino) throw new NotFoundException('Unidade de destino não encontrada')
         if (destino.groupCompanyId !== atual.groupCompanyId) {
-          throw new BadRequestException('A unidade de destino é de outra empresa do grupo. Mover entre empresas não é permitido.')
+          throw new BadRequestException(
+            'A unidade de destino é de outra empresa do grupo. Mover entre empresas não é permitido.',
+          )
         }
         const proibidos = await this.subtreeIds(id, organizationId)
         if (proibidos.includes(destinoId)) {
-          throw new BadRequestException(`Não dá para mover "${atual.nome}" para dentro de "${destino.nome}": o destino está abaixo dela. O ramo se soltaria da árvore e sumiria do organograma.`)
+          throw new BadRequestException(
+            `Não dá para mover "${atual.nome}" para dentro de "${destino.nome}": o destino está abaixo dela. O ramo se soltaria da árvore e sumiria do organograma.`,
+          )
         }
       }
       data.parentId = destinoId

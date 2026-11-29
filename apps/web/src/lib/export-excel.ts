@@ -58,7 +58,8 @@ export async function exportExcel(opts: ExportExcelOptions): Promise<void> {
   const ws = wb.addWorksheet(opts.sheet.slice(0, 31))
 
   /* faixa 1 — título */
-  ws.addRow([opts.title]); ws.mergeCells(1, 1, 1, n)
+  ws.addRow([opts.title])
+  ws.mergeCells(1, 1, 1, n)
   const t = ws.getCell('A1')
   t.font = { bold: true, size: 13, color: { argb: 'FFFFFFFF' } }
   t.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: FOREST } }
@@ -66,9 +67,15 @@ export async function exportExcel(opts: ExportExcelOptions): Promise<void> {
   ws.getRow(1).height = 28
 
   /* faixa 2 — procedência: uma planilha solta na pasta de alguém precisa dizer de onde veio */
-  const data = new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })
-  const sub = opts.subtitle ?? `Gerado em ${data}  •  ${rows.length} registro${rows.length !== 1 ? 's' : ''}`
-  ws.addRow([sub]); ws.mergeCells(2, 1, 2, n)
+  const data = new Date().toLocaleDateString('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  })
+  const sub =
+    opts.subtitle ?? `Gerado em ${data}  •  ${rows.length} registro${rows.length !== 1 ? 's' : ''}`
+  ws.addRow([sub])
+  ws.mergeCells(2, 1, 2, n)
   const s = ws.getCell('A2')
   s.font = { size: 9, italic: true, color: { argb: CINZA } }
   s.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: MIST } }
@@ -76,8 +83,8 @@ export async function exportExcel(opts: ExportExcelOptions): Promise<void> {
   ws.getRow(2).height = 18
 
   /* cabeçalho */
-  const hr = ws.addRow(columns.map(c => c.header))
-  hr.eachCell(c => {
+  const hr = ws.addRow(columns.map((c) => c.header))
+  hr.eachCell((c) => {
     c.font = { bold: true, size: 10, color: { argb: FOREST } }
     c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: ESMERALDA_TINT } }
     c.border = { bottom: { style: 'thin', color: { argb: ESMERALDA } } }
@@ -89,7 +96,11 @@ export async function exportExcel(opts: ExportExcelOptions): Promise<void> {
     const row = ws.addRow(r)
     row.eachCell((c, col) => {
       c.font = { size: 10 }
-      c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: i % 2 === 0 ? 'FFFFFFFF' : ZEBRA } }
+      c.fill = {
+        type: 'pattern',
+        pattern: 'solid',
+        fgColor: { argb: i % 2 === 0 ? 'FFFFFFFF' : ZEBRA },
+      }
       const al = columns[col - 1]?.align
       if (al) c.alignment = { horizontal: al }
     })
@@ -112,7 +123,10 @@ export async function exportExcel(opts: ExportExcelOptions): Promise<void> {
   /* largura pelo CONTEÚDO (não só pelo rótulo): uma coluna "Título" com 60 caracteres de
      texto não pode sair com 13 de largura. Teto de 60 para não estourar a página. */
   ws.columns.forEach((col, i) => {
-    if (columns[i]?.width) { col.width = columns[i].width; return }
+    if (columns[i]?.width) {
+      col.width = columns[i].width
+      return
+    }
     let max = columns[i]?.header.length ?? 10
     for (const r of rows) {
       const len = String(r[i] ?? '').length
@@ -122,10 +136,14 @@ export async function exportExcel(opts: ExportExcelOptions): Promise<void> {
   })
 
   const buf = await wb.xlsx.writeBuffer()
-  const url = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }))
+  const url = URL.createObjectURL(
+    new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
+  )
   const a = document.createElement('a')
   a.href = url
   a.download = `${opts.fileName}_${new Date().toISOString().slice(0, 10)}.xlsx`
-  document.body.appendChild(a); a.click(); a.remove()
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
   URL.revokeObjectURL(url) // as três cópias antigas vazavam este objeto
 }

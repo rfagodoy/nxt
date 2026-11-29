@@ -11,7 +11,9 @@ describe('prazoDoCampo', () => {
     expect(prazoDoCampo(' 1825 ')).toBe(1825)
     expect(prazoDoCampo('36500')).toBe(36500)
   })
-  it.each(['0', '-5', '1.5', '1,5', 'abc', '36501'])('%s é inválido', (t) => expect(prazoDoCampo(t)).toBe('invalido'))
+  it.each(['0', '-5', '1.5', '1,5', 'abc', '36501'])('%s é inválido', (t) =>
+    expect(prazoDoCampo(t)).toBe('invalido'),
+  )
 })
 
 describe('rotuloDoRegistro', () => {

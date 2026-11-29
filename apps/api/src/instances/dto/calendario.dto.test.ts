@@ -11,8 +11,12 @@ const erros = async <T extends object>(cls: new () => T, corpo: unknown) =>
 
 /** O que a tela Sistema › Calendário manda hoje (o objeto que o GET devolveu, editado). */
 const DA_TELA = {
-  workdays: [1, 2, 3, 4, 5], startMinute: 540, endMinute: 1080,
-  breakStartMinute: null, breakEndMinute: null, tzOffsetMinutes: -180,
+  workdays: [1, 2, 3, 4, 5],
+  startMinute: 540,
+  endMinute: 1080,
+  breakStartMinute: null,
+  breakEndMinute: null,
+  tzOffsetMinutes: -180,
   days: [{ date: '2026-12-25', name: 'Natal', kind: 'NACIONAL' }],
   holidays: ['2026-12-25'],
 }
@@ -20,7 +24,9 @@ const DA_TELA = {
 describe('CalendarioDto (S-21)', () => {
   it('aceita o corpo que a tela manda', async () => {
     expect(await erros(CalendarioDto, DA_TELA)).toEqual([])
-    expect(await erros(CalendarioDto, { ...DA_TELA, breakStartMinute: 720, breakEndMinute: 780 })).toEqual([])
+    expect(
+      await erros(CalendarioDto, { ...DA_TELA, breakStartMinute: 720, breakEndMinute: 780 }),
+    ).toEqual([])
   })
   it('recusa campo a mais', async () => {
     expect(await erros(CalendarioDto, { ...DA_TELA, admin: true })).toContain('admin')
@@ -30,8 +36,18 @@ describe('CalendarioDto (S-21)', () => {
     expect(await erros(CalendarioDto, { ...DA_TELA, startMinute: 5000 })).toContain('startMinute')
   })
   it('recusa dia não útil malformado', async () => {
-    expect(await erros(CalendarioDto, { ...DA_TELA, days: [{ date: '25/12', name: 'x', kind: 'NACIONAL' }] })).toContain('days')
-    expect(await erros(CalendarioDto, { ...DA_TELA, days: [{ date: '2026-12-25', name: 'x', kind: 'OUTRO' }] })).toContain('days')
+    expect(
+      await erros(CalendarioDto, {
+        ...DA_TELA,
+        days: [{ date: '25/12', name: 'x', kind: 'NACIONAL' }],
+      }),
+    ).toContain('days')
+    expect(
+      await erros(CalendarioDto, {
+        ...DA_TELA,
+        days: [{ date: '2026-12-25', name: 'x', kind: 'OUTRO' }],
+      }),
+    ).toContain('days')
   })
 })
 

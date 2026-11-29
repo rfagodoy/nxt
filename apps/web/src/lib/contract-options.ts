@@ -1,20 +1,60 @@
 import {
-  aditivoAtivo, parcelaVigente, proximoDiaISO, somaLancamentos, somaLancamentosPagos, somaDesvios,
-  terminoVigente, valorVigente, lancPago, lancPrevisto, lancRealizado, lancDesvio,
-  normalizeSituacao, todayISO, effectiveSituacao as coreEffectiveSituacao, somar, subtrair, textoDinheiro,
+  aditivoAtivo,
+  parcelaVigente,
+  proximoDiaISO,
+  somaLancamentos,
+  somaLancamentosPagos,
+  somaDesvios,
+  terminoVigente,
+  valorVigente,
+  lancPago,
+  lancPrevisto,
+  lancRealizado,
+  lancDesvio,
+  normalizeSituacao,
+  todayISO,
+  effectiveSituacao as coreEffectiveSituacao,
+  somar,
+  subtrair,
+  textoDinheiro,
 } from '@nxt/contracts-core'
 import type { LookupEntry } from '@/hooks/use-lookup-table'
-import { temPagamentos, temRecebimentos, type ContractFormValues, type CAditivo } from '@nxt/contracts-core'
+import {
+  temPagamentos,
+  temRecebimentos,
+  type ContractFormValues,
+  type CAditivo,
+} from '@nxt/contracts-core'
 
 /* O modelo do formulário (tipos C*, fábricas newC*, contractFromApi/contractToPayload)
    mora no core: o servidor confere as travas das Telas enxergando o contrato como a tela. */
 export {
-  temPagamentos, temRecebimentos, APLICACOES_REAJUSTE, uid,
-  newCParte, newCReajuste, newCReajusteRealizado, newCDocumento, newCLancamento, newCCessao, newCAditivo,
-  emptyContractForm, contractFromApi, contractToPayload, partesVigentes,
+  temPagamentos,
+  temRecebimentos,
+  APLICACOES_REAJUSTE,
+  uid,
+  newCParte,
+  newCReajuste,
+  newCReajusteRealizado,
+  newCDocumento,
+  newCLancamento,
+  newCCessao,
+  newCAditivo,
+  emptyContractForm,
+  contractFromApi,
+  contractToPayload,
+  partesVigentes,
 } from '@nxt/contracts-core'
 export type {
-  CParte, CReajuste, CReajusteRealizado, CRenovacao, CDocumento, CLancamento, CCessao, CAditivo, ContractFormValues,
+  CParte,
+  CReajuste,
+  CReajusteRealizado,
+  CRenovacao,
+  CDocumento,
+  CLancamento,
+  CCessao,
+  CAditivo,
+  ContractFormValues,
 } from '@nxt/contracts-core'
 
 /* As regras de negócio do contrato vivem em @nxt/contracts-core — implementação ÚNICA,
@@ -22,8 +62,19 @@ export type {
    que é de UI: sementes das lookups, rótulos, fábricas de linha (newC*) e (de)serialização.
    Antes desta extração havia duas implementações das derivações, e elas divergiam. */
 export {
-  aditivoAtivo, parcelaVigente, proximoDiaISO, somaLancamentos, somaLancamentosPagos, somaDesvios,
-  terminoVigente, valorVigente, lancPago, lancPrevisto, lancRealizado, lancDesvio, normalizeSituacao,
+  aditivoAtivo,
+  parcelaVigente,
+  proximoDiaISO,
+  somaLancamentos,
+  somaLancamentosPagos,
+  somaDesvios,
+  terminoVigente,
+  valorVigente,
+  lancPago,
+  lancPrevisto,
+  lancRealizado,
+  lancDesvio,
+  normalizeSituacao,
 }
 
 /** Parcela vigente formatada para um input de texto: '' quando não há parcela.
@@ -34,22 +85,22 @@ export const parcelaVigenteInput = (v: ContractFormValues): string => {
 }
 
 /* ─── chaves das lookups (settings) ──────────────────────── */
-export const TIPOS_KEY         = 'nxt:settings:contratos:tipos'
-export const OBJETOS_KEY        = 'nxt:settings:contratos:objetos'
-export const MOEDAS_KEY         = 'nxt:settings:contratos:moedas'
-export const CONDICOES_KEY      = 'nxt:settings:contratos:condicoes'
-export const INDICES_KEY        = 'nxt:settings:contratos:indices'
-export const TIPOS_ADITIVO_KEY  = 'nxt:settings:contratos:tipos-aditivo'
-export const FORMAS_PGTO_KEY    = 'nxt:settings:contratos:formas-pagamento'
+export const TIPOS_KEY = 'nxt:settings:contratos:tipos'
+export const OBJETOS_KEY = 'nxt:settings:contratos:objetos'
+export const MOEDAS_KEY = 'nxt:settings:contratos:moedas'
+export const CONDICOES_KEY = 'nxt:settings:contratos:condicoes'
+export const INDICES_KEY = 'nxt:settings:contratos:indices'
+export const TIPOS_ADITIVO_KEY = 'nxt:settings:contratos:tipos-aditivo'
+export const FORMAS_PGTO_KEY = 'nxt:settings:contratos:formas-pagamento'
 
 /* ─── sementes ───────────────────────────────────────────── */
 export const INIT_TIPOS: LookupEntry[] = [
   { id: '1', label: 'Prestação de Serviços', active: true },
-  { id: '2', label: 'Fornecimento de Bens',  active: true },
-  { id: '3', label: 'Locação',               active: true },
-  { id: '4', label: 'Parceria / Convênio',   active: true },
-  { id: '5', label: 'Licença de Software',   active: true },
-  { id: '6', label: 'Outro',                 active: true },
+  { id: '2', label: 'Fornecimento de Bens', active: true },
+  { id: '3', label: 'Locação', active: true },
+  { id: '4', label: 'Parceria / Convênio', active: true },
+  { id: '5', label: 'Licença de Software', active: true },
+  { id: '6', label: 'Outro', active: true },
 ]
 export const INIT_OBJETOS: LookupEntry[] = [
   { id: '1', label: 'Agência de publicidade e propaganda', active: true },
@@ -162,65 +213,68 @@ export const simboloDaMoeda = (codigo: string | null | undefined): string =>
 export const INIT_MOEDAS: LookupEntry[] = [
   { id: '1', code: 'BRL', label: 'Real brasileiro', active: true },
   { id: '2', code: 'USD', label: 'Dólar americano', active: true },
-  { id: '3', code: 'EUR', label: 'Euro',            active: true },
+  { id: '3', code: 'EUR', label: 'Euro', active: true },
   { id: '4', code: 'GBP', label: 'Libra esterlina', active: true },
 ]
 export const INIT_CONDICOES: LookupEntry[] = [
-  { id: '1', label: 'À vista',    active: true },
-  { id: '2', label: 'Parcelado',  active: true },
-  { id: '3', label: 'Mensal',     active: true },
+  { id: '1', label: 'À vista', active: true },
+  { id: '2', label: 'Parcelado', active: true },
+  { id: '3', label: 'Mensal', active: true },
   { id: '4', label: 'Trimestral', active: true },
-  { id: '5', label: 'Semestral',  active: true },
-  { id: '6', label: 'Anual',      active: true },
-  { id: '7', label: 'Outro',      active: true },
+  { id: '5', label: 'Semestral', active: true },
+  { id: '6', label: 'Anual', active: true },
+  { id: '7', label: 'Outro', active: true },
 ]
 /* Índices de reajuste do BCB (série SGS) — códigos verificados na API pública.
    `code` = série SGS; usado no import do Banco Central e no schedule diário.
    INCC-M (7832) foi descontinuado — usamos INCC-DI (192). */
-export interface BcbIndice { label: string; sgs: string }
+export interface BcbIndice {
+  label: string
+  sgs: string
+}
 export const BCB_INDICES: BcbIndice[] = [
-  { label: 'IPCA',         sgs: '433'  },
-  { label: 'IPCA-15',      sgs: '7478' },
-  { label: 'INPC',         sgs: '188'  },
-  { label: 'IGP-M',        sgs: '189'  },
-  { label: 'IGP-DI',       sgs: '190'  },
-  { label: 'IGP-10',       sgs: '7447' },
-  { label: 'INCC-DI',      sgs: '192'  },
-  { label: 'IPC-BR (FGV)', sgs: '191'  },
-  { label: 'IPC-Fipe',     sgs: '193'  },
-  { label: 'CDI',          sgs: '4391' },
-  { label: 'SELIC',        sgs: '4390' },
-  { label: 'TR',           sgs: '226'  },
-  { label: 'Poupança',     sgs: '196'  },
+  { label: 'IPCA', sgs: '433' },
+  { label: 'IPCA-15', sgs: '7478' },
+  { label: 'INPC', sgs: '188' },
+  { label: 'IGP-M', sgs: '189' },
+  { label: 'IGP-DI', sgs: '190' },
+  { label: 'IGP-10', sgs: '7447' },
+  { label: 'INCC-DI', sgs: '192' },
+  { label: 'IPC-BR (FGV)', sgs: '191' },
+  { label: 'IPC-Fipe', sgs: '193' },
+  { label: 'CDI', sgs: '4391' },
+  { label: 'SELIC', sgs: '4390' },
+  { label: 'TR', sgs: '226' },
+  { label: 'Poupança', sgs: '196' },
 ]
 /** Normaliza rótulo p/ casar índice existente com o canônico (IGPM ↔ IGP-M etc.). */
 export const normIndiceLabel = (s: string) => s.toUpperCase().replace(/[\s\-().]/g, '')
 
 export const INIT_INDICES: LookupEntry[] = [
   ...BCB_INDICES.map((x, i) => ({ id: String(i + 1), label: x.label, code: x.sgs, active: true })),
-  { id: 'fixo',   label: 'Fixo',   active: true },
+  { id: 'fixo', label: 'Fixo', active: true },
   { id: 'nenhum', label: 'Nenhum', active: true },
 ]
 export const INIT_TIPOS_ADITIVO: LookupEntry[] = [
-  { id: '1', label: 'Prorrogação de prazo',              active: true, efeito: 'termino' },
-  { id: '2', label: 'Reajuste / Repactuação de valor',   active: true, efeito: 'valor'   },
-  { id: '3', label: 'Acréscimo de escopo',               active: true, efeito: 'objeto'  },
-  { id: '4', label: 'Supressão de escopo',               active: true, efeito: 'objeto'  },
-  { id: '5', label: 'Cessão / Sub-rogação',              active: true, efeito: 'partes'  },
-  { id: '6', label: 'Reequilíbrio econômico-financeiro', active: true, efeito: 'valor'   },
-  { id: '7', label: 'Re-ratificação',                    active: true, efeito: 'nenhum'  },
-  { id: '8', label: 'Outro',                             active: true, efeito: 'nenhum'  },
+  { id: '1', label: 'Prorrogação de prazo', active: true, efeito: 'termino' },
+  { id: '2', label: 'Reajuste / Repactuação de valor', active: true, efeito: 'valor' },
+  { id: '3', label: 'Acréscimo de escopo', active: true, efeito: 'objeto' },
+  { id: '4', label: 'Supressão de escopo', active: true, efeito: 'objeto' },
+  { id: '5', label: 'Cessão / Sub-rogação', active: true, efeito: 'partes' },
+  { id: '6', label: 'Reequilíbrio econômico-financeiro', active: true, efeito: 'valor' },
+  { id: '7', label: 'Re-ratificação', active: true, efeito: 'nenhum' },
+  { id: '8', label: 'Outro', active: true, efeito: 'nenhum' },
 ]
 export const INIT_FORMAS_PGTO: LookupEntry[] = [
-  { id: '1', label: 'PIX',                     active: true },
-  { id: '2', label: 'Boleto bancário',         active: true },
+  { id: '1', label: 'PIX', active: true },
+  { id: '2', label: 'Boleto bancário', active: true },
   { id: '3', label: 'Transferência (TED/DOC)', active: true },
-  { id: '4', label: 'Cartão de crédito',       active: true },
-  { id: '5', label: 'Cartão de débito',        active: true },
-  { id: '6', label: 'Dinheiro',                active: true },
-  { id: '7', label: 'Cheque',                  active: true },
-  { id: '8', label: 'Débito automático',       active: true },
-  { id: '9', label: 'Outro',                   active: true },
+  { id: '4', label: 'Cartão de crédito', active: true },
+  { id: '5', label: 'Cartão de débito', active: true },
+  { id: '6', label: 'Dinheiro', active: true },
+  { id: '7', label: 'Cheque', active: true },
+  { id: '8', label: 'Débito automático', active: true },
+  { id: '9', label: 'Outro', active: true },
 ]
 
 /* ─── mão de obra alocada (cessão de mão de obra — Lei 8.212/91) ── */
@@ -229,23 +283,23 @@ export const MAO_DE_OBRA_OPCOES = [
   { value: 'SIM', label: 'Sim' },
 ]
 export const MAO_DE_OBRA_LOCAIS = [
-  { value: 'CONTRATADA',  label: 'Instalações da contratada' },
+  { value: 'CONTRATADA', label: 'Instalações da contratada' },
   { value: 'CONTRATANTE', label: 'Instalações da contratante' },
-  { value: 'TERCEIRO',    label: 'Instalações de terceiro' },
+  { value: 'TERCEIRO', label: 'Instalações de terceiro' },
 ]
 
 /* ─── natureza do contrato ───────────────────────────────── */
 export const NATUREZAS = [
   { value: 'DESPESA', label: 'Despesa' },
   { value: 'RECEITA', label: 'Receita' },
-  { value: 'AMBOS',   label: 'Ambos'   },
+  { value: 'AMBOS', label: 'Ambos' },
 ]
 
 /* ─── ação no término da vigência ────────────────────────── */
 export const ACOES_TERMINO = [
-  { value: 'MANUAL',   label: 'Definir manualmente'     },
-  { value: 'RENOVAR',  label: 'Renovar automaticamente' },
-  { value: 'ENCERRAR', label: 'Encerrar automaticamente'},
+  { value: 'MANUAL', label: 'Definir manualmente' },
+  { value: 'RENOVAR', label: 'Renovar automaticamente' },
+  { value: 'ENCERRAR', label: 'Encerrar automaticamente' },
 ]
 
 /* Ordem de exibição do filtro: segue o ciclo de vida, não a ordem da lista canônica
@@ -253,11 +307,11 @@ export const ACOES_TERMINO = [
    situação nova entrar no core e não aparecer aqui. */
 export const SITUACOES = [
   { value: 'EM_CADASTRO', label: 'Em cadastro' },
-  { value: 'VIGENTE',     label: 'Vigente'             },
-  { value: 'VENCIDO',     label: 'Vencido'             },  // derivado — nunca gravado (ver effectiveSituacao)
-  { value: 'ENCERRADO',   label: 'Encerrado'           },
-  { value: 'RESCINDIDO',  label: 'Rescindido'          },
-  { value: 'CANCELADO',   label: 'Cancelado'           },
+  { value: 'VIGENTE', label: 'Vigente' },
+  { value: 'VENCIDO', label: 'Vencido' }, // derivado — nunca gravado (ver effectiveSituacao)
+  { value: 'ENCERRADO', label: 'Encerrado' },
+  { value: 'RESCINDIDO', label: 'Rescindido' },
+  { value: 'CANCELADO', label: 'Cancelado' },
 ]
 
 /* ─── ciclo de vida da situação ──────────────────────────────
@@ -273,25 +327,37 @@ export const SITUACOES = [
 /** Situação exibida: normaliza legado e resolve 'Vencido' (VIGENTE + término < hoje). */
 export const effectiveSituacao = (situacao: string, terminoVigencia?: string | null): string =>
   coreEffectiveSituacao(situacao, terminoVigencia, todayISO())
-export const PERIODICIDADES    = ['Mensal', 'Trimestral', 'Semestral', 'Anual']
-export const TIPOS_DOCUMENTO   = ['Contrato original', 'Proposta comercial', 'Aditivo', 'Distrato', 'Ata de reunião', 'Outros']
+export const PERIODICIDADES = ['Mensal', 'Trimestral', 'Semestral', 'Anual']
+export const TIPOS_DOCUMENTO = [
+  'Contrato original',
+  'Proposta comercial',
+  'Aditivo',
+  'Distrato',
+  'Ata de reunião',
+  'Outros',
+]
 export const STATUS_ASSINATURA = [
-  { value: 'nenhum',     label: 'Sem assinatura digital' },
-  { value: 'aguardando', label: 'Aguardando envio'        },
-  { value: 'enviado',    label: 'Enviado p/ assinatura'   },
-  { value: 'assinado',   label: 'Assinado'                },
-  { value: 'rejeitado',  label: 'Rejeitado'               },
+  { value: 'nenhum', label: 'Sem assinatura digital' },
+  { value: 'aguardando', label: 'Aguardando envio' },
+  { value: 'enviado', label: 'Enviado p/ assinatura' },
+  { value: 'assinado', label: 'Assinado' },
+  { value: 'rejeitado', label: 'Rejeitado' },
 ]
 
 /** Validações de negócio compartilhadas entre cadastro e edição. Retorna a 1ª mensagem, ou null. */
 export function validateContract(v: ContractFormValues): string | null {
   /* Vigência: início não pode ser posterior ao término (datas ISO comparam lexicograficamente).
      As Partes são validadas à parte (validatePartes, em contract-roles) — precisam do papel. */
-  if (!v.prazoIndeterminado && v.inicioVigencia && v.terminoVigencia && v.terminoVigencia < v.inicioVigencia) {
+  if (
+    !v.prazoIndeterminado &&
+    v.inicioVigencia &&
+    v.terminoVigencia &&
+    v.terminoVigencia < v.inicioVigencia
+  ) {
     return 'A data de início da vigência não pode ser posterior à data de término.'
   }
   /* Reajustes: informado o índice, Data base de reajuste e Periodicidade tornam-se obrigatórios. */
-  if (v.reajustes.some(r => r.indice && (!r.data || !r.periodicidade))) {
+  if (v.reajustes.some((r) => r.indice && (!r.data || !r.periodicidade))) {
     return 'Em Reajustes, informe a Data base de reajuste e a Periodicidade de cada índice selecionado.'
   }
   return null
@@ -301,18 +367,26 @@ export function validateContract(v: ContractFormValues): string | null {
  *  A Forma só é obrigatória na parcela PAGA — numa parcela projetada (a vencer) ainda
  *  não se sabe como será paga, e exigi-la impedia salvar qualquer cronograma gerado.
  *  Retorna a seção com problema (p/ focar a aba) e a mensagem, ou null. */
-export function validateLancamentos(v: ContractFormValues): { field: 'pagamentos' | 'recebimentos'; msg: string } | null {
+export function validateLancamentos(
+  v: ContractFormValues,
+): { field: 'pagamentos' | 'recebimentos'; msg: string } | null {
   const secoes = [
-    { field: 'pagamentos'   as const, label: 'Pagamentos',   ativo: temPagamentos(v.natureza) },
+    { field: 'pagamentos' as const, label: 'Pagamentos', ativo: temPagamentos(v.natureza) },
     { field: 'recebimentos' as const, label: 'Recebimentos', ativo: temRecebimentos(v.natureza) },
   ]
   for (const s of secoes) {
     if (!s.ativo) continue
-    if (v[s.field].some(l => !(l.vencimento || l.data) || !(parseFloat(l.valorPrevisto) > 0))) {
-      return { field: s.field, msg: `Em ${s.label}, informe Vencimento e Valor previsto de cada parcela.` }
+    if (v[s.field].some((l) => !(l.vencimento || l.data) || !(parseFloat(l.valorPrevisto) > 0))) {
+      return {
+        field: s.field,
+        msg: `Em ${s.label}, informe Vencimento e Valor previsto de cada parcela.`,
+      }
     }
-    if (v[s.field].some(l => lancPago(l) && !l.forma)) {
-      return { field: s.field, msg: `Em ${s.label}, informe a Forma de pagamento das parcelas já pagas.` }
+    if (v[s.field].some((l) => lancPago(l) && !l.forma)) {
+      return {
+        field: s.field,
+        msg: `Em ${s.label}, informe a Forma de pagamento das parcelas já pagas.`,
+      }
     }
   }
   return null
@@ -327,13 +401,15 @@ export function validateLancamentos(v: ContractFormValues): { field: 'pagamentos
 /** Condição de pagamento vigente = última definida por um aditivo de valor ATIVO (ou a original). */
 export function condicaoVigente(v: ContractFormValues): string {
   let c = v.condicaoPagamento
-  for (const a of v.aditivos) if (aditivoAtivo(a) && a.alteraValor && a.novaCondicaoPagamento) c = a.novaCondicaoPagamento
+  for (const a of v.aditivos)
+    if (aditivoAtivo(a) && a.alteraValor && a.novaCondicaoPagamento) c = a.novaCondicaoPagamento
   return c
 }
 /** Complemento do valor vigente = último definido por um aditivo de valor ATIVO (ou o original). */
 export function complementoVigente(v: ContractFormValues): string {
   let c = v.complementoValor
-  for (const a of v.aditivos) if (aditivoAtivo(a) && a.alteraValor && a.novoComplemento) c = a.novoComplemento
+  for (const a of v.aditivos)
+    if (aditivoAtivo(a) && a.alteraValor && a.novoComplemento) c = a.novoComplemento
   return c
 }
 export function objetoVigente(v: ContractFormValues): string[] {
@@ -342,45 +418,79 @@ export function objetoVigente(v: ContractFormValues): string[] {
   return o
 }
 /** Último aditivo de escopo ATIVO que alterou um campo de texto (título/descrição): valor + origem. */
-function escopoTextoVigente(v: ContractFormValues, original: string, get: (a: CAditivo) => string): { valor: string; aditivo: string } {
-  let valor = original, aditivo = ''
+function escopoTextoVigente(
+  v: ContractFormValues,
+  original: string,
+  get: (a: CAditivo) => string,
+): { valor: string; aditivo: string } {
+  let valor = original,
+    aditivo = ''
   v.aditivos.forEach((a, idx) => {
     const novo = get(a)
-    if (aditivoAtivo(a) && a.alteraObjeto && novo && novo !== valor) { valor = novo; aditivo = rotuloAditivo(a, idx) }
+    if (aditivoAtivo(a) && a.alteraObjeto && novo && novo !== valor) {
+      valor = novo
+      aditivo = rotuloAditivo(a, idx)
+    }
   })
   return { valor, aditivo }
 }
-export const tituloVigenteInfo    = (v: ContractFormValues) => escopoTextoVigente(v, v.titulo, a => a.novoTitulo)
-export const descricaoVigenteInfo = (v: ContractFormValues) => escopoTextoVigente(v, v.descricao, a => a.novaDescricao)
-export const tituloVigente    = (v: ContractFormValues) => tituloVigenteInfo(v).valor
+export const tituloVigenteInfo = (v: ContractFormValues) =>
+  escopoTextoVigente(v, v.titulo, (a) => a.novoTitulo)
+export const descricaoVigenteInfo = (v: ContractFormValues) =>
+  escopoTextoVigente(v, v.descricao, (a) => a.novaDescricao)
+export const tituloVigente = (v: ContractFormValues) => tituloVigenteInfo(v).valor
 export const descricaoVigente = (v: ContractFormValues) => descricaoVigenteInfo(v).valor
 
 /* ─── HISTÓRICO CONTRATUAL por dimensão (procedência dos aditivos ATIVOS) ───────
    Reconstrói como cada aspecto evoluiu, alimentando o "histórico embutido" de cada
    seção. Princípio: NADA some — o removido/cedido segue visível com sua origem. */
 
-const rotuloAditivo = (a: CAditivo, idx: number) => a.numero ? `${a.numero}º aditivo` : `Aditivo ${idx + 1}`
+const rotuloAditivo = (a: CAditivo, idx: number) =>
+  a.numero ? `${a.numero}º aditivo` : `Aditivo ${idx + 1}`
 
 /** Períodos de vigência: prazo original + cada prorrogação (contígua); o último fica "em vigor". */
-export interface PeriodoVigencia { inicio: string; termino: string; label: string; aditivo: boolean; emVigor: boolean }
+export interface PeriodoVigencia {
+  inicio: string
+  termino: string
+  label: string
+  aditivo: boolean
+  emVigor: boolean
+}
 export function periodosVigencia(v: ContractFormValues): PeriodoVigencia[] {
   if (v.prazoIndeterminado || !v.terminoVigencia) return []
   /* eventos que estendem a vigência: aditivos de prorrogação (ATIVOS) + renovações automáticas */
   const eventos: { termino: string; label: string; aditivo: boolean }[] = []
   v.aditivos.forEach((a, idx) => {
-    if (aditivoAtivo(a) && a.alteraTermino && a.novoTermino) eventos.push({ termino: a.novoTermino, label: rotuloAditivo(a, idx), aditivo: true })
+    if (aditivoAtivo(a) && a.alteraTermino && a.novoTermino)
+      eventos.push({ termino: a.novoTermino, label: rotuloAditivo(a, idx), aditivo: true })
   })
   /* `automatica: false` = renovação registrada à mão ("Gerar próximo período") */
-  for (const r of (v.renovacoes ?? [])) if (r.novoTermino) eventos.push({ termino: r.novoTermino, label: r.automatica === false ? 'Renovação manual' : 'Renovação automática', aditivo: false })
+  for (const r of v.renovacoes ?? [])
+    if (r.novoTermino)
+      eventos.push({
+        termino: r.novoTermino,
+        label: r.automatica === false ? 'Renovação manual' : 'Renovação automática',
+        aditivo: false,
+      })
   eventos.sort((a, b) => (a.termino < b.termino ? -1 : a.termino > b.termino ? 1 : 0)) // só estende → ordem cronológica
 
   const base: { inicio: string; termino: string; label: string; aditivo: boolean }[] = [
-    { inicio: v.inicioVigencia, termino: v.terminoVigencia, label: 'Prazo original', aditivo: false },
+    {
+      inicio: v.inicioVigencia,
+      termino: v.terminoVigencia,
+      label: 'Prazo original',
+      aditivo: false,
+    },
   ]
   let anterior = v.terminoVigencia
   for (const e of eventos) {
     if (e.termino <= anterior) continue
-    base.push({ inicio: proximoDiaISO(anterior), termino: e.termino, label: e.label, aditivo: e.aditivo })
+    base.push({
+      inicio: proximoDiaISO(anterior),
+      termino: e.termino,
+      label: e.label,
+      aditivo: e.aditivo,
+    })
     anterior = e.termino
   }
   return base.map((p, i) => ({ ...p, emVigor: i === base.length - 1 }))
@@ -388,14 +498,24 @@ export function periodosVigencia(v: ContractFormValues): PeriodoVigencia[] {
 
 /** Histórico financeiro como CHANGELOG por evento: cada aditivo de valor ATIVO e o que ele
  *  mudou (de → para), campo a campo. Agrupar por aditivo é mais sucinto que por dimensão. */
-export interface RenegMudanca { campo: string; de: string; para: string; kind: 'money' | 'condicao' | 'texto'; delta?: string }
-export interface RenegEvento { aditivo: string; data: string; mudancas: RenegMudanca[] }
+export interface RenegMudanca {
+  campo: string
+  de: string
+  para: string
+  kind: 'money' | 'condicao' | 'texto'
+  delta?: string
+}
+export interface RenegEvento {
+  aditivo: string
+  data: string
+  mudancas: RenegMudanca[]
+}
 export function historicoRenegociacao(v: ContractFormValues): RenegEvento[] {
   /* em decimal exato (B-04): o histórico mostra a soma, e soma de Float erra centavo */
-  let total   = somar(v.valorTotal)
+  let total = somar(v.valorTotal)
   let parcela = v.valorParcela
-  let cond    = v.condicaoPagamento
-  let comp    = v.complementoValor
+  let cond = v.condicaoPagamento
+  let comp = v.complementoValor
   const eventos: RenegEvento[] = []
   v.aditivos.forEach((a, idx) => {
     if (!aditivoAtivo(a) || !a.alteraValor) return
@@ -403,18 +523,33 @@ export function historicoRenegociacao(v: ContractFormValues): RenegEvento[] {
     const acr = somar(a.novoValor)
     if (a.novoValor && acr !== 0n) {
       const novo = total + acr
-      m.push({ campo: 'Valor total', de: textoDinheiro(total), para: textoDinheiro(novo), kind: 'money', delta: textoDinheiro(acr) })
+      m.push({
+        campo: 'Valor total',
+        de: textoDinheiro(total),
+        para: textoDinheiro(novo),
+        kind: 'money',
+        delta: textoDinheiro(acr),
+      })
       total = novo
     }
     if (a.novaParcela && a.novaParcela !== parcela) {
       const d = subtrair(a.novaParcela, parcela)
-      m.push({ campo: 'Parcela', de: parcela, para: a.novaParcela, kind: 'money', delta: textoDinheiro(d) }); parcela = a.novaParcela
+      m.push({
+        campo: 'Parcela',
+        de: parcela,
+        para: a.novaParcela,
+        kind: 'money',
+        delta: textoDinheiro(d),
+      })
+      parcela = a.novaParcela
     }
     if (a.novaCondicaoPagamento && a.novaCondicaoPagamento !== cond) {
-      m.push({ campo: 'Condição', de: cond, para: a.novaCondicaoPagamento, kind: 'condicao' }); cond = a.novaCondicaoPagamento
+      m.push({ campo: 'Condição', de: cond, para: a.novaCondicaoPagamento, kind: 'condicao' })
+      cond = a.novaCondicaoPagamento
     }
     if (a.novoComplemento && a.novoComplemento !== comp) {
-      m.push({ campo: 'Complemento', de: comp, para: a.novoComplemento, kind: 'texto' }); comp = a.novoComplemento
+      m.push({ campo: 'Complemento', de: comp, para: a.novoComplemento, kind: 'texto' })
+      comp = a.novoComplemento
     }
     if (m.length) eventos.push({ aditivo: rotuloAditivo(a, idx), data: a.data, mudancas: m })
   })
@@ -422,37 +557,52 @@ export function historicoRenegociacao(v: ContractFormValues): RenegEvento[] {
 }
 
 /** Diff do objeto: cada item com status original / acrescido / removido (e por qual aditivo). */
-export interface ObjetoDiffItem { value: string; status: 'original' | 'acrescido' | 'removido'; aditivo?: string }
+export interface ObjetoDiffItem {
+  value: string
+  status: 'original' | 'acrescido' | 'removido'
+  aditivo?: string
+}
 export function historicoObjeto(v: ContractFormValues): ObjetoDiffItem[] {
   const info = new Map<string, ObjetoDiffItem>()
   const ordem: string[] = []
-  const set = (val: string, item: ObjetoDiffItem) => { if (!info.has(val)) ordem.push(val); info.set(val, item) }
+  const set = (val: string, item: ObjetoDiffItem) => {
+    if (!info.has(val)) ordem.push(val)
+    info.set(val, item)
+  }
   for (const val of v.objeto) set(val, { value: val, status: 'original' })
   let atual = new Set(v.objeto)
   v.aditivos.forEach((a, idx) => {
     if (!aditivoAtivo(a) || !a.alteraObjeto) return
     const rot = rotuloAditivo(a, idx)
     const novo = new Set(a.novoObjeto)
-    for (const val of a.novoObjeto) if (!atual.has(val)) set(val, { value: val, status: 'acrescido', aditivo: rot })
-    for (const val of atual)       if (!novo.has(val))  set(val, { value: val, status: 'removido', aditivo: rot })
+    for (const val of a.novoObjeto)
+      if (!atual.has(val)) set(val, { value: val, status: 'acrescido', aditivo: rot })
+    for (const val of atual)
+      if (!novo.has(val)) set(val, { value: val, status: 'removido', aditivo: rot })
     atual = novo
   })
-  return ordem.map(val => info.get(val) as ObjetoDiffItem)
+  return ordem.map((val) => info.get(val) as ObjetoDiffItem)
 }
 
 /** Cessões de parte: cada troca (de → para), o papel e por qual aditivo. */
-export interface CessaoStep { aditivo: string; data: string; papel: string; de: string; para: string }
+export interface CessaoStep {
+  aditivo: string
+  data: string
+  papel: string
+  de: string
+  para: string
+}
 export function historicoCessoes(v: ContractFormValues): CessaoStep[] {
   const steps: CessaoStep[] = []
-  let partes = v.partes.map(p => ({ ...p }))
+  let partes = v.partes.map((p) => ({ ...p }))
   v.aditivos.forEach((a, idx) => {
     if (!aditivoAtivo(a) || !a.alteraPartes) return
     const rot = rotuloAditivo(a, idx)
     for (const c of a.cessoes) {
-      const alvo = partes.find(p => p.id === c.parteId)
+      const alvo = partes.find((p) => p.id === c.parteId)
       if (!alvo || !c.nome) continue
       steps.push({ aditivo: rot, data: a.data, papel: alvo.papel, de: alvo.nome, para: c.nome })
-      partes = partes.map(p => p.id === c.parteId ? { ...p, nome: c.nome } : p)
+      partes = partes.map((p) => (p.id === c.parteId ? { ...p, nome: c.nome } : p))
     }
   })
   return steps

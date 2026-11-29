@@ -15,11 +15,13 @@ type Frase = (campo: string, padrao: string, cada: boolean) => string
 const numero = (padrao: string): string => padrao.match(/-?\d+(?:\.\d+)?/)?.[0] ?? ''
 const valores = (padrao: string): string => padrao.split(/following values:\s*/)[1]?.trim() ?? ''
 
-const sujeito = (campo: string, cada: boolean) => (cada ? `Cada item do campo "${campo}"` : `O campo "${campo}"`)
+const sujeito = (campo: string, cada: boolean) =>
+  cada ? `Cada item do campo "${campo}"` : `O campo "${campo}"`
 
 const FRASES: Record<string, Frase> = {
   isString: (c, _p, e) => `${sujeito(c, e)} precisa ser um texto.`,
-  isNotEmpty: (c, _p, e) => (e ? `Nenhum item do campo "${c}" pode ficar vazio.` : `Preencha o campo "${c}".`),
+  isNotEmpty: (c, _p, e) =>
+    e ? `Nenhum item do campo "${c}" pode ficar vazio.` : `Preencha o campo "${c}".`,
   isDefined: (c) => `Preencha o campo "${c}".`,
   isEmail: (c, _p, e) => `${sujeito(c, e)} precisa ser um e-mail válido.`,
   isBoolean: (c, _p, e) => `${sujeito(c, e)} precisa ser sim ou não.`,
@@ -50,7 +52,8 @@ const FRASES: Record<string, Frase> = {
 const ehPadrao = (msg: string) => /\b(must|should)\b/.test(msg)
 
 /** Caminho legível: índices de lista em base 1 e separador visual. */
-const caminho = (partes: string[]) => partes.map((p) => (/^\d+$/.test(p) ? String(Number(p) + 1) : p)).join(' › ')
+const caminho = (partes: string[]) =>
+  partes.map((p) => (/^\d+$/.test(p) ? String(Number(p) + 1) : p)).join(' › ')
 
 function traduzir(chave: string, padrao: string, campo: string): string {
   if (!ehPadrao(padrao)) return padrao
@@ -73,5 +76,9 @@ export function traduzirValidacao(erros: ValidationError[], pai: string[] = []):
 
 /** `exceptionFactory` do ValidationPipe: mesmo formato de antes (`message: string[]`). */
 export function excecaoDeValidacao(erros: ValidationError[]): BadRequestException {
-  return new BadRequestException({ statusCode: 400, message: traduzirValidacao(erros), error: 'Dados inválidos' })
+  return new BadRequestException({
+    statusCode: 400,
+    message: traduzirValidacao(erros),
+    error: 'Dados inválidos',
+  })
 }

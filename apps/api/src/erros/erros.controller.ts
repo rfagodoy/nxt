@@ -16,13 +16,19 @@ export class ErrosController {
   @Get()
   @Roles('admin')
   @UseGuards(RolesGuard)
-  @ApiOperation({ summary: 'Erros inesperados registrados na organização, mais novos primeiro — admin' })
+  @ApiOperation({
+    summary: 'Erros inesperados registrados na organização, mais novos primeiro — admin',
+  })
   listar(
     @CurrentOrg() org: string,
     @Query('referencia') referencia?: string,
     @Query('pagina') pagina?: string,
     @Query('porPagina') porPagina?: string,
   ) {
-    return this.registro.listar(org, { referencia, pagina: Number(pagina) || 1, porPagina: Number(porPagina) || 50 })
+    return this.registro.listar(org, {
+      referencia,
+      pagina: Number(pagina) || 1,
+      porPagina: Number(porPagina) || 50,
+    })
   }
 }

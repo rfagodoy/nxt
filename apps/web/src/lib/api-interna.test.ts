@@ -42,7 +42,9 @@ describe('ipDoCliente', () => {
 
 describe('cabecalhoDeIp', () => {
   it('monta o x-forwarded-for com o IP real', () => {
-    expect(cabecalhoDeIp(new Headers({ 'x-real-ip': '10.0.0.5' }))).toEqual({ 'x-forwarded-for': '10.0.0.5' })
+    expect(cabecalhoDeIp(new Headers({ 'x-real-ip': '10.0.0.5' }))).toEqual({
+      'x-forwarded-for': '10.0.0.5',
+    })
   })
 
   it('sem IP conhecido, não manda nada', () => {

@@ -11,12 +11,24 @@ describe('mesmaOrigem', () => {
   })
 
   it('aceita quando o navegador diz same-origin', () => {
-    expect(mesmaOrigem(pedido({ host: 'nxt.local', origin: 'https://nxt.local', 'sec-fetch-site': 'same-origin' }))).toBe(true)
+    expect(
+      mesmaOrigem(
+        pedido({ host: 'nxt.local', origin: 'https://nxt.local', 'sec-fetch-site': 'same-origin' }),
+      ),
+    ).toBe(true)
   })
 
   it('recusa outro site, mesmo com Origin igual (Sec-Fetch-Site manda)', () => {
-    expect(mesmaOrigem(pedido({ host: 'nxt.local', origin: 'https://nxt.local', 'sec-fetch-site': 'cross-site' }))).toBe(false)
-    expect(mesmaOrigem(pedido({ host: 'nxt.local', origin: 'https://nxt.local', 'sec-fetch-site': 'same-site' }))).toBe(false)
+    expect(
+      mesmaOrigem(
+        pedido({ host: 'nxt.local', origin: 'https://nxt.local', 'sec-fetch-site': 'cross-site' }),
+      ),
+    ).toBe(false)
+    expect(
+      mesmaOrigem(
+        pedido({ host: 'nxt.local', origin: 'https://nxt.local', 'sec-fetch-site': 'same-site' }),
+      ),
+    ).toBe(false)
   })
 
   it('recusa Origin de outro host', () => {

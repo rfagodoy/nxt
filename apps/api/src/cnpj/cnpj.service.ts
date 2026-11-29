@@ -11,15 +11,20 @@ export interface CnpjResult {
   cnpj: string
   razaoSocial: string
   nomeFantasia: string
-  dataAbertura: string          // yyyy-mm-dd
-  situacao: string              // ATIVA | BAIXADA | INAPTA | SUSPENSA | NULA
-  naturezaJuridica: string      // código IBGE formatado (ex.: 206-2)
+  dataAbertura: string // yyyy-mm-dd
+  situacao: string // ATIVA | BAIXADA | INAPTA | SUSPENSA | NULA
+  naturezaJuridica: string // código IBGE formatado (ex.: 206-2)
   naturezaJuridicaDescricao: string
-  cnaePrincipal: string         // código subclasse formatado (ex.: 6201-5/01)
+  cnaePrincipal: string // código subclasse formatado (ex.: 6201-5/01)
   cnaesSecundarios: string[]
   endereco: {
-    cep: string; logradouro: string; numero: string; complemento: string
-    bairro: string; cidade: string; estado: string
+    cep: string
+    logradouro: string
+    numero: string
+    complemento: string
+    bairro: string
+    cidade: string
+    estado: string
   }
   telefone: string
   email: string
@@ -38,10 +43,17 @@ interface BrasilApiCnpj {
   natureza_juridica?: string
   cnae_fiscal?: number | string
   cnaes_secundarios?: { codigo?: number | string }[]
-  logradouro?: string; numero?: string; complemento?: string; bairro?: string
-  municipio?: string; uf?: string; cep?: string | number
-  ddd_telefone_1?: string; email?: string
-  porte?: string; capital_social?: number
+  logradouro?: string
+  numero?: string
+  complemento?: string
+  bairro?: string
+  municipio?: string
+  uf?: string
+  cep?: string | number
+  ddd_telefone_1?: string
+  email?: string
+  porte?: string
+  capital_social?: number
   qsa?: { nome_socio?: string; qualificacao_socio?: string; cnpj_cpf_do_socio?: string }[]
 }
 
@@ -72,32 +84,36 @@ export class CnpjService {
 
     return {
       cnpj,
-      razaoSocial:  (data.razao_social ?? '').trim(),
+      razaoSocial: (data.razao_social ?? '').trim(),
       nomeFantasia: (data.nome_fantasia ?? '').trim(),
       dataAbertura: (data.data_inicio_atividade ?? '').slice(0, 10),
-      situacao:     (data.descricao_situacao_cadastral ?? '').toUpperCase(),
-      naturezaJuridica:          formatNatureza(data.codigo_natureza_juridica),
+      situacao: (data.descricao_situacao_cadastral ?? '').toUpperCase(),
+      naturezaJuridica: formatNatureza(data.codigo_natureza_juridica),
       naturezaJuridicaDescricao: (data.natureza_juridica ?? '').trim(),
-      cnaePrincipal:    formatCnae(data.cnae_fiscal),
-      cnaesSecundarios: (data.cnaes_secundarios ?? []).map((c) => formatCnae(c.codigo)).filter(Boolean),
+      cnaePrincipal: formatCnae(data.cnae_fiscal),
+      cnaesSecundarios: (data.cnaes_secundarios ?? [])
+        .map((c) => formatCnae(c.codigo))
+        .filter(Boolean),
       endereco: {
-        cep:         String(data.cep ?? '').replace(/\D/g, ''),
-        logradouro:  (data.logradouro ?? '').trim(),
-        numero:      (data.numero ?? '').trim(),
+        cep: String(data.cep ?? '').replace(/\D/g, ''),
+        logradouro: (data.logradouro ?? '').trim(),
+        numero: (data.numero ?? '').trim(),
         complemento: (data.complemento ?? '').trim(),
-        bairro:      (data.bairro ?? '').trim(),
-        cidade:      titleCase(data.municipio ?? ''),
-        estado:      (data.uf ?? '').trim().toUpperCase(),
+        bairro: (data.bairro ?? '').trim(),
+        cidade: titleCase(data.municipio ?? ''),
+        estado: (data.uf ?? '').trim().toUpperCase(),
       },
       telefone: (data.ddd_telefone_1 ?? '').trim(),
       email,
-      porte:    (data.porte ?? '').trim(),
+      porte: (data.porte ?? '').trim(),
       capitalSocial: typeof data.capital_social === 'number' ? data.capital_social : null,
-      socios: (data.qsa ?? []).map((s) => ({
-        nome:         (s.nome_socio ?? '').trim(),
-        qualificacao: (s.qualificacao_socio ?? '').trim(),
-        documento:    (s.cnpj_cpf_do_socio ?? '').trim(),
-      })).filter((s) => s.nome),
+      socios: (data.qsa ?? [])
+        .map((s) => ({
+          nome: (s.nome_socio ?? '').trim(),
+          qualificacao: (s.qualificacao_socio ?? '').trim(),
+          documento: (s.cnpj_cpf_do_socio ?? '').trim(),
+        }))
+        .filter((s) => s.nome),
     }
   }
 
@@ -111,7 +127,7 @@ export class CnpjService {
         // User-Agent explícito: a BrasilAPI (atrás de Cloudflare) responde 403 ao UA
         // default do Node/undici; com um UA identificado, 200.
         res = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${cnpj}`, {
-          signal:  ctrl.signal,
+          signal: ctrl.signal,
           headers: { 'User-Agent': 'Nxt/1.0 (cadastro-parceiro)', Accept: 'application/json' },
         })
       } finally {
@@ -137,10 +153,10 @@ export class CnpjService {
       try {
         const token = process.env.RECEITAWS_TOKEN
         const res = await fetch(`https://receitaws.com.br/v1/cnpj/${cnpj}`, {
-          signal:  ctrl.signal,
+          signal: ctrl.signal,
           headers: {
             'User-Agent': 'Nxt/1.0 (cadastro-parceiro)',
-            Accept:       'application/json',
+            Accept: 'application/json',
             ...(token ? { Authorization: `Bearer ${token}` } : {}),
           },
         })
@@ -179,5 +195,8 @@ export function formatCnae(code: number | string | undefined): string {
 }
 
 function titleCase(s: string): string {
-  return s.trim().toLowerCase().replace(/\b\p{L}/gu, (c) => c.toUpperCase())
+  return s
+    .trim()
+    .toLowerCase()
+    .replace(/\b\p{L}/gu, (c) => c.toUpperCase())
 }

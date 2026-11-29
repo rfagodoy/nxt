@@ -8,7 +8,13 @@ const linear: WfGraph = {
   startId: 'Start_1',
   nodes: {
     Start_1: { id: 'Start_1', type: 'start', name: 'Início' },
-    Task_1: { id: 'Task_1', type: 'userTask', name: 'Preencher dados', role: 'Analista', slaMinutes: 2880 },
+    Task_1: {
+      id: 'Task_1',
+      type: 'userTask',
+      name: 'Preencher dados',
+      role: 'Analista',
+      slaMinutes: 2880,
+    },
     Svc_1: { id: 'Svc_1', type: 'serviceTask', name: 'Cadastrar', connector: 'contracts.create' },
     End_1: { id: 'End_1', type: 'end', name: 'Fim' },
   },
@@ -48,7 +54,11 @@ describe('generateBpmn', () => {
     expect(g.nodes.Task_1.role).toBe('Analista')
     expect(g.nodes.Task_1.slaMinutes).toBe(2880)
     expect(g.nodes.Svc_1.connector).toBe('contracts.create')
-    expect(g.edges.map((e) => `${e.from}>${e.to}`)).toEqual(['Start_1>Task_1', 'Task_1>Svc_1', 'Svc_1>End_1'])
+    expect(g.edges.map((e) => `${e.from}>${e.to}`)).toEqual([
+      'Start_1>Task_1',
+      'Task_1>Svc_1',
+      'Svc_1>End_1',
+    ])
   })
 
   it('preserva condição, default e nomes com "<"/">" na ida-e-volta (ramificado)', () => {
