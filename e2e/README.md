@@ -11,6 +11,7 @@ em todo PR, por decisão do PO.
 | `parceiro.spec.ts` | cria parceiro PJ em rascunho e o acha na lista |
 | `tarefa.spec.ts` | tarefa aparece na caixa, é concluída e o processo termina |
 | `importar-exportar.spec.ts` | importa parceiro pela planilha modelo (conferir → importar) e exporta a lista de contratos |
+| `segundo-fator.spec.ts` | uma pessoa ativa o segundo fator na Segurança da conta e passa a entrar em dois passos; sem cookie de sessão antes do código; código errado recusado |
 | `acessibilidade.spec.ts` | axe (WCAG 2 A/AA) em login, painel, contratos, parceiros, tarefas e importação |
 
 Cada spec cria o que usa, com a marca `E2E-…-<hora>`, e não depende de outro. **Use um
@@ -25,7 +26,7 @@ npx playwright install chromium        # uma vez
 NXT_E2E_URL=http://localhost:3000 NXT_E2E_USUARIO=admin@nxt.local NXT_E2E_SENHA=... npm run e2e
 ```
 
-A senha vem só do ambiente — não há padrão no código. Banco novo, com a senha provisória
+A API do E2E roda com `AUTH_MFA_ADMIN_OBRIGATORIO=false` (e, por isso, fora de `NODE_ENV=production`): o admin do seed entra sem aplicativo autenticador. A senha vem só do ambiente — não há padrão no código. Banco novo, com a senha provisória
 do seed: troque-a antes com `SENHA_INICIAL=... SMOKE_PASS=... node tools/smoke/preparar-admin.mjs`.
 
 Saídas (fora do Git): `e2e/relatorio/` (HTML, `npx playwright show-report e2e/relatorio`),
