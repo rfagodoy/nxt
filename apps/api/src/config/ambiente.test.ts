@@ -27,7 +27,7 @@ describe('validarAmbiente (A-05, D-04)', () => {
     expect(validarAmbiente({ ...BASE, DATABASE_URL: 'postgres://x' })[0]).toMatch(/^DATABASE_URL/)
   })
 
-  it.each(['PORT', 'THROTTLE_TTL', 'THROTTLE_LIMIT', 'AUTH_MAX_FAILED', 'AUTH_LOCK_MINUTES', 'AUTH_IP_MAX', 'AUTH_REFRESH_TTL_DAYS', 'MAIL_PORT', 'ERROS_RETENCAO_DIAS'])(
+  it.each(['PORT', 'THROTTLE_TTL', 'THROTTLE_LIMIT', 'AUTH_MAX_FAILED', 'AUTH_LOCK_MINUTES', 'AUTH_IP_MAX', 'AUTH_REFRESH_TTL_DAYS', 'MAIL_PORT', 'ERROS_RETENCAO_DIAS', 'AUTH_SESSION_MAX_HOURS', 'AUTH_SESSION_CACHE_MS'])(
     '%s precisa ser inteiro positivo', (chave) => {
       expect(validarAmbiente({ ...BASE, [chave]: 'abc' })[0]).toMatch(new RegExp(`^${chave}`))
       expect(validarAmbiente({ ...BASE, [chave]: '0' })[0]).toMatch(new RegExp(`^${chave}`))

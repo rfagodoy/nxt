@@ -14,6 +14,8 @@ type Ambiente = Record<string, string | undefined>
 const INTEIROS_POSITIVOS = [
   'PORT', 'THROTTLE_TTL', 'THROTTLE_LIMIT', 'AUTH_REFRESH_TTL_DAYS', 'AUTH_MAX_FAILED',
   'AUTH_LOCK_MINUTES', 'AUTH_IP_MAX', 'AUTH_IP_WINDOW_MS', 'MAIL_PORT', 'ERROS_RETENCAO_DIAS',
+  // da E2 (sessão): opcionais, padrões 12 h e 5000 ms
+  'AUTH_SESSION_MAX_HOURS', 'AUTH_SESSION_CACHE_MS',
 ] as const
 
 const LISTAS: Record<string, string[]> = {
