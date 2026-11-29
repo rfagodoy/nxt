@@ -49,6 +49,10 @@ jobs:
       - name: Lint (ESLint — erros bloqueiam, warnings informam)
         run: npm run lint
 
+      # Q-02: o código segue o Prettier; arquivo fora do padrão reprova (npm run format corrige).
+      - name: Formatação (Prettier)
+        run: npm run format:check
+
       # T-10: cobertura medida e mostrada no log, sem limite (informativa). Não reprova.
       - name: Testes (com cobertura informativa)
         run: npm test -- -- --coverage.enabled --coverage.reporter=text-summary
