@@ -4,6 +4,7 @@ import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core'
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler'
 import { AuthModule } from './auth/auth.module'
 import { JwtAuthGuard } from './auth/jwt-auth.guard'
+import { RolesGuard } from './auth/roles.guard'
 import { HealthController } from './health/health.controller'
 import { DiagnosticoService } from './health/diagnostico.service'
 import { PrismaService } from './prisma.service'
@@ -70,6 +71,9 @@ const throttleLimit = Number(process.env.THROTTLE_LIMIT ?? 300)
     // (login/refresh) e para requisições não autenticadas.
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
+    // Depois da sessão: toda rota declara o acesso (@Public, @Autenticado, @Roles) e a
+    // que não declara é recusada (auth/roles.guard.ts).
+    { provide: APP_GUARD, useClass: RolesGuard },
     // Tempo real: toda gravação bem-sucedida avisa os navegadores da organização.
     { provide: APP_INTERCEPTOR, useClass: RealtimeInterceptor },
     DiagnosticoService,
