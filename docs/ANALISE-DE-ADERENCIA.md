@@ -516,3 +516,35 @@ Cada etapa vira um ou mais PRs, com testes, seguindo o fluxo de sempre (branch �
 | Versão | Preparar **3.0.0 — Codd** (sem tag nem release sem confirmação do PO) |
 | Ambiente | Liberado ligar o Docker (ZAP, SQL Server em container), instalar o Playwright, fazer push e abrir o PR |
 | Ritmo | **As 8 etapas em paralelo** |
+
+---
+
+## Situação depois da correção — versão 3.0.0 — Codd (29/11/2026)
+
+As 8 etapas foram executadas em paralelo e integradas na branch `aderencia-padrao` (um PR único, decisão do PO). As tabelas acima ficam como o retrato **antes** da correção; esta seção registra o **depois**.
+
+**Resultado:** dos 197 itens, todos os 10 críticos e os altos foram tratados. Restam os itens abaixo, todos registrados como risco residual no `SECURITY.md` ou dependentes de ação fora do código. Estimativa de conformidade: **cerca de 90%** (antes: 45%), contando como "Parcial" o que depende da homologação.
+
+### Verificado na integração
+
+- Tipos e lint sem erro; testes unitários: API 893, web 731, contracts-core 205, screens-core 86, workflow-core 456, database 4, ferramentas 71.
+- Banco novo: migrações aplicadas duas vezes, `migrate diff` sem diferença.
+- Sistema integrado no ar (API + web): `provar-seguranca` 42/42, `provar-integridade-dos-dados` 16/16, `smoke-import` 22/22, `smoke-rollback` 8/8, `smoke-reset-senha` 14/14, `smoke-alertas-contrato` 9/9; E2E no navegador 16/16.
+- Defeitos que só apareceram na integração e foram corrigidos: importação de parceiro impossível sem endereço (S-22 × planilha), seção "Importações feitas" cobrindo o botão Importar, retenção de LGPD sem achar parceiros arquivados, roteiros antigos incompatíveis com arquivamento e trilha imutável.
+
+### O que continua aberto
+
+| Item | Situação | Por quê / próximo passo |
+|---|---|---|
+| S-44, S-44b, S-44d | Pendente | ZAP autenticado interno e pentest de terceiro antes do GA (decisão do PO) |
+| B-15, D-02, D-10 | Parcial / Não verificado | Restauração, instalação do zero e atualização no Windows Server real: `deploy/ROTEIRO-DE-TESTE-NA-VM.md` |
+| P-02, P-07 | Parcial | Prazos de retenção e validação das decisões com o encarregado de dados (`docs/lgpd/decisoes.md`) |
+| P-03 (parte) | Parcial | CPF da parte dentro do contrato e campos personalizados das Telas não mascarados (risco 13) |
+| S-45 (parte) | Parcial | `nxt:fields:`/`nxt:sections:` graváveis por qualquer usuário (risco 12) |
+| S-08 | Aceito para depois | Segundo fator (risco residual) |
+| S-38 | Ausente | CSP de estilo ainda com `unsafe-inline` (Tailwind e `style=`); o de script foi resolvido |
+| S-36 (parte) | Parcial | Versão do sistema ainda no bundle do web (`NEXT_PUBLIC_NXT_VERSAO`) |
+| L-04 (parte) | Parcial | Trilha dos cadastros administrativos (estrutura, configurações) |
+| L-15, E-06, F-07, A-01 | Ausente | Médio/Baixo, fora do escopo desta rodada (riscos residuais) |
+| A-10, T-12, F-04 (parte), F-09 (parte) | Parcial | Arquivos grandes em quebra gradual; tipos de violação de acessibilidade conhecidos (risco 14); verde da marca é decisão de identidade visual |
+| F-05, T-09 | Não verificado | Uso só com teclado e revisão independente de mudanças de segurança |
