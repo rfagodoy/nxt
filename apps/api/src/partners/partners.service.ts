@@ -7,6 +7,7 @@ import { isDocumentoValido } from './doc-validation'
 import {
   type CustomFieldMeta, isNegateOp, customValueWhere, displayCustomValue, customSearchOr,
 } from './custom-field-query'
+import { mascararParceiro, consultaSemDadosPessoais, SOMENTE_PJ } from '../lgpd/dados-pessoais'
 
 /** SQL Server limita ~2100 parâmetros/consulta; fatiamos os `in` de ids em blocos. */
 const IN_CHUNK = 1000
@@ -261,25 +262,32 @@ function jsonLikeParam(op: string, val: string): { param: string; exact: boolean
   }
 }
 
-function translateFilter(f: FilterItem): object | null {
+/** Ramo de documento do `where`: para quem não pode ver dados pessoais, só casa CNPJ
+ *  (PJ). Senão um filtro "começa com 111" descobriria o CPF dígito a dígito (P-03). */
+function soPjSeOculto(cond: object, ocultar: boolean): object {
+  return ocultar ? { AND: [cond, SOMENTE_PJ] } : cond
+}
+
+function translateFilter(f: FilterItem, ocultar = false): object | null {
   const val = f.value.trim()
   if (!val) return null
   switch (f.col) {
     case 'nome':          return applyStringFilter('razaoSocial', f.op, val)
     case 'categoria':     return applyStringFilter('categoria',   f.op, val)
-    case 'identificador': return applyStringFilter('documento',   f.op, val)
+    case 'identificador': return soPjSeOculto(applyStringFilter('documento', f.op, val), ocultar)
     case 'status':        return applyStringFilter('status',      f.op, val)
     default:              return null // cidade/estado/contato → resolveJsonFilter
   }
 }
 
-function buildWhere(
+export function buildWhere(
   organizationId: string,
   search?: string,
   filters?: FilterItem[],
   logic?: 'AND' | 'OR',
   jsonConditions: object[] = [],
   searchCustomIds: string[] = [],
+  ocultarDadosPessoais = false,
 ) {
   const conditions: object[] = []
 
@@ -288,7 +296,7 @@ function buildWhere(
     const or: object[] = [
       { razaoSocial: { contains: q } },
       { nomeFantasia: { contains: q } },
-      { documento:    { contains: q } },
+      soPjSeOculto({ documento: { contains: q } }, ocultarDadosPessoais),
     ]
     /* busca "todas as colunas" também alcança os valores custom (por id resolvido) */
     if (searchCustomIds.length) or.push(idCondition(searchCustomIds, false))
@@ -296,7 +304,7 @@ function buildWhere(
   }
 
   const filterConditions = [
-    ...(filters ?? []).map(translateFilter).filter((c): c is object => c !== null),
+    ...(filters ?? []).map((f) => translateFilter(f, ocultarDadosPessoais)).filter((c): c is object => c !== null),
     ...jsonConditions,
   ]
 
@@ -507,7 +515,7 @@ export class PartnersService {
   }
 
   /** Resolve Natureza Jurídica/CNAE da página → descrição e mapeia para Row. */
-  private async hydrateRows(data: PartnerSelectRow[]) {
+  private async hydrateRows(data: PartnerSelectRow[], ocultarDadosPessoais = false) {
     const natCodes  = [...new Set(data.map((d) => d.naturezaJuridica).filter((c): c is string => !!c))]
     const cnaeCodes = [...new Set(data.map((d) => d.cnaePrincipal).filter((c): c is string => !!c))]
     const [nats, cnaes] = await Promise.all([
@@ -520,10 +528,15 @@ export class PartnersService {
       nat:  (c) => { const d = natMap.get(c);  return d ? `${c} — ${d}` : c },
       cnae: (c) => { const d = cnaeMap.get(c); return d ? `${c} — ${d}` : c },
     }
-    return data.map((p) => toRow(p, res))
+    /* máscara ANTES do toRow: as colunas derivadas (cidade, contato, e-mail…) já nascem ocultas */
+    return data.map((p) => toRow(ocultarDadosPessoais ? (mascararParceiro(p) as unknown as PartnerSelectRow) : p, res))
   }
 
-  async query(dto: QueryPartnersDto, organizationId: string) {
+  /** `ocultarDadosPessoais` (quem pede não tem a permissão, P-03): filtro/ordenação por
+   *  dado pessoal são ignorados, o documento só casa CNPJ e as linhas vêm mascaradas. */
+  async query(dtoPedido: QueryPartnersDto, organizationId: string, opcoes: { ocultarDadosPessoais?: boolean } = {}) {
+    const ocultar = !!opcoes.ocultarDadosPessoais
+    const dto = ocultar ? consultaSemDadosPessoais(dtoPedido) : dtoPedido
     const page     = Math.max(1, dto.page ?? 1)
     const pageSize = Math.min(Math.max(1, dto.pageSize ?? 50), 10000)
 
@@ -556,7 +569,7 @@ export class PartnersService {
 
     const base = buildWhere(
       organizationId, dto.search, dto.filters, dto.logic,
-      [...jsonConditions, ...customFilterConds], searchCustomIds,
+      [...jsonConditions, ...customFilterConds], searchCustomIds, ocultar,
     )
     const extras: object[] = []
     if (colFilters.length) {
@@ -567,7 +580,7 @@ export class PartnersService {
           .map((f) => this.resolveCustomFilter(organizationId, f, customFields.get(f.col)!)))
           .then((cs) => cs.filter((c): c is object => c !== null)),
       ])
-      extras.push(buildWhere(organizationId, undefined, colFilters, 'AND', [...colJson, ...colCustom]))
+      extras.push(buildWhere(organizationId, undefined, colFilters, 'AND', [...colJson, ...colCustom], [], ocultar))
     }
     if (dto.status) extras.push({ status: dto.status })
     const where = extras.length ? { AND: [base, ...extras] } : base
@@ -577,7 +590,7 @@ export class PartnersService {
        ordena pelos valores (rótulo resolvido) e pagina em memória */
     const sortCol = dto.sort?.col
     if (dto.sort && sortCol && !SORT_FIELD[sortCol] && customFields.has(sortCol)) {
-      return this.queryByCustomSort(organizationId, where, page, pageSize, dto.sort.dir, sortCol, customFields.get(sortCol)!, stats)
+      return this.queryByCustomSort(organizationId, where, page, pageSize, dto.sort.dir, sortCol, customFields.get(sortCol)!, stats, ocultar)
     }
 
     const [data, total] = await this.prisma.$transaction([
@@ -587,13 +600,14 @@ export class PartnersService {
       }),
       this.prisma.partner.count({ where }),
     ])
-    return { rows: await this.hydrateRows(data as PartnerSelectRow[]), total, stats }
+    return { rows: await this.hydrateRows(data as PartnerSelectRow[], ocultar), total, stats }
   }
 
   private async queryByCustomSort(
     organizationId: string, where: object, page: number, pageSize: number,
     dir: 'asc' | 'desc', fieldId: string, meta: CustomFieldMeta,
     stats: { total: number; ativo: number; inativo: number; emCadastramento: number },
+    ocultarDadosPessoais = false,
   ) {
     const idRows = await this.prisma.partner.findMany({ where, select: { id: true } })
     const allIds = idRows.map((r) => r.id)
@@ -624,6 +638,6 @@ export class PartnersService {
       : []
     const byId = new Map((rows as PartnerSelectRow[]).map((r) => [r.id, r]))
     const ordered = pageIds.map((id) => byId.get(id)).filter((r): r is PartnerSelectRow => !!r)
-    return { rows: await this.hydrateRows(ordered), total: allIds.length, stats }
+    return { rows: await this.hydrateRows(ordered, ocultarDadosPessoais), total: allIds.length, stats }
   }
 }

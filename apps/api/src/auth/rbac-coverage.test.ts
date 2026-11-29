@@ -22,6 +22,7 @@ import { ScreensController } from '../screens/screens.controller'
 import { OrgUnitsController } from '../organization/org-units.controller'
 import { GroupCompaniesController } from '../organization/group-companies.controller'
 import { WorkflowRolesController } from '../workflow-roles/workflow-roles.controller'
+import { LgpdController } from '../lgpd/lgpd.controller'
 
 const GUARDS_KEY = '__guards__' // GUARDS_METADATA do Nest — onde @UseGuards grava
 
@@ -53,6 +54,15 @@ describe('RBAC das superfícies de configuração', () => {
       })
     }
   }
+
+  /* LGPD (Etapa 6): conceder a permissão de dados pessoais, ver o registro, mexer na
+     retenção e atender o titular são só do admin — na CLASSE inteira, sem exceção. */
+  it('LgpdController inteiro exige admin (Roles + RolesGuard na classe)', () => {
+    expect(Reflect.getMetadata(ROLES_KEY, LgpdController)).toEqual(['admin'])
+    expect((Reflect.getMetadata(GUARDS_KEY, LgpdController) as unknown[] | undefined) ?? []).toContain(RolesGuard)
+    for (const m of Object.getOwnPropertyNames(LgpdController.prototype).filter((n) => n !== 'constructor'))
+      expect(Reflect.getMetadata(ROLES_KEY, LgpdController.prototype[m as keyof LgpdController]), `${m} não pode abrir para user`).toBeUndefined()
+  })
 
   it('as leituras continuam abertas (selects do app usam)', () => {
     for (const [ctrl, metodo] of [

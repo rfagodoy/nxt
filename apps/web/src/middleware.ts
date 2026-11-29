@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { SESSION_COOKIE, REFRESH_COOKIE, decodeToken, isExpired } from '@/lib/session'
 import { cspComNonce, novoNonce } from '@/lib/csp'
+import { ehAvisoDePrivacidade } from '@/lib/rotas-publicas'
 
 /**
  * Protege o app. Considera autenticado se o access token está válido OU se há um
@@ -30,8 +31,11 @@ export function middleware(req: NextRequest) {
      e no da RESPOSTA, que é o que o navegador obedece. Ver lib/csp.ts. */
   const nonce = novoNonce()
   const csp = cspComNonce(nonce, process.env.NODE_ENV !== 'production')
+  /* Aviso de privacidade (LGPD, P-11): lido antes de entrar, por quem está ou não logado.
+     Segue o caminho normal (com a CSP), só sem exigir sessão. */
+  const isAvisoDePrivacidade = ehAvisoDePrivacidade(pathname)
 
-  if (!isAuthed && !isEntrada && !isRecuperacao) {
+  if (!isAuthed && !isEntrada && !isRecuperacao && !isAvisoDePrivacidade) {
     const url = new URL('/sign-in', origin)
     url.searchParams.set('callbackUrl', pathname)
     return comCsp(NextResponse.redirect(url), csp)

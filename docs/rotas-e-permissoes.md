@@ -11,7 +11,7 @@ Regras gerais:
 - Com senha provisória, só as rotas marcadas com "sim" na última coluna funcionam; as demais respondem 403 com `codigo: TROCA_DE_SENHA_OBRIGATORIA`.
 - A organização sai sempre da sessão, nunca do pedido.
 
-Total: 130 rotas.
+Total: 138 rotas.
 
 ## AuthController
 
@@ -131,6 +131,19 @@ Total: 130 rotas.
 | GET | `/api/instances/tasks/:taskId/return-targets` | Qualquer usuário autenticado | não |
 | POST | `/api/instances/transfer` | Só administrador | não |
 | GET | `/api/instances/transfer-preview` | Só administrador | não |
+
+## LgpdController
+
+| Verbo | Caminho | Acesso | Com senha provisória |
+|---|---|---|---|
+| GET | `/api/lgpd/registros` | Só administrador | não |
+| GET | `/api/lgpd/retencao` | Só administrador | não |
+| PUT | `/api/lgpd/retencao` | Só administrador | não |
+| POST | `/api/lgpd/retencao/executar` | Só administrador | não |
+| POST | `/api/lgpd/titular/parceiros/:id/anonimizacao` | Só administrador | não |
+| POST | `/api/lgpd/titular/parceiros/:id/correcao` | Só administrador | não |
+| POST | `/api/lgpd/titular/parceiros/:id/exportacao` | Só administrador | não |
+| PATCH | `/api/lgpd/usuarios/:id/dados-pessoais` | Só administrador | não |
 
 ## NotificationsController
 
