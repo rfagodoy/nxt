@@ -32,6 +32,7 @@ const LISTAS: Record<string, string[]> = {
   STORAGE_DRIVER: ['local', 'r2', 's3'],
   LOG_FORMAT: ['json', 'text'],
   MAIL_SECURE: ['true', 'false'],
+  AUTH_MFA_ADMIN_OBRIGATORIO: ['true', 'false'],
 }
 
 const definida = (v: string | undefined): v is string => v !== undefined && v.trim() !== ''
@@ -91,6 +92,15 @@ export function validarAmbiente(env: Ambiente): string[] {
       if (k === 'R2_ACCOUNT_ID' && definida(env.R2_ENDPOINT)) continue
       if (!definida(env[k])) problemas.push(`${k}: obrigatória quando STORAGE_DRIVER=${driver}.`)
     }
+  }
+
+  /* S-08: o segundo fator do administrador só pode ser desligado fora de produção — é o
+     que deixa os roteiros de teste e o E2E entrarem com o admin sem o aplicativo. Em
+     produção, desligá-lo por engano abriria a conta mais poderosa só com a senha. */
+  if (producao && env.AUTH_MFA_ADMIN_OBRIGATORIO?.trim().toLowerCase() === 'false') {
+    problemas.push(
+      'AUTH_MFA_ADMIN_OBRIGATORIO: false não é aceito em produção. Remova a variável (o padrão é true); ela existe só para ambientes de teste.',
+    )
   }
 
   /* S-40c: a senha do SMTP é cifrada com MAIL_ENCRYPTION_KEY. Cair no segredo do JWT
