@@ -10,7 +10,7 @@
 #   sudo systemctl daemon-reload
 #   sudo systemctl enable --now nxt-api
 #   systemctl status nxt-api        # estado
-#   journalctl -u nxt-api -f        # logs ao vivo
+#   journalctl --namespace=nxt -u nxt-api -f   # logs ao vivo
 
 [Unit]
 Description=Nxt — API
@@ -40,6 +40,9 @@ StartLimitIntervalSec=60
 StandardOutput=journal
 StandardError=journal
 SyslogIdentifier=nxt-api
+# Namespace próprio do journald, com retenção de 90 dias (journald-nxt.conf; L-02).
+# Ler com: journalctl --namespace=nxt -u nxt-api
+LogNamespace=nxt
 
 # Endurecimento básico: o serviço não precisa de mais nada além do que usa.
 NoNewPrivileges=true

@@ -1,53 +1,84 @@
 #!/usr/bin/env bash
-# Backup do Nxt: banco + anexos, com retenção e verificação.
+# Backup do Nxt: banco + anexos, com verificação, cifra, cópia externa, retenção e
+# aviso de falha. Equivalente ao backup-nxt.ps1; a lógica do backup mora no .sql.
 #
-# Agendar (todo dia às 2h, como root):
-#   0 2 * * * /opt/nxt/deploy/backup/backup-nxt.sh >> /opt/nxt/logs/backup.log 2>&1
+# Lê tudo do backup.env (600 root):
+#   DATABASE_URL_MIGRACAO     conexão do login de MANUTENÇÃO (nxt_migrate). O login da
+#                             aplicação não tem permissão de backup, de propósito.
+#   BACKUP_COPIA_PARA         cópia FORA da máquina (NAS montado, disco removível)
+#   BACKUP_SEM_COPIA_EXTERNA  "sim" = dispensa explícita (homologação/teste)
+#   BACKUP_CERTIFICADO        certificado que cifra o .bak (criar-certificado-backup.sql)
+#   BACKUP_DIAS               retenção, em dias (padrão 14)
+# As variáveis de ambiente COPIA_PARA, CERTIFICADO, DIAS e MOTIVO valem mais que o arquivo.
 #
-# O destino primário fica na máquina — e backup que não sai da máquina não protege
-# contra a perda dela. COPIA_PARA manda a cópia para fora (NAS montado, ponto de
-# montagem de rede, disco removível). Se a cópia externa falhar, o script termina com
-# erro mesmo com o backup local íntegro: é justamente dela que se depende.
+# Aviso (B-14): sucesso e falha vão para o journal/syslog (`logger -t nxt-backup`;
+# ver com journalctl -t nxt-backup) e para $LOGS/backup-estado.json, que o
+# verificar-instalacao lê. Falha que só aparece num .log não é aviso.
 #
-#   COPIA_PARA=/mnt/nas/nxt /opt/nxt/deploy/backup/backup-nxt.sh
+# O agendamento é feito por agendar-backup.sh. Rodar agora:
+#   sudo /opt/nxt/deploy/backup/backup-nxt.sh
 
 set -euo pipefail
 
-CONFIG=${CONFIG:-/etc/nxt/api.env}
+CONFIG=${CONFIG:-/etc/nxt/backup.env}
 DESTINO=${DESTINO:-/opt/nxt/backup}
 STORAGE=${STORAGE:-/opt/nxt/storage}
-COPIA_PARA=${COPIA_PARA:-}          # cópia FORA da máquina; vazio = não copia
-DIAS=${DIAS:-14}                    # retenção (vale para as duas cópias)
+LOGS=${LOGS:-/opt/nxt/logs}
 SQLCMD=${SQLCMD:-sqlcmd}
+MOTIVO=${MOTIVO:-}
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ROTULO=$(date +%Y%m%d-%H%M)
+# shellcheck source=../linux/nxt-comum.sh
+. "$AQUI/../linux/nxt-comum.sh"
 
-erro() { printf '\n[%s] FALHOU: %s\n' "$(date '+%F %T')" "$1" >&2; exit 1; }
-log()  { printf '[%s] %s\n' "$(date '+%F %T')" "$1"; }
+ESTADO="$LOGS/backup-estado.json"
+EXTRA=()
+
+log() { printf '[%s] %s\n' "$(date '+%F %T')" "$1"; }
+avisar() { command -v logger >/dev/null && logger -t nxt-backup -p "user.$1" "$2" || true; }
+erro() {
+  printf '\n[%s] FALHOU: %s\n' "$(date '+%F %T')" "$1" >&2
+  gravar_estado "$ESTADO" falha "$1" ${EXTRA[@]+"${EXTRA[@]}"} || true
+  avisar err "Backup do Nxt FALHOU: $1"
+  exit 1
+}
+# Qualquer comando que falhe sem passar por erro() (set -e) também vira aviso.
+trap 'erro "comando inesperado falhou na linha $LINENO"' ERR
 
 [[ -f "$CONFIG" ]] || erro "Configuração não encontrada: $CONFIG"
 
-# Lê a conexão do mesmo .env que a aplicação usa — duas fontes de verdade para a
-# senha do banco garantem que uma delas fique desatualizada.
-URL=$(grep -E '^DATABASE_URL=' "$CONFIG" | tail -1 | cut -d= -f2-)
-[[ -n "$URL" ]] || erro "DATABASE_URL ausente em $CONFIG"
+URL="$(ler_env "$CONFIG" DATABASE_URL_MIGRACAO)"
+if [[ -z "$URL" ]]; then
+  URL="$(ler_env "$CONFIG" DATABASE_URL)"
+  [[ -n "$URL" ]] && log "AVISO: $CONFIG não tem DATABASE_URL_MIGRACAO; usando DATABASE_URL (credencial da aplicação). Rode o instalador com --database-url-migracao."
+fi
+[[ -n "$URL" ]] || erro "Nem DATABASE_URL_MIGRACAO nem DATABASE_URL em $CONFIG"
+ler_conexao_sql "$URL" || erro 'Não consegui ler a conexão do banco.'
 
-campo() { echo "$URL" | tr ';' '\n' | grep -E "^$1=" | head -1 | cut -d= -f2-; }
-SERVIDOR=$(echo "$URL" | cut -d';' -f1 | sed 's|sqlserver://||')
-BANCO=$(campo database); USUARIO=$(campo user); SENHA=$(campo password)
-[[ -n "$BANCO" ]] || erro 'Não consegui extrair o nome do banco da DATABASE_URL.'
+COPIA_PARA=${COPIA_PARA:-$(ler_env "$CONFIG" BACKUP_COPIA_PARA)}
+SEM_COPIA="$(ler_env "$CONFIG" BACKUP_SEM_COPIA_EXTERNA)"
+CERTIFICADO=${CERTIFICADO:-$(ler_env "$CONFIG" BACKUP_CERTIFICADO)}
+CERTIFICADO=${CERTIFICADO:--}
+DIAS=${DIAS:-$(ler_env "$CONFIG" BACKUP_DIAS)}
+DIAS=${DIAS:-14}
+
+ROTULO=$(date +%Y%m%d-%H%M)
+MOTIVO_LIMPO="$(printf '%s' "$MOTIVO" | tr -cd 'A-Za-z0-9._-')"
+[[ -n "$MOTIVO_LIMPO" ]] && ROTULO="$ROTULO-$MOTIVO_LIMPO"
+ARQUIVO="$DESTINO/$SQL_BANCO-$ROTULO.bak"
+CIFRADO=sim; [[ "$CERTIFICADO" == "-" ]] && CIFRADO=nao
+EXTRA=("arquivo=$ARQUIVO" "cifrado=$CIFRADO" "copiaExterna=$COPIA_PARA" "motivo=$MOTIVO_LIMPO")
 
 mkdir -p "$DESTINO"
 
-log "Backup do banco $BANCO em $SERVIDOR"
-# -C aceita o certificado do servidor (SQL Server em container/rede interna costuma
-# ter certificado autoassinado); em servidor com certificado válido, pode sair.
-"$SQLCMD" -S "$SERVIDOR" -U "$USUARIO" -P "$SENHA" -C -b \
+log "Backup do banco $SQL_BANCO em $SQL_SERVIDOR"
+# Senha pelo ambiente: com -P ela aparece na lista de processos para qualquer usuário.
+# -C aceita o certificado do servidor (SQL Server em rede interna costuma ter
+# certificado autoassinado); com certificado válido, pode sair.
+SQLCMDPASSWORD="$SQL_SENHA" "$SQLCMD" -S "$SQL_SERVIDOR" -U "$SQL_USUARIO" -C -b -f i:65001 \
   -i "$AQUI/backup-sqlserver.sql" \
-  -v BANCO="$BANCO" DESTINO="$DESTINO/" ROTULO="$ROTULO" \
+  -v BANCO="$SQL_BANCO" DESTINO="$DESTINO/" ROTULO="$ROTULO" CERTIFICADO="$CERTIFICADO" \
   || erro 'BACKUP DATABASE falhou (veja a mensagem do SQL Server acima).'
 
-ARQUIVO="$DESTINO/$BANCO-$ROTULO.bak"
 [[ -s "$ARQUIVO" ]] || erro "O SQL Server disse que gravou, mas $ARQUIVO não existe ou está vazio. Se o SQL Server for remoto ou estiver em container, DESTINO precisa ser um caminho que ELE enxergue."
 log "Banco: $(du -h "$ARQUIVO" | cut -f1) em $ARQUIVO"
 
@@ -65,7 +96,7 @@ fi
 # Só o que ESTE backup gera: apagar por extensão levaria junto qualquer .bak alheio
 # largado na pasta — risco real quando o destino é um compartilhamento de rede.
 expurgar() {
-  find "$1" -maxdepth 1 -type f \( -name "$BANCO-*.bak" -o -name 'storage-*.tar.gz' \) -mtime "+$DIAS" -print -delete | wc -l
+  find "$1" -maxdepth 1 -type f \( -name "$SQL_BANCO-*.bak" -o -name 'storage-*.tar.gz' \) -mtime "+$DIAS" -print -delete | wc -l
 }
 
 # Cópia FORA da máquina: é o que separa "tenho backup" de "sobrevivo a perder o
@@ -77,18 +108,32 @@ if [[ -n "$COPIA_PARA" ]]; then
     [[ -n "$ORIGEM" && -f "$ORIGEM" ]] || continue
     ALVO="$COPIA_PARA/$(basename "$ORIGEM")"
     cp -f "$ORIGEM" "$ALVO" || erro "Falha ao copiar para $COPIA_PARA. O backup LOCAL está íntegro em $DESTINO."
-    # Tamanho conferido: cópia truncada por queda de rede é falha SILENCIOSA — o
-    # arquivo existe, tem o nome certo, e só se descobre que não presta na restauração.
+    # Tamanho conferido: cópia truncada por queda de rede é falha SILENCIOSA.
     [[ "$(stat -c%s "$ALVO")" == "$(stat -c%s "$ORIGEM")" ]] || erro "Cópia externa incompleta: $ALVO. Não confie nela."
     COPIADOS=$((COPIADOS + 1))
   done
   log "Cópia externa: $COPIADOS arquivo(s) em $COPIA_PARA"
   log "Retenção externa: $(expurgar "$COPIA_PARA") arquivo(s) com mais de $DIAS dias removido(s)"
-else
-  log 'AVISO: sem cópia externa (COPIA_PARA). O backup está na mesma máquina que ele protege.'
 fi
 
 # Retenção: só apaga DEPOIS de o backup novo estar no disco, verificado e copiado para
 # fora. Apagar antes deixaria uma janela sem nenhum backup válido.
 log "Retenção: $(expurgar "$DESTINO") arquivo(s) com mais de $DIAS dias removido(s)"
+
+AVISOS=""
+[[ "$CERTIFICADO" == "-" ]] && AVISOS="backup NÃO cifrado (sem BACKUP_CERTIFICADO)"
+if [[ -z "$COPIA_PARA" ]]; then
+  if [[ "$SEM_COPIA" == "sim" ]]; then M='sem cópia externa (dispensada no backup.env)'
+  else M='sem cópia externa: o backup está na mesma máquina que ele protege'; fi
+  AVISOS="${AVISOS:+$AVISOS; }$M"
+fi
+trap - ERR
+if [[ -n "$AVISOS" ]]; then
+  log "AVISO: Backup concluído com aviso: $AVISOS."
+  gravar_estado "$ESTADO" aviso "Backup concluído com aviso: $AVISOS." "${EXTRA[@]}"
+  avisar warning "Backup do Nxt concluído com aviso: $AVISOS. Arquivo: $ARQUIVO"
+else
+  gravar_estado "$ESTADO" ok 'Backup concluído.' "${EXTRA[@]}"
+  avisar info "Backup do Nxt concluído: $ARQUIVO"
+fi
 log 'Backup concluído.'

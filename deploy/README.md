@@ -4,78 +4,107 @@ Como o Nxt chega numa máquina que não é a de quem o escreveu — e sobrevive 
 
 | Pasta | O que é |
 |---|---|
-| `windows/` | Instalador PowerShell + serviços via WinSW |
-| `linux/` | Instalador shell + units do systemd |
+| `windows/` | Instalador PowerShell, serviços via WinSW, volta de versão |
+| `linux/` | Instalador shell, units do systemd, retenção do log, volta de versão |
 | `nginx/` | Proxy reverso com TLS (serve aos dois sistemas) |
 | `backup/` | Backup do banco e dos anexos + **teste de restore** |
+| `sql/` | Logins do banco e certificado que cifra o backup |
+| `verificar-instalacao.{ps1,sh}` | Confere a instalação e diz **TUDO CERTO** ou o que falhou |
+| `ROTEIRO-DE-TESTE-NA-VM.md` | Instalação do zero e atualização, passo a passo, numa VM |
 
 ## Instalação em um comando
 
 Os instaladores são **idempotentes**: rodar de novo **atualiza** a aplicação sem
-recriar segredo, sem reprovisionar o administrador e sem tocar no banco além das
-migrações pendentes. É o mesmo comando para instalar e para atualizar.
+recriar segredo, sem reprovisionar o administrador e sem perder a configuração de
+backup. É o mesmo comando para instalar e para atualizar.
 
 **Windows** (como Administrador):
 
 ```powershell
-.\deploy\windows\install-nxt.ps1 `
+.\deploy\windows\install-nxt.ps1 -Origem C:\entrega\nxt-3.0.0 `
    -DatabaseUrl "sqlserver://SRVSQL:1433;database=nxt;user=nxt_app;password=***;encrypt=true" `
-   -AdminEmail "ti@empresa.com.br" -AdminPassword "<senha forte>" -OrgName "Empresa LTDA" `
+   -DatabaseUrlMigracao "sqlserver://SRVSQL:1433;database=nxt;user=nxt_migrate;password=***;encrypt=true" `
+   -AdminEmail "ti@empresa.com.br" -OrgName "Empresa LTDA" `
+   -BackupCopiaPara \\nas01\backups\nxt -CertificadoBackup NxtBackup `
    -WinSwPath C:\nxt\tools\WinSW.exe
 ```
 
 **Linux** (como root):
 
 ```bash
-sudo ./deploy/linux/install-nxt.sh \
+sudo bash ./deploy/linux/install-nxt.sh --origem /entrega/nxt-3.0.0 \
    --database-url 'sqlserver://SRVSQL:1433;database=nxt;user=nxt_app;password=***;encrypt=true' \
-   --admin-email ti@empresa.com.br --admin-password '<senha forte>' --org-name 'Empresa LTDA'
+   --database-url-migracao 'sqlserver://SRVSQL:1433;database=nxt;user=nxt_migrate;password=***;encrypt=true' \
+   --admin-email ti@empresa.com.br --org-name 'Empresa LTDA' \
+   --backup-copia-para /mnt/nas/nxt --certificado-backup NxtBackup
 ```
 
-O que o instalador faz: confere pré-requisitos → cria a estrutura → copia a aplicação
-(espelhando, para não deixar restos da versão anterior) → **gera os segredos e os
-preserva** → aplica as migrações → provisiona o administrador → registra os serviços.
+O que o instalador faz: confere a origem e os pré-requisitos → recusa versão menor que
+a instalada → grava a configuração (**gera os segredos uma vez e os preserva**) → numa
+atualização, para os serviços, **faz o backup** e **guarda a versão anterior** → copia a
+aplicação → registra os serviços e aplica as **permissões** → migra o banco → agenda o
+backup (e, na 1ª instalação, faz o primeiro backup e o **teste de restauração**) → sobe os
+serviços e **espera o `/api/health` e o web**.
 
 O que ele **não** faz, de propósito: instalar Node, SQL Server ou Nginx; emitir
 certificado; mexer em firewall. Política de infraestrutura é do cliente.
 
 ### Antes de rodar
 
-1. `npm run build` na origem — o instalador recusa origem sem build.
-2. Node 20+ instalado na máquina de destino.
-3. Banco criado e alcançável, com **usuário de aplicação** — ver abaixo.
+1. **A origem**: o pacote de produção extraído (confira o SHA-256 do `.zip` com o
+   publicado antes de extrair) ou uma pasta onde rodou `npm run build`. O instalador
+   recusa origem sem o build da API e do web, sem versão no `package.json` ou sem o
+   Prisma CLI em `node_modules` (as migrações rodam com ele, local, sem internet).
+2. **Node 20.6+** na máquina de destino (no Windows o serviço da API lê o `api.env` com
+   `node --env-file`) e as ferramentas de linha de comando do SQL Server (`sqlcmd`).
+3. **Banco criado** e os **dois logins** — ver abaixo.
+4. **Windows**: o `WinSW-x64.exe` (ou `WinSW.NET461.exe`) da **v2.12.0**, baixado da
+   página oficial (github.com/winsw/winsw/releases/tag/v2.12.0). O instalador confere o
+   SHA-256 e **recusa** qualquer outro arquivo: o WinSW roda como serviço a cada boot.
 
-### Usuário de banco (não use `sa`)
+### Os dois logins do banco (não use `sa`)
 
 ```bash
-sqlcmd -S SERVIDOR -U sa -P *** -C -i deploy/sql/criar-usuario-aplicacao.sql \
-       -v BANCO="nxt" LOGIN="nxt_app" SENHA="<senha forte e única>"
+SQLCMDPASSWORD='<senha do sa>' sqlcmd -S SERVIDOR -U sa -C -f i:65001 -i deploy/sql/criar-usuarios-do-banco.sql \
+   -v BANCO="nxt" LOGIN_APP="nxt_app" SENHA_APP="<senha forte>" \
+      LOGIN_MIGRACAO="nxt_migrate" SENHA_MIGRACAO="<outra senha forte>"
 ```
 
-Cria um login sem nenhum papel de servidor e um usuário com o mínimo que o Nxt precisa:
-`db_datareader`, `db_datawriter` e `db_ddladmin` (este último porque as migrações rodam
-na implantação). **Não** entra em `db_owner`.
+| Login | Para quê | Permissões | Onde fica |
+|---|---|---|---|
+| `nxt_app` | a aplicação | `db_datareader` + `db_datawriter` — sem DDL, sem backup | `api.env` (o serviço lê) |
+| `nxt_migrate` | migrações, seed, backup, teste de restauração, volta | dono do banco do Nxt; na instância, só `CREATE ANY DATABASE` | `backup.env` (só Administradores/root) |
 
-Com `sa`, uma falha de injeção ou o vazamento de um único `.env` entrega a **instância
-inteira** do SQL Server — outros bancos, logins, jobs —, não só o banco do Nxt.
+Por que dois: com DDL na credencial da aplicação, uma injeção de SQL ou o vazamento do
+`api.env` permite apagar tabelas. E o backup rodava com a credencial da aplicação, que
+não tem permissão de backup. O `nxt_migrate` é dono do banco porque a volta de versão
+restaura o backup **por cima** da produção, e o SQL Server só deixa o dono fazer isso;
+ser dono vale só dentro do banco do Nxt (`dbcreator`, que alcançaria a instância
+inteira, não é concedido). A aplicação não faz DDL em execução.
 
-Verificado em SQL Server 2022: com esse usuário, `CREATE LOGIN`, `CREATE DATABASE` e
-`DROP DATABASE` são negados; leitura, gravação e migrações funcionam. Ele ainda enxerga
-o **nome** de alguns logins da instância — metadados que o SQL Server expõe por padrão;
-nome, nunca senha.
+**Instalação anterior à 3.0** (só com `nxt_app`, que tinha `db_ddladmin`): rode o script
+acima — ele **tira** o `db_ddladmin` do `nxt_app` e cria o `nxt_migrate` — e passe
+`-DatabaseUrlMigracao` / `--database-url-migracao` na primeira atualização. Sem ela, o
+instalador para e diz o que fazer.
 
-Se a política do cliente exigir separar quem migra de quem opera, o próprio arquivo traz
-o bloco pronto no fim, com o custo da escolha.
+Senhas por `SQLCMDPASSWORD`, nunca por `-P`: na linha de comando a senha aparece para
+qualquer usuário na lista de processos. Os scripts de backup e volta fazem o mesmo.
 
-### Sobre os segredos
+### Sobre os segredos e os arquivos de configuração
 
 `AUTH_JWT_SECRET` e `MAIL_ENCRYPTION_KEY` são gerados na primeira instalação e
-**preservados** nas seguintes. Não é detalhe: regerar o primeiro desloga todos os
-usuários; regerar o segundo torna a senha de e-mail guardada impossível de decifrar.
+**preservados** nas seguintes. Regerar o primeiro desloga todos os usuários; regerar o
+segundo torna a senha de e-mail guardada impossível de decifrar.
 
-Os arquivos de configuração ficam fora da pasta da aplicação, com permissão restrita
-(Windows: só SYSTEM e Administradores; Linux: `640 root:nxt`). **Não anexe `api.env` em
-chamado de suporte** — ele tem a senha do banco e o segredo de assinatura dos tokens.
+| Arquivo | Conteúdo | Quem lê (Windows) | Quem lê (Linux) |
+|---|---|---|---|
+| `api.env` | conexão `nxt_app`, segredos, porta | Administradores, SYSTEM, `NT SERVICE\nxt-api` | `640 root:nxt` |
+| `web.env` | `NXT_API_URL=http://127.0.0.1:3001`, porta | Administradores, SYSTEM, `NT SERVICE\nxt-web` | `640 root:nxt` |
+| `backup.env` | conexão `nxt_migrate`, cópia externa, certificado, retenção | Administradores, SYSTEM | `600 root` |
+
+O web fala com a API pelo endereço interno `NXT_API_URL`, lido em tempo de execução. O
+instalador remove do `web.env` antigo as chaves `NEXT_PUBLIC_*` (só valem no build).
+**Não anexe nenhum desses arquivos em chamado de suporte.**
 
 ### Rotacionar a chave de criptografia do e-mail
 
@@ -92,22 +121,73 @@ node tools/rotate-mail-key.mjs --nova "<chave nova>"   # recifra a senha guardad
 Com a API **parada**, para ninguém gravar no meio. O script decifra com a chave atual,
 recifra com a nova e **confere antes de gravar**; se a conferência falhar, não grava.
 
-Sem ele, "reconfigure o e-mail" pode custar caro: provedor com senha de aplicativo
-(Gmail, por exemplo) mostra a senha **uma única vez**, então quem não guardou precisa
-gerar outra credencial.
-
 ### Administrador inicial
 
-O seed **recusa** subir em produção com os valores de exemplo (`admin@nxt.local` /
-senha publicada neste repositório), e também recusa e-mail de domínio que não existe
-fora da máquina. Falhar na instalação custa um minuto; descobrir depois custa um
-incidente — foi o que aconteceu aqui, com aviso do sistema quicando de volta.
+Sem `-AdminPassword` / `--admin-password`, o sistema **gera** a senha inicial e o
+instalador a mostra **uma única vez, no fim da instalação** — ela não vai para log nem
+para arquivo. Com ou sem a senha passada, o administrador **troca a senha no primeiro
+acesso**. O seed recusa e-mail de domínio que não existe fora da máquina: aviso para um
+endereço que não recebe nada volta e queima a reputação do remetente.
+
+## Contas dos serviços e permissões
+
+| | Windows | Linux |
+|---|---|---|
+| Conta | `NT SERVICE\nxt-api` e `NT SERVICE\nxt-web` (contas virtuais: sem senha, sem logon interativo) | usuário `nxt`, sem shell |
+| Aplicação (`C:\nxt`, `/opt/nxt`) | herança de `C:\` **cortada**; Administradores e SYSTEM controle total; serviços **leitura e execução** | de root, ninguém mais grava |
+| `logs` | os dois serviços gravam | root (o log dos serviços vai para o journald) |
+| `storage` (anexos) | só a API grava | `nxt` |
+| `apps\web\.next\cache` | só o web grava | `nxt` (`ReadWritePaths` na unit) |
+| `backup` | Administradores, SYSTEM e a conta do SQL Server local; **nenhuma** conta do Nxt | `root 700` (ou `root:mssql 770` com SQL Server local) |
+| `config` | só Administradores e SYSTEM; cada serviço lê o seu `.env` | `/etc/nxt` `750 root:nxt` |
+
+Por que: a pasta herdada de `C:\` deixa qualquer usuário autenticado criar e alterar
+arquivos — inclusive o JavaScript da API, que o serviço executaria. E com o serviço como
+LocalSystem, quem comprometesse a API ganhava a máquina inteira.
+
+Os serviços do web ouvem só em `127.0.0.1` (`-H 127.0.0.1`), e a API também: quem fala
+com o mundo é o nginx. Sem isso, quem chegasse direto na porta 3000 poderia forjar o IP
+de origem que o nginx informa.
+
+## Atualizar e voltar
+
+```powershell
+.\deploy\windows\install-nxt.ps1 -Origem C:\entrega\nxt-3.0.1      # Windows
+```
+```bash
+sudo bash ./deploy/linux/install-nxt.sh --origem /entrega/nxt-3.0.1   # Linux
+```
+
+1. **Versão menor que a instalada é recusada** antes de qualquer mudança.
+2. Os serviços param e o **backup do banco é obrigatório** (`<banco>-<data>-antes-de-<versão>.bak`).
+   Se ele falhar, a atualização é cancelada, a versão instalada volta a subir e nada
+   muda.
+3. A aplicação instalada é guardada em `anterior\` com `volta.json` (versão e backup).
+4. A nova é copiada, migrada, sobe — e o instalador **espera** o `/api/health` e a página
+   do web responderem (padrão 180 s; `-EsperaSegundos` / `--espera`).
+5. Se a cópia, a migração ou a subida falharem, o instalador **pergunta se quer voltar**.
+   `-VoltarAutomaticamente` / `--voltar-automaticamente` volta sem perguntar; sem
+   console, ele imprime o comando.
+
+A volta, também à mão:
+
+```powershell
+.\deploy\windows\voltar-versao.ps1 -Root C:\nxt          # pede para digitar VOLTAR
+```
+```bash
+sudo bash ./deploy/linux/voltar-versao.sh --root /opt/nxt
+```
+
+Ela devolve a aplicação de `anterior\`, **restaura o backup por cima da produção** (o
+que foi gravado depois do backup se perde; anexos ficam) e espera o sistema subir.
+`-SemBanco` / `--sem-banco` devolve só a aplicação. Registre o incidente: versão que
+falhou, motivo e backup usado.
 
 ## Banco de dados
 
 | Comando | Quando usar |
 |---|---|
-| `npm run db:deploy` | **No servidor**, a cada atualização. Aplica migrações pendentes. |
+| `npm run db:deploy` | No servidor, se precisar aplicar migrações à mão (o instalador já aplica). Use a conexão do `nxt_migrate`. |
 | `npm run db:status` | Conferir se o banco está na versão do código. |
 | `npm run db:migrate` | **Só em desenvolvimento**: cria migração nova a partir do schema. |
 
@@ -161,73 +241,130 @@ fora do sistema e não há como desfazer do servidor); e os cabeçalhos de segur
 ## Backup — e a prova de que ele presta
 
 ```
-backup/backup-sqlserver.sql    BACKUP DATABASE + RESTORE VERIFYONLY (a lógica mora aqui)
-backup/restore-sqlserver.sql   restore com MOVE lido do próprio backup
-backup/backup-nxt.{sh,ps1}     banco + anexos + cópia externa + retenção
-backup/test-restore.{sh,ps1}   restaura num banco paralelo e CONFERE
+backup/backup-sqlserver.sql    BACKUP DATABASE (cifrado) + RESTORE VERIFYONLY (a lógica mora aqui)
+backup/restore-sqlserver.sql   restore com MOVE lido do próprio backup; serve também à volta
+backup/backup-nxt.{sh,ps1}     banco + anexos + cópia externa + retenção + aviso
+backup/test-restore.{sh,ps1}   restaura num banco paralelo, CONFERE e registra
 backup/agendar-backup.{sh,ps1} registra as duas rotinas no cron / Agendador
+sql/criar-certificado-backup.sql  certificado que cifra o .bak
 ```
 
-**O instalador já agenda.** `install-nxt` chama o `agendar-backup` ao final: backup
-diário às 2h e restore de teste no dia 1º às 3h. Antes as linhas de agendamento
-existiam só neste README — e backup que depende de alguém lembrar não é backup.
+**O instalador agenda e prova.** Backup diário às 2h e teste de restauração no dia 1º às
+3h; na 1ª instalação ele já roda o primeiro backup e o primeiro teste de restauração.
+Tudo o que o backup precisa (login de manutenção, cópia externa, certificado, retenção)
+fica no `backup.env` — reagendar ou atualizar não perde a configuração.
 
-Para agendar (ou reagendar) fora da instalação:
+Rodar agora, sem esperar o horário:
 
 ```powershell
-# Windows, como Administrador
-.\agendar-backup.ps1 -CopiaPara \\nas01\backups\nxt
-schtasks /Run /TN nxt-backup          # prove agora, não às 2h
+schtasks /Run /TN nxt-backup                 # Windows
+Get-Content C:\nxt\logs\backup.log -Tail 30
 ```
 ```bash
-# Linux, como root
-sudo COPIA_PARA=/mnt/nas/nxt ./agendar-backup.sh
+sudo CONFIG=/etc/nxt/backup.env /opt/nxt/deploy/backup/backup-nxt.sh      # Linux
 ```
 
-**A cópia para fora da máquina** é o parâmetro `-CopiaPara` / `COPIA_PARA`: depois de
-gravar e verificar, o script copia `.bak` e anexos para um segundo destino, **confere o
-tamanho** (cópia truncada por queda de rede é falha silenciosa) e aplica a mesma
-retenção lá. Se a cópia externa falhar, o script termina com erro mesmo com o backup
-local íntegro — é dela que se depende no dia em que a máquina se perde.
+### Aviso de falha
+
+Backup que falha em silêncio é pior que não ter backup: todo mundo acha que tem. Cada
+execução deixa o resultado em três lugares:
+
+| Onde | Windows | Linux |
+|---|---|---|
+| Arquivo de estado (o `verificar-instalacao` lê) | `logs\backup-estado.json`, `logs\restore-estado.json` | `/opt/nxt/logs/…` (os mesmos) |
+| Sistema | Event Log › Aplicativo, fonte `nxt-backup` (1000 ok, 1001 aviso, 1002 falha; 2000/2002 no teste de restauração) | `journalctl -t nxt-backup` (syslog `user.err` na falha) |
+| Registro da restauração | `logs\restore-teste-registro.csv` | `/opt/nxt/logs/restore-teste-registro.csv` |
+
+Ligue o monitoramento do cliente a um desses (alerta no evento 1002/2002, ou no
+`resultado` diferente de `ok`). O aviso por e-mail fica para quando o e-mail do sistema
+estiver configurado — ver "Ainda não coberto".
+
+### Cópia fora do servidor (obrigatória em produção)
+
+O instalador **recusa** seguir sem `-BackupCopiaPara` / `--backup-copia-para`, a menos que
+a dispensa seja explícita (`-SemCopiaExterna` / `--sem-copia-externa`, só para
+homologação/teste). Depois de gravar e verificar, o script copia `.bak` e anexos para o
+segundo destino, **confere o tamanho** (cópia truncada por queda de rede é falha
+silenciosa) e aplica a mesma retenção lá. Se a cópia externa falhar, o backup termina
+com falha mesmo com o local íntegro.
 
 ⚠️ Quem grava o `.bak` primário é o **serviço do SQL Server**; quem faz a cópia externa é
 a **conta que executa a tarefa**. Agendada como SYSTEM, ela chega na rede como a conta de
-máquina (`DOMÍNIO\SERVIDOR$`) — é essa que precisa de permissão no compartilhamento.
-No Linux, o ponto de montagem precisa subir no boot (fstab): sem isso a tarefa grava num
+máquina (`DOMÍNIO\SERVIDOR$`) — é essa que precisa de permissão no compartilhamento. No
+Linux, o ponto de montagem precisa subir no boot (fstab): sem isso a tarefa grava num
 diretório local vazio achando que escreveu na rede.
 
-**O `test-restore` não é opcional.** Backup nunca restaurado é esperança, não proteção:
-ele restaura em `<banco>_restore_teste`, confere que os dados chegaram lá e remove o
-banco de teste. Nunca toca produção — e o `restore-sqlserver.sql` **recusa** ter o banco
-de produção como alvo a menos que se passe `PERMITIR_PRODUCAO="sim"`, porque o script
-derruba o destino antes de restaurar.
+### Backup cifrado
+
+O `.bak` tem todos os dados, inclusive os pessoais; comprimido não é cifrado. Com o
+certificado, o backup sai com `ENCRYPTION (AES_256)` e só abre num SQL Server que tenha o
+certificado **com a chave privada**.
+
+```bash
+SQLCMDPASSWORD='<senha do sa>' sqlcmd -S SERVIDOR -U sa -C -f i:65001 -i deploy/sql/criar-certificado-backup.sql \
+   -v CERTIFICADO="NxtBackup" LOGIN_MIGRACAO="nxt_migrate" SENHA_CHAVE_MESTRA="<senha forte>" \
+      PASTA="D:\guarda\" SENHA_DA_COPIA="<outra senha forte>"
+```
+
+Depois, `-CertificadoBackup NxtBackup` / `--certificado-backup NxtBackup` no instalador.
+SQL Server Express não cifra backup: lá o script avisa e para (cifre o destino da cópia
+externa, ex.: BitLocker/LUKS).
+
+**Roteiro de guarda do certificado — no mesmo dia em que ele for criado:**
+
+1. O script exporta `NxtBackup-<data>.cer` e `.pvk` para a `PASTA` (vista pelo serviço do
+   SQL Server). Copie os dois arquivos para um cofre **fora do servidor** (cofre de
+   senhas da empresa, mídia guardada em outro prédio) e guarde a `SENHA_DA_COPIA` em
+   **outro** lugar (quem tem os arquivos não deve ter a senha junto).
+2. Apague os dois arquivos do servidor.
+3. Prove que a guarda funciona, num SQL Server de teste:
+   ```sql
+   -- no master do servidor de teste (crie a chave mestra se ele não tiver)
+   CREATE CERTIFICATE NxtBackup FROM FILE = 'D:\x\NxtBackup-<data>.cer'
+     WITH PRIVATE KEY (FILE = 'D:\x\NxtBackup-<data>.pvk', DECRYPTION BY PASSWORD = '<SENHA_DA_COPIA>');
+   RESTORE VERIFYONLY FROM DISK = 'D:\x\nxt-<data>.bak';
+   ```
+4. Registre onde estão os arquivos e a senha e quem tem acesso; reveja uma vez por ano e
+   antes de o certificado vencer (10 anos).
+
+⚠️ **Sem o certificado, o backup cifrado é irrecuperável.** Perder o servidor sem ter
+guardado o certificado fora dele é perder todos os backups junto.
+
+### Restauração
+
+**O `test-restore` não é opcional.** Ele restaura em `<banco>_restore_teste`, confere
+que os usuários chegaram lá, registra o resultado e remove o banco de teste. Nunca toca
+produção — o `restore-sqlserver.sql` **recusa** ter o banco de produção como alvo, pelo
+nome real do banco, a menos que a volta de versão passe `PERMITIR_PRODUCAO="sim"`.
 
 Três coisas que o backup cobre e costumam faltar em rotina caseira:
 
 - **Os anexos vão junto.** Documentos ficam fora do banco; restaurar só o banco devolve
   um sistema com links apontando para arquivos que não existem mais.
-- **A retenção só apaga depois** de o backup novo existir e passar na verificação —
-  apagar antes deixa uma janela sem nenhuma cópia válida.
+- **A retenção só apaga depois** de o backup novo existir e passar na verificação.
 - **O arquivo é conferido** (`CHECKSUM` + `RESTORE VERIFYONLY`): corrupção que só
   aparece no restore aparece no pior dia possível.
 
-⚠️ O `DESTINO` precisa ser um caminho que **o serviço do SQL Server** enxergue — quem
+⚠️ O `Destino` precisa ser um caminho que **o serviço do SQL Server** enxergue — quem
 grava o `.bak` é ele, não o script. Com o banco em outra máquina, use um caminho de rede
 ao qual a conta do serviço tenha acesso. O script detecta esse caso e falha com essa
 explicação em vez de dizer que deu certo.
 
-⚠️ E o mais importante: **backup que não sai da máquina não protege contra a perda da
-máquina.** O `-CopiaPara` resolve o caso de um segundo destino alcançável por caminho
-(NAS, compartilhamento, disco). Continuam fora de escopo — e são decisão de
-infraestrutura do cliente: fita, storage de objeto/nuvem, e **cifrar o `.bak`** (ele é
-comprimido, não cifrado; mandá-lo para terceiro em claro é conversa de LGPD).
+## Reinício automático e log
 
-## Reinício automático
+Nos dois sistemas o serviço volta sozinho após queda, com espera crescente e **teto**:
+no Windows, 3 reinícios por hora (a 4ª falha deixa o serviço parado); no Linux, 5 em
+60 s. O teto é proposital: quando a causa é permanente — banco fora, migração pendente,
+segredo ausente — reiniciar para sempre não conserta e ainda esconde o problema.
 
-Nos dois sistemas o serviço volta sozinho após queda, com espera crescente e **teto de
-5 tentativas**. O teto é proposital: quando a causa é permanente — banco fora, migração
-pendente, segredo ausente — reiniciar para sempre não conserta e ainda esconde o
-problema. Serviço parado aparece no monitoramento; serviço em laço, não.
+Log por 90 dias nos dois: Windows em `C:\nxt\logs` (gira a cada 10 MB ou à meia-noite,
+90 arquivos); Linux no namespace `nxt` do journald (`/etc/systemd/journald@nxt.conf`:
+persistente, 90 dias, até 2 GB — sem mudar a política de log do resto da máquina; exige
+systemd 245+).
+
+```bash
+journalctl --namespace=nxt -u nxt-api -f
+```
 
 ## Mais de uma instância da API
 
@@ -259,27 +396,40 @@ Três cuidados de infraestrutura:
 
 ## Verificação depois de instalar
 
+Um comando, um resultado: **TUDO CERTO** (código 0) ou **FALHOU: N item(ns)** (código 1),
+com a lista. Nunca mostra valor de `.env` — a saída pode ir para o chamado.
+
 ```powershell
-Get-Service nxt-*                       # Windows
-Get-Content C:\nxt\logs\nxt-api.out.log -Tail 50
+powershell -NoProfile -ExecutionPolicy Bypass -File C:\nxt\deploy\verificar-instalacao.ps1 -VersaoEsperada 3.0.0
 ```
 ```bash
-systemctl status nxt-api nxt-web        # Linux
-journalctl -u nxt-api -f
+sudo bash /opt/nxt/deploy/verificar-instalacao.sh --versao-esperada 3.0.0
 ```
+
+Confere: serviços rodando, com a conta certa e início automático; WinSW conhecido;
+permissões da pasta, do `config` e do `backup`; variáveis obrigatórias e logins
+diferentes para aplicação e manutenção; portas 3000/3001 só em `127.0.0.1`;
+`/api/health` e a página do web; versão; retenção do log; agendamento; idade e resultado
+do último backup (até 26 h) e do último teste de restauração (até 35 dias).
 
 ## Ainda não coberto
 
-TLS **emitido** (o `.conf` existe, o certificado é do cliente) · backup em fita/nuvem e
-`.bak` cifrado (há cópia para um segundo caminho, ver acima) · usuário de banco com
-privilégio mínimo documentado · retenção/LGPD · pacote de instalação (hoje se copia a
-pasta construída) · monitoramento externo.
+TLS **emitido** (o `.conf` existe, o certificado é do cliente) · backup em fita/nuvem ·
+aviso de falha de backup **por e-mail** (hoje: Event Log/journal + arquivo de estado) ·
+retenção/LGPD · monitoramento externo · instalador assinado digitalmente.
 
 ## Nota para quem for editar estes scripts
 
 `.ps1` **precisa** de BOM UTF-8: o PowerShell 5.1 do Windows Server lê arquivo sem BOM
 como ANSI e o parser quebra em qualquer acento — o instalador nem chega a rodar. O
 pwsh 7 da máquina de desenvolvimento aceita sem BOM, então o erro só aparece no cliente.
-`.sh` precisa de fim de linha LF, senão vira `bad interpreter: /bin/bash^M`.
+`.sh` precisa de fim de linha LF, senão vira `bad interpreter: /bin/bash^M`. E nada de
+`??`, `?:` nem APIs do .NET Core nos `.ps1`: o alvo é o PowerShell 5.1.
 
-O CI confere os dois (`tools/check-deploy-scripts.mjs`).
+A lógica que decide alguma coisa mora em `windows/nxt-comum.ps1` e `linux/nxt-comum.sh`,
+com teste em `windows/testes/` e `linux/testes/`. Antes de commitar:
+
+```bash
+node tools/check-deploy-scripts.mjs   # BOM e fim de linha
+node tools/testar-deploy.mjs          # sintaxe de todo .ps1/.sh + testes das funções
+```
