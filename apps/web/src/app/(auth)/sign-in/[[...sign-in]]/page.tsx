@@ -133,6 +133,11 @@ export default function SignInPage() {
         <Suspense fallback={null}>
           <SignInForm />
         </Suspense>
+
+        {/* LGPD (P-11): o aviso é lido antes de entrar */}
+        <Link href="/privacidade" className="mt-6 text-xs text-white/50 hover:text-primary transition-colors">
+          Aviso de privacidade
+        </Link>
       </div>
     </div>
   )

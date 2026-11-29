@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { SESSION_COOKIE, REFRESH_COOKIE, decodeToken, isExpired } from '@/lib/session'
+import { ehAvisoDePrivacidade } from '@/lib/rotas-publicas'
 
 /**
  * Protege o app. Considera autenticado se o access token está válido OU se há um
@@ -23,6 +24,9 @@ export function middleware(req: NextRequest) {
      link do e-mail pode ser aberto no navegador onde a sessão antiga ainda existe, e
      mandar a pessoa para o dashboard esconderia a única tela que ela quer. */
   const isRecuperacao = pathname.startsWith('/esqueci-senha') || pathname.startsWith('/redefinir-senha')
+
+  /* Aviso de privacidade (LGPD, P-11): lido antes de entrar, por quem está ou não logado. */
+  if (ehAvisoDePrivacidade(pathname)) return NextResponse.next()
 
   if (!isAuthed && !isEntrada && !isRecuperacao) {
     const url = new URL('/sign-in', origin)
