@@ -114,8 +114,8 @@ async function main() {
 
   console.log('\n4) Contrato exige parceiro existente')
   const contratos = [
-    { numero: NUM_CONTRATO, titulo: 'Contrato do smoke', documentoParceiro: '11.222.333/0001-81', situacao: 'Vigente', inicioVigencia: '01/01/2024', terminoVigencia: '31/12/2026', valorTotal: 'R$ 120.000,00' },
-    { numero: 'SMOKE-IMP-ORFAO', titulo: 'Sem parceiro', documentoParceiro: '99.999.999/0001-99', situacao: 'VIGENTE', valorTotal: '1000' },
+    { numero: NUM_CONTRATO, titulo: 'Contrato do smoke', tipo: 'Prestação de serviços', documentoParceiro: '11.222.333/0001-81', situacao: 'Vigente', inicioVigencia: '01/01/2024', terminoVigencia: '31/12/2026', valorTotal: 'R$ 120.000,00' },
+    { numero: 'SMOKE-IMP-ORFAO', titulo: 'Sem parceiro', tipo: 'Prestação de serviços', documentoParceiro: '99.999.999/0001-99', situacao: 'VIGENTE', valorTotal: '1000' },
   ]
   const confC = await chamar(token, '/import/contratos/conferir', { linhas: contratos, modo: 'CRIAR', arquivo: ARQUIVO })
   check(confC.body?.criar === 1 && confC.body?.erro === 1, '1 a criar, 1 órfão barrado', JSON.stringify({ criar: confC.body?.criar, erro: confC.body?.erro }))
@@ -128,7 +128,7 @@ async function main() {
 
   const contrato = await prisma.contract.findFirst({ where: { numero: NUM_CONTRATO } })
   check(!!contrato, 'contrato no banco')
-  check(contrato?.valorTotal === 120000, 'valor "R$ 120.000,00" virou 120000', String(contrato?.valorTotal))
+  check(String(contrato?.valorTotal) === '120000', 'valor "R$ 120.000,00" virou 120000 (Decimal)', String(contrato?.valorTotal))
   check(contrato?.terminoVigencia === '2026-12-31', 'data dd/mm/aaaa virou ISO', String(contrato?.terminoVigencia))
   check(contrato?.situacao === 'VIGENTE', '"Vigente" normalizado', String(contrato?.situacao))
 

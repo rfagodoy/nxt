@@ -279,6 +279,11 @@ export default function ImportacaoPage() {
               </div>
             )}
           </section>
+
+          {/* Lotes já importados (L-09): na coluna do preparo, que rola sozinha. Embaixo da
+              grade, numa página de altura fixa, a seção espremia a conferência e cobria o
+              botão Importar (achado do E2E na integração, 29/11/2026). */}
+          <ImportacoesFeitas recarregarEm={lotesEm} />
         </div>
 
         {/* ── coluna direita: conferência ── */}
@@ -400,7 +405,6 @@ export default function ImportacaoPage() {
           )}
         </div>
       </div>
-      <ImportacoesFeitas recarregarEm={lotesEm} />
     </div>
   )
 }

@@ -93,8 +93,8 @@ async function preparar() {
   ids.adminQ = await criar('admin-q', ORG_Q, 'admin')
   ids.contratoP = (await prisma.contract.create({ data: { organizationId: ORG_P, numero: `${MARCA}-P-1`, titulo: `${MARCA}-P contrato`, tipo: 'SERVICO' } })).id
   ids.contratoQ = (await prisma.contract.create({ data: { organizationId: ORG_Q, numero: `${MARCA}-Q-1`, titulo: `${MARCA}-Q contrato`, tipo: 'SERVICO' } })).id
-  ids.parceiroP = (await prisma.partner.create({ data: { organizationId: ORG_P, categoria: 'FORNECEDOR', razaoSocial: `${MARCA}-P parceiro` } })).id
-  ids.parceiroQ = (await prisma.partner.create({ data: { organizationId: ORG_Q, categoria: 'FORNECEDOR', razaoSocial: `${MARCA}-Q parceiro` } })).id
+  ids.parceiroP = (await prisma.partner.create({ data: { organizationId: ORG_P, categoria: 'PJ_BR', razaoSocial: `${MARCA}-P parceiro` } })).id
+  ids.parceiroQ = (await prisma.partner.create({ data: { organizationId: ORG_Q, categoria: 'PJ_BR', razaoSocial: `${MARCA}-Q parceiro` } })).id
 }
 
 async function foto() {
@@ -115,8 +115,8 @@ async function limpar() {
   const passos = [
     () => prisma.contract.deleteMany({ where: orgs }),
     () => prisma.partner.deleteMany({ where: orgs }),
-    () => prisma.userAuditLog.deleteMany({ where: orgs }),
-    () => prisma.loginEvent.deleteMany({ where: { email: { contains: `-${sx}@nxt-prova.com.br` } } }),
+    /* As trilhas (user_audit_logs, login_events) ficam: são imutáveis por gatilho (L-06) e
+       sobrevivem ao que descrevem. Só os cadastros de prova são apagados. */
     () => prisma.organization.deleteMany({ where: { id: { in: [ORG_P, ORG_Q] } } }),
   ]
   for (const p of passos) await p().catch((e) => console.warn('  limpeza:', String(e)))
@@ -137,8 +137,8 @@ async function main() {
 
     console.log('\n1. Sem sessão ou com token forjado → 401')
     for (const [m, c, corpo] of [
-      ['GET', '/contracts'], ['GET', `/contracts/${ids.contratoP}`], ['POST', '/partners', { razaoSocial: 'x', categoria: 'FORNECEDOR' }],
-      ['GET', '/users'], ['PATCH', `/users/${ids.comumP}`, { role: 'admin' }], ['DELETE', `/contracts/${ids.contratoP}`],
+      ['GET', '/contracts'], ['GET', `/contracts/${ids.contratoP}`], ['POST', '/partners', { razaoSocial: 'x', categoria: 'PJ_BR' }],
+      ['GET', '/users'], ['PATCH', `/users/${ids.comumP}`, { role: 'admin' }], ['POST', `/contracts/${ids.contratoP}/arquivar`, {}],
     ]) {
       const r = await chamar(m, c, { corpo })
       check(r.status === 401, `${m} ${c} sem token → ${r.status}`)
@@ -154,8 +154,8 @@ async function main() {
       ['POST', '/users', { name: 'x', email: email('criado-por-comum'), password: 'Criado-por-comum-2026' }],
       ['PATCH', `/users/${ids.comumP}`, { role: 'admin' }],
       ['PATCH', `/users/${ids.adminP}/password`, { password: 'Tomada-de-conta-2026' }],
-      ['DELETE', `/contracts/${ids.contratoP}`],
-      ['DELETE', `/partners/${ids.parceiroP}`],
+      ['POST', `/contracts/${ids.contratoP}/arquivar`, {}],
+      ['POST', `/partners/${ids.parceiroP}/arquivar`, {}],
       ['GET', '/notifications/email-config'],
       ['GET', '/health/diagnostico'],
       ['POST', '/import/contratos/aplicar', { linhas: [] }],
@@ -168,10 +168,10 @@ async function main() {
     for (const [m, c, corpo] of [
       ['GET', `/contracts/${ids.contratoQ}`],
       ['PATCH', `/contracts/${ids.contratoQ}`, { titulo: 'invadido' }],
-      ['DELETE', `/contracts/${ids.contratoQ}`],
+      ['POST', `/contracts/${ids.contratoQ}/arquivar`, {}],
       ['GET', `/partners/${ids.parceiroQ}`],
       ['PATCH', `/partners/${ids.parceiroQ}`, { razaoSocial: 'invadido' }],
-      ['DELETE', `/partners/${ids.parceiroQ}`],
+      ['POST', `/partners/${ids.parceiroQ}/arquivar`, {}],
       ['PATCH', `/users/${ids.adminQ}`, { status: 'INATIVO' }],
       ['PATCH', `/users/${ids.adminQ}/password`, { password: 'Tomada-de-conta-2026' }],
     ]) {

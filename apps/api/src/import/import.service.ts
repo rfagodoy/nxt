@@ -7,7 +7,7 @@ import { conflitoDeDuplicado } from '../database/duplicado'
 import { dadosDeArquivar, mudancasDoArquivamento } from '../database/arquivamento'
 import { ConferenciaTelaService, type SujeitoTela } from '../screens/conferencia-tela.service'
 import type { CurrentUserData } from '../auth/current-user.decorator'
-import type { Screen } from '@nxt/screens-core'
+import { fraseDosFaltantes, type CampoFaltante, type Screen } from '@nxt/screens-core'
 import {
   avaliarContrato,
   avaliarParceiro,
@@ -151,9 +151,11 @@ export class ImportService {
           entidadeId: item.alvoId ?? null, antes, depois: item.dados,
         })
       } catch (e) {
-        const msg = (e as { getResponse?: () => { message?: string } }).getResponse?.()?.message ?? (e as Error).message
+        const resposta = (e as { getResponse?: () => { message?: string; code?: string; campos?: CampoFaltante[] } }).getResponse?.()
+        const msg = recusaDaPlanilha(subject, resposta) ?? null
+        if (resposta?.code === 'CAMPOS_OBRIGATORIOS' && msg === null) continue
         item.resultado.acao = 'ERRO'
-        item.resultado.problemas = [{ linha: item.linha, mensagem: msg }]
+        item.resultado.problemas = [{ linha: item.linha, mensagem: msg ?? resposta?.message ?? (e as Error).message }]
       }
     }
   }
@@ -496,4 +498,26 @@ export class ImportService {
     this.logger.log(`import lote ${loteId} desfeito por ${autor.nome}: ${desfazer.length} registro(s)`)
     return this.prisma.importacaoLote.findFirst({ where: { id: loteId } })
   }
+}
+
+/** Seções do formulário que a planilha NÃO tem como preencher: não há colunas de endereço
+ *  na importação de parceiros. Exigi-las tornaria impossível importar parceiro ativo, que
+ *  é o uso normal da planilha; o endereço continua exigido na tela, ao ativar ou editar
+ *  (S-22, decisão da integração de 29/11/2026 — ver docs/ANALISE-DE-ADERENCIA.md). */
+const SECOES_FORA_DA_PLANILHA: Record<string, ReadonlySet<string>> = {
+  FORNECEDOR: new Set(['endereco']),
+}
+
+/** Frase da recusa por obrigatórios, sem os campos que a planilha não traz. `null` quando
+ *  sobram só esses (a linha passa); `undefined` quando a recusa não é de obrigatórios. */
+export function recusaDaPlanilha(
+  subject: string,
+  resposta: { code?: string; message?: string; campos?: CampoFaltante[] } | undefined,
+): string | null | undefined {
+  if (resposta?.code !== 'CAMPOS_OBRIGATORIOS' || !Array.isArray(resposta.campos)) return undefined
+  const fora = SECOES_FORA_DA_PLANILHA[subject]
+  const restantes = fora ? resposta.campos.filter((c) => !fora.has(c.secao)) : resposta.campos
+  if (!restantes.length) return null
+  if (restantes.length === resposta.campos.length) return resposta.message
+  return fraseDosFaltantes(restantes, (resposta.message ?? '').startsWith('Para ativar') ? 'ativar' : 'rascunho')
 }
