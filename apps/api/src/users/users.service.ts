@@ -21,6 +21,8 @@ const USER_SELECT = {
   role: true,
   status: true,
   lastLoginAt: true,
+  // LGPD (P-03, Etapa 6): a tela de Usuários mostra a chave "ver dados pessoais"
+  podeVerDadosPessoais: true,
   createdAt: true,
   updatedAt: true,
 } as const
