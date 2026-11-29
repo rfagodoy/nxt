@@ -14,6 +14,7 @@ import { SettingsService } from '../settings/settings.service'
 import { ContractsService } from '../contracts/contracts.service'
 import { StorageService } from '../files/storage.service'
 import { collectAttachmentKeys } from '../files/attachment-keys'
+import { dinheiroParaGravar } from '../contracts/dinheiro-do-contrato'
 import { NOTIF_PARAMS_KEY, SEVERIDADE_RANK } from './notification-params'
 
 const INDICES_KEY = 'nxt:settings:contratos:indices'
@@ -499,22 +500,26 @@ export class ContractSchedulerService implements OnModuleInit {
     if (ev.reajustes.length) { data.reajustesRealizados = c.reajustesRealizados; data.pagamentos = c.pagamentos; data.recebimentos = c.recebimentos }
     if (ev.renovados) { data.renovacoes = c.renovacoes; if (ev.gerouParcelas) data[ev.campoLanc] = c[ev.campoLanc] }
     if (ev.encerrados) data.situacao = 'ENCERRADO'
-    await this.prisma.contract.update({ where: { id: c.id }, data: data as never })
+    /* estado evoluído + trilha na MESMA transação (B-10/L-05): sem rastro, nada muda;
+       dinheiro gravado em texto decimal (B-04), como em toda gravação de contrato */
+    await this.prisma.$transaction(async (tx) => {
+      await tx.contract.update({ where: { id: c.id }, data: dinheiroParaGravar(data) as never })
 
-    if (ev.reajustes.length) {
-      await this.audit(c.id, 'REAJUSTE', ev.reajustes.map(a => ({
-        field: `reajuste.${a.reajusteId}`, label: 'Reajuste aplicado automaticamente',
-        before: a.base === 'parcela' ? aMoney(a.parcelaAnterior) : aMoney(a.valorAnterior),
-        after: `${a.base === 'parcela' ? aMoney(a.parcelaNova) : aMoney(a.valorNovo)} · ${a.indice} ${a.percentual.toFixed(2)}% · ${fmtMesAno(a.competencia)}`,
-      })))
-    }
-    if (ev.renovados) {
-      await this.audit(c.id, 'RENOVADO', [{ field: 'renovacao', label: 'Renovação automática', before: '—',
-        after: `vigência estendida até ${fmtBR(terminoVigente(c))}${ev.gerouParcelas ? ' + parcelas do período geradas' : ''}` }])
-    }
-    if (ev.encerrados) {
-      await this.audit(c.id, 'ENCERRADO', [{ field: 'situacao', label: 'Situação', before: 'Vigente', after: 'Encerrado' }])
-    }
+      if (ev.reajustes.length) {
+        await this.audit(tx, c.id, 'REAJUSTE', ev.reajustes.map(a => ({
+          field: `reajuste.${a.reajusteId}`, label: 'Reajuste aplicado automaticamente',
+          before: a.base === 'parcela' ? aMoney(a.parcelaAnterior) : aMoney(a.valorAnterior),
+          after: `${a.base === 'parcela' ? aMoney(a.parcelaNova) : aMoney(a.valorNovo)} · ${a.indice} ${a.percentual.toFixed(2)}% · ${fmtMesAno(a.competencia)}`,
+        })))
+      }
+      if (ev.renovados) {
+        await this.audit(tx, c.id, 'RENOVADO', [{ field: 'renovacao', label: 'Renovação automática', before: '—',
+          after: `vigência estendida até ${fmtBR(terminoVigente(c))}${ev.gerouParcelas ? ' + parcelas do período geradas' : ''}` }])
+      }
+      if (ev.encerrados) {
+        await this.audit(tx, c.id, 'ENCERRADO', [{ field: 'situacao', label: 'Situação', before: 'Vigente', after: 'Encerrado' }])
+      }
+    })
   }
 
   /** Catálogo de índices da org como mapa id → rótulo (p/ o indiceSnapshot do reajuste). */
@@ -523,8 +528,8 @@ export class ContractSchedulerService implements OnModuleInit {
     return new Map(entries.map(e => [e.id, e.label]))
   }
 
-  private async audit(contractId: string, event: string, changes: any[]) {
-    await this.prisma.contractAuditLog.create({ data: { contractId, user: 'Sistema', event, changes: changes as never } })
+  private async audit(db: Pick<PrismaService, 'contractAuditLog'>, contractId: string, event: string, changes: any[]) {
+    await db.contractAuditLog.create({ data: { contractId, user: 'Sistema', event, changes: changes as never } })
   }
   private async loadParams(organizationId: string): Promise<Params> {
     try {
