@@ -415,3 +415,32 @@ function Separar-SenhaDoSeed([string[]]$linhas) {
   if ($dentro) { return @{ Bloco = @(); Resto = @($linhas) } }
   return @{ Bloco = $bloco; Resto = $resto }
 }
+
+# ── Verificação pós-instalação (D-11) ──────────────────────────────────────────
+# As mensagens citam só o NOME da variável: a saída do verificar-instalacao vai para
+# chamado de suporte, e valor de .env não pode ir junto.
+
+function Avaliar-EnvDaApi([hashtable]$api) {
+  $faltas = @()
+  foreach ($k in @('DATABASE_URL', 'MAIL_ENCRYPTION_KEY', 'WEB_URL')) {
+    if (-not $api[$k]) { $faltas += "api.env sem $k" }
+  }
+  if (-not $api['AUTH_JWT_SECRET']) { $faltas += 'api.env sem AUTH_JWT_SECRET' }
+  elseif (([string]$api['AUTH_JWT_SECRET']).Length -lt 32) { $faltas += 'api.env: AUTH_JWT_SECRET curto demais (mínimo 32 caracteres)' }
+  if ($api['NODE_ENV'] -ne 'production') { $faltas += 'api.env: NODE_ENV não é production' }
+  return $faltas
+}
+
+function Avaliar-EnvDoWeb([hashtable]$web) {
+  $faltas = @()
+  if (-not $web['NXT_API_URL']) { $faltas += 'web.env sem NXT_API_URL' }
+  elseif ($web['NXT_API_URL'] -notmatch '^http://(127\.0\.0\.1|localhost|\[::1\])(:\d+)?/?$') { $faltas += 'web.env: NXT_API_URL não aponta para esta máquina (127.0.0.1)' }
+  foreach ($k in @($web.Keys | Where-Object { $_ -like 'NEXT_PUBLIC_*' })) { $faltas += "web.env: $k não vale em execução (remova)" }
+  return $faltas
+}
+
+# Endereços em que uma porta ouve; qualquer um fora do loopback é problema (só o nginx
+# fala com o mundo — decisão do PO de 29/11/2026).
+function Avaliar-Escuta([string[]]$enderecos) {
+  return @($enderecos | Where-Object { $_ -and @('127.0.0.1', '::1') -notcontains $_ } | ForEach-Object { "ouvindo em $_ (deveria ser só 127.0.0.1)" })
+}

@@ -244,6 +244,28 @@ Deve 'a senha fica só no bloco' {
 Deve 'sem bloco (senha passada pelo instalador): tudo é resto' { $r = Separar-SenhaDoSeed @('a', 'b'); $r.Bloco.Count -eq 0 -and $r.Resto.Count -eq 2 }
 Deve 'bloco sem fechamento: nada é escondido' { $r = Separar-SenhaDoSeed @('====', 'x'); $r.Bloco.Count -eq 0 -and $r.Resto.Count -eq 2 }
 
+Write-Host 'Avaliar-EnvDaApi / Avaliar-EnvDoWeb / Avaliar-Escuta'
+$segredoTeste = 'a' * 64
+$apiOk = @{ NODE_ENV = 'production'; DATABASE_URL = 'sqlserver://s;database=d'; AUTH_JWT_SECRET = $segredoTeste; MAIL_ENCRYPTION_KEY = $segredoTeste; WEB_URL = 'https://nxt.empresa.com.br' }
+Deve 'api.env completo: nenhuma falta' { @(Avaliar-EnvDaApi $apiOk).Count -eq 0 }
+Deve 'segredo curto: aponta o NOME, nunca o valor' {
+  $m = $apiOk.Clone(); $m['AUTH_JWT_SECRET'] = 'curto-XYZ'
+  $f = @(Avaliar-EnvDaApi $m)
+  $f.Count -eq 1 -and $f[0] -like '*AUTH_JWT_SECRET*' -and $f[0] -notlike '*curto-XYZ*'
+}
+Deve 'faltando banco e fora de produção: duas faltas' {
+  $m = $apiOk.Clone(); $m.Remove('DATABASE_URL'); $m['NODE_ENV'] = 'development'
+  @(Avaliar-EnvDaApi $m).Count -eq 2
+}
+Deve 'web.env certo: nenhuma falta' { @(Avaliar-EnvDoWeb @{ NXT_API_URL = 'http://127.0.0.1:3001'; PORT = '3000' }).Count -eq 0 }
+Deve 'web.env com chave NEXT_PUBLIC_ ou API fora da máquina: aponta' {
+  @(Avaliar-EnvDoWeb @{ NXT_API_URL = 'http://127.0.0.1:3001'; ('NEXT_PUBLIC_' + 'X') = '/api' }).Count -eq 1 -and
+    @(Avaliar-EnvDoWeb @{ NXT_API_URL = 'http://10.0.0.5:3001' }).Count -eq 1 -and @(Avaliar-EnvDoWeb @{}).Count -eq 1
+}
+Deve 'porta ouvindo fora de 127.0.0.1/::1 é problema' {
+  @(Avaliar-Escuta @('127.0.0.1', '::1')).Count -eq 0 -and @(Avaliar-Escuta @('127.0.0.1', '0.0.0.0')).Count -eq 1 -and @(Avaliar-Escuta @('::')).Count -eq 1
+}
+
 Write-Host ''
 if ($script:falhas -gt 0) {
   Write-Host "REPROVADO: $($script:falhas) de $($script:total) teste(s)" -ForegroundColor Red

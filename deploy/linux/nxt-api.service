@@ -10,7 +10,7 @@
 #   sudo systemctl daemon-reload
 #   sudo systemctl enable --now nxt-api
 #   systemctl status nxt-api        # estado
-#   journalctl -u nxt-api -f        # logs ao vivo
+#   journalctl --namespace=nxt -u nxt-api -f   # logs ao vivo
 
 [Unit]
 Description=Nxt — API

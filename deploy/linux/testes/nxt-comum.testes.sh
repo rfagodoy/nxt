@@ -207,6 +207,39 @@ deve 'a senha fica só no bloco' t_seed_bloco
 deve 'o resto não tem a senha' t_seed_resto
 deve 'bloco sem fechamento: nada é escondido' t_seed_aberto
 
+echo 'avaliar_env_api / avaliar_env_web / avaliar_escuta'
+SEG="$(printf 'a%.0s' $(seq 64))"
+API_OK="$TMP_TESTES/api-ok.env"
+printf 'NODE_ENV=production\nDATABASE_URL=sqlserver://s;database=d\nAUTH_JWT_SECRET=%s\nMAIL_ENCRYPTION_KEY=%s\nWEB_URL=https://nxt.empresa.com.br\n' "$SEG" "$SEG" > "$API_OK"
+t_api_ok() { [[ -z "$(avaliar_env_api "$API_OK")" ]]; }
+t_api_curto() {
+  local f="$TMP_TESTES/api-curto.env" s
+  sed 's/^AUTH_JWT_SECRET=.*/AUTH_JWT_SECRET=curto-XYZ/' "$API_OK" > "$f"
+  s="$(avaliar_env_api "$f")"
+  [[ "$(printf '%s\n' "$s" | wc -l)" -eq 1 && "$s" == *AUTH_JWT_SECRET* && "$s" != *curto-XYZ* ]]
+}
+t_api_duas() {
+  local f="$TMP_TESTES/api-2.env"
+  grep -v '^DATABASE_URL=' "$API_OK" | sed 's/^NODE_ENV=.*/NODE_ENV=development/' > "$f"
+  [[ "$(avaliar_env_api "$f" | wc -l)" -eq 2 ]]
+}
+t_web_ok() { printf 'NXT_API_URL=http://127.0.0.1:3001\n' > "$TMP_TESTES/w1.env"; [[ -z "$(avaliar_env_web "$TMP_TESTES/w1.env")" ]]; }
+t_web_ruim() {
+  printf 'NXT_API_URL=http://127.0.0.1:3001\n%s\n' "NEXT_PUBLIC_""X=/api" > "$TMP_TESTES/w2.env"
+  printf 'NXT_API_URL=http://10.0.0.5:3001\n' > "$TMP_TESTES/w3.env"
+  : > "$TMP_TESTES/w4.env"
+  [[ "$(avaliar_env_web "$TMP_TESTES/w2.env" | wc -l)" -eq 1 && "$(avaliar_env_web "$TMP_TESTES/w3.env" | wc -l)" -eq 1 && "$(avaliar_env_web "$TMP_TESTES/w4.env" | wc -l)" -eq 1 ]]
+}
+t_escuta() {
+  [[ -z "$(avaliar_escuta 127.0.0.1 ::1)" && "$(avaliar_escuta 127.0.0.1 0.0.0.0 | wc -l)" -eq 1 && "$(avaliar_escuta '*' | wc -l)" -eq 1 ]]
+}
+deve 'api.env completo: nenhuma falta' t_api_ok
+deve 'segredo curto: aponta o NOME, nunca o valor' t_api_curto
+deve 'faltando banco e fora de produção: duas faltas' t_api_duas
+deve 'web.env certo: nenhuma falta' t_web_ok
+deve 'web.env com NEXT_PUBLIC_, API fora da máquina ou sem NXT_API_URL: aponta' t_web_ruim
+deve 'porta ouvindo fora de 127.0.0.1/::1 é problema' t_escuta
+
 echo 'units do systemd'
 UNITS="$AQUI/.."
 t_unit_web_host() { grep -q '^ExecStart=/usr/bin/npm run start -- -H 127.0.0.1$' "$UNITS/nxt-web.service"; }

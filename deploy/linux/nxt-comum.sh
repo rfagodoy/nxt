@@ -236,3 +236,40 @@ separar_senha_do_seed() {
       }
     }'
 }
+
+# ── Verificação pós-instalação (D-11) ──────────────────────────────────────────
+# As mensagens citam só o NOME da variável: a saída do verificar-instalacao vai para
+# chamado de suporte, e valor de .env não pode ir junto.
+
+avaliar_env_api() {
+  local f="$1" k s
+  for k in DATABASE_URL MAIL_ENCRYPTION_KEY WEB_URL; do
+    [[ -n "$(ler_env "$f" "$k")" ]] || echo "api.env sem $k"
+  done
+  s="$(ler_env "$f" AUTH_JWT_SECRET)"
+  if [[ -z "$s" ]]; then echo 'api.env sem AUTH_JWT_SECRET'
+  elif [[ ${#s} -lt 32 ]]; then echo 'api.env: AUTH_JWT_SECRET curto demais (mínimo 32 caracteres)'; fi
+  [[ "$(ler_env "$f" NODE_ENV)" == production ]] || echo 'api.env: NODE_ENV não é production'
+  return 0
+}
+
+avaliar_env_web() {
+  local f="$1" u k
+  u="$(ler_env "$f" NXT_API_URL)"
+  if [[ -z "$u" ]]; then echo 'web.env sem NXT_API_URL'
+  elif ! [[ "$u" =~ ^http://(127\.0\.0\.1|localhost|\[::1\])(:[0-9]+)?/?$ ]]; then echo 'web.env: NXT_API_URL não aponta para esta máquina (127.0.0.1)'; fi
+  if [[ -f "$f" ]]; then
+    while IFS= read -r k; do [[ -z "$k" ]] || echo "web.env: $k não vale em execução (remova)"; done \
+      < <(grep -E '^NEXT_PUBLIC_[A-Za-z0-9_]*=' "$f" | cut -d= -f1 || true)
+  fi
+  return 0
+}
+
+# avaliar_escuta END1 END2 ... — endereço fora do loopback é problema.
+avaliar_escuta() {
+  local e
+  for e in "$@"; do
+    [[ -z "$e" || "$e" == 127.0.0.1 || "$e" == ::1 || "$e" == '[::1]' ]] || echo "ouvindo em $e (deveria ser só 127.0.0.1)"
+  done
+  return 0
+}
