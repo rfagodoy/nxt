@@ -5,6 +5,7 @@ import helmet from 'helmet'
 import { json, urlencoded } from 'express'
 import { AppModule } from './app.module'
 import { assertJwtSecret } from './auth/secret'
+import { conferirAmbiente } from './config/ambiente'
 import { PrismaService } from './prisma.service'
 import { assertMigrations } from './database/migrations-guard'
 import { StructuredLogger } from './observability/structured-logger'
@@ -12,6 +13,11 @@ import { semCache } from './observability/sem-cache'
 import { excecaoDeValidacao } from './erros/mensagens-de-validacao'
 
 async function bootstrap() {
+  /* Fail-fast de AMBIENTE: todas as variáveis conferidas de uma vez, antes de qualquer
+     módulo tentar usá-las (A-05, D-04). O .env já foi lido pelo ConfigModule.forRoot(),
+     que roda quando o AppModule é importado. */
+  conferirAmbiente()
+
   /* Logger próprio desde o create(): assim TODA linha — inclusive as que o Nest emite
      sozinho no boot e nos erros — sai no mesmo formato. Em produção, JSON de uma linha
      por evento, porque log de produção é lido por ferramenta, não por gente. */
