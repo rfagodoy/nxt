@@ -94,13 +94,13 @@ oferecer_volta() {
   local motivo="$1" fazer="$VOLTAR_AUTOMATICAMENTE" r
   printf '\n' >&2; aviso "$motivo"
   [[ $VOLTA_DISPONIVEL -eq 1 ]] || erro "$motivo"
-  local comando="sudo $AQUI/voltar-versao.sh --root $ROOT"
+  local comando="sudo bash $AQUI/voltar-versao.sh --root $ROOT"
   if [[ "$fazer" -eq 0 && -t 0 ]]; then
     read -r -p 'Voltar agora à versão anterior (aplicação + banco do backup de antes da atualização)? [S/n] ' r || r=n
     [[ -z "$r" || "$r" =~ ^[sS] ]] && fazer=1
   fi
   if [[ "$fazer" -eq 1 ]]; then
-    if "$AQUI/voltar-versao.sh" --root "$ROOT" --usuario "$USUARIO" --sem-perguntar; then
+    if bash "$AQUI/voltar-versao.sh" --root "$ROOT" --usuario "$USUARIO" --sem-perguntar; then
       erro "$motivo — a versão anterior foi restaurada e está no ar."
     fi
     erro "$motivo — E A VOLTA TAMBÉM FALHOU. Veja a saída acima. Para tentar de novo: $comando"
@@ -323,7 +323,7 @@ fi
 if [[ $PULAR_BACKUP -eq 0 ]]; then
   passo 'Backup agendado'
   # Sem agendamento, o backup existe e nunca roda. Idempotente: reescreve o cron.
-  chmod +x "$ROOT"/deploy/backup/*.sh "$ROOT"/deploy/linux/*.sh
+  chmod +x "$ROOT"/deploy/backup/*.sh "$ROOT"/deploy/linux/*.sh "$ROOT"/deploy/verificar-instalacao.sh
   RAIZ="$ROOT" CONFIG="$BACKUP_ENV" LOGS="$ROOT/logs" "$ROOT/deploy/backup/agendar-backup.sh"
   if [[ $PRIMEIRA_VEZ -eq 1 ]]; then
     passo 'Primeiro backup e teste de restauração (B-15)'
