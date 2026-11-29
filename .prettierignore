@@ -1,0 +1,18 @@
+# Gerados, dependências e saídas de build: não se formatam.
+node_modules
+**/dist
+**/.next
+**/.turbo
+coverage
+pacote
+e2e/resultados
+.nxt-roteiros
+packages/database/prisma/migrations
+# Documentos e planilhas de dados ficam como estão (o Prettier é para o código).
+**/*.md
+**/*.html
+**/*.json
+**/*.yml
+**/*.yaml
+docs
+Identidade visual
